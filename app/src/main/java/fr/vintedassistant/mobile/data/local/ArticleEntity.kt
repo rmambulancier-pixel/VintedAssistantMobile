@@ -96,6 +96,9 @@ data class SaleEntity(
     val notes: String,
     // --- v5 ---
     @ColumnInfo(name = "date_known", defaultValue = "1") val dateKnown: Boolean = true,
+    // --- v11 ---
+    @ColumnInfo(defaultValue = "Vinted") val platform: String = "Vinted",
+    @ColumnInfo(defaultValue = "") val payment: String = "",
 )
 
 /**
@@ -223,4 +226,6 @@ fun SaleEntity.toDomain() = Sale(
     labelPath = labelFile,
     notes = notes,
     dateKnown = dateKnown,
+    platform = platform,
+    payment = payment,
 )

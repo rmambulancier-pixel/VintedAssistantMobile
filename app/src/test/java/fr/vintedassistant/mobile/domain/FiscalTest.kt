@@ -24,7 +24,22 @@ class FiscalTest {
 
     @Test fun `livre des recettes`() {
         val csv = Fiscal.receiptsCsv(listOf(sale(7, at(2026, 11, 13), 500)), 2026)
-        assertTrue(csv.contains("\"13/11/2026\";\"V-7\";\"Bijou 7\";5,00;"))
+        assertTrue(csv.contains("\"13/11/2026\";\"V-7\";\"Vinted\";\"Bijou 7\";5,00;\"Vinted (porte-monnaie)\""))
+    }
+
+    @Test fun `plateforme et encaissement au livre des recettes, DAC7 par plateforme`() {
+        val lbc = sale(8, at(2026, 11, 29), 900).copy(platform = "Leboncoin")
+        val cash = sale(9, at(2026, 11, 30), 700).copy(platform = "Leboncoin", payment = "Espèces")
+        val csv = Fiscal.receiptsCsv(listOf(lbc, cash), 2026)
+        assertTrue(csv.contains("\"V-8\";\"Leboncoin\";\"Bijou 8\";9,00;\"Leboncoin (paiement sécurisé)\""))
+        assertTrue(csv.contains("\"V-9\";\"Leboncoin\";\"Bijou 9\";7,00;\"Espèces\""))
+        val sales = (1..31).map { sale(it.toLong(), at(2026, 10, 1), 500) } + lbc + cash
+        assertTrue(Fiscal.year(sales, 2026).reached)
+        assertEquals(31, Fiscal.year(sales, 2026).sales)
+        val l = Fiscal.year(sales, 2026, "Leboncoin")
+        assertEquals(2, l.sales)
+        assertFalse(l.reached)
+        assertEquals(listOf("Vinted", "Leboncoin"), Fiscal.platformsOf(sales, 2026))
     }
 
     @Test fun `registre des achats`() {

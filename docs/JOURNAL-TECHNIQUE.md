@@ -661,3 +661,17 @@ interdisent le neuf acheté pour la revente, comptes Pro compris. Le stock resta
   à jour remplace l'appli existante et garde toutes les données.
 - Nouveau logo : étal de marché à auvent rayé (crème et corail) sur fond vert sapin, version monochrome pour
   les icônes à thème.
+
+## 1.15.0 (28 novembre)
+
+- Chaque vente porte sa plateforme (Vinted, Leboncoin, Facebook Marketplace, vente directe, autre) et son mode
+  d'encaissement (base v11, migration automatique 10→11 ; les ventes existantes restent « Vinted »).
+- Saisie de la vente : choix de la plateforme, mode d'encaissement proposé selon la plateforme et modifiable.
+  Onglet Ventes : plateforme affichée sur chaque vente, corrigeable. Le délai d'envoi Vinted n'est plus affiché
+  pour une vente hors Vinted.
+- Livre des recettes : colonne « Plateforme », mode d'encaissement réel (au lieu de « Vinted (porte-monnaie) »
+  pour tout).
+- DAC7 compté par plateforme (chacune applique ses seuils et déclare de son côté), une jauge par plateforme
+  en ligne utilisée dans l'année.
+- Registre des achats inchangé : il recense les achats (marchandises et fournitures), quelle que soit la
+  plateforme où les pièces sont vendues.

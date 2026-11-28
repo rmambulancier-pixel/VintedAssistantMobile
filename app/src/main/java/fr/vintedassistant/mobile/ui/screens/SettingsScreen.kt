@@ -353,18 +353,24 @@ private fun FiscalSection(onMessage: (String) -> Unit) {
     val c = context.container()
     val sales by c.articleRepository.sales.collectAsState(initial = emptyList())
     val year = java.time.LocalDate.now().year
-    val y = remember(sales) { fr.vintedassistant.mobile.domain.Fiscal.year(sales, year) }
-    Text(fr.vintedassistant.mobile.domain.Fiscal.text(y), style = MaterialTheme.typography.bodyMedium,
-        color = if (y.reached) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-    androidx.compose.material3.LinearProgressIndicator(
-        progress = { (maxOf(y.salesPercent, y.revenuePercent) / 100f).coerceIn(0f, 1f) },
-        modifier = Modifier.fillMaxWidth(),
-    )
+    val years = remember(sales) {
+        fr.vintedassistant.mobile.domain.Fiscal.platformsOf(sales, year).map { fr.vintedassistant.mobile.domain.Fiscal.year(sales, year, it) }
+    }
+    years.forEach { y ->
+        Text(fr.vintedassistant.mobile.domain.Fiscal.text(y), style = MaterialTheme.typography.bodyMedium,
+            color = if (y.reached) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        androidx.compose.material3.LinearProgressIndicator(
+            progress = { (maxOf(y.salesPercent, y.revenuePercent) / 100f).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    val undated = years.sumOf { it.undated }
     Text(
-        "Vinted demande le formulaire DAC7 dès 30 ventes ou plus de 2 000 € sur l'année civile (l'un ou l'autre). " +
-            "Ce n'est pas un impôt. L'achat pour revendre est en revanche une activité commerciale : statut et " +
-            "déclaration à voir avec l'Urssaf ou un comptable. Les registres ci-dessous reprennent tes ventes et tes achats." +
-            (if (y.undated > 0) " ${y.undated} vente(s) importée(s) sans date exacte sont comptées à la date d'import." else ""),
+        "Chaque plateforme compte ses propres ventes pour DAC7 : 30 ventes ou plus de 2 000 € sur l'année civile " +
+            "(l'un ou l'autre), et transmet alors ses données à l'administration. Ce n'est pas un impôt. L'achat pour revendre " +
+            "est en revanche une activité commerciale : statut et déclaration à voir avec l'Urssaf ou un comptable. " +
+            "Le livre des recettes indique la plateforme et le mode d'encaissement de chaque vente." +
+            (if (undated > 0) " $undated vente(s) importée(s) sans date exacte sont comptées à la date d'import." else ""),
         style = MaterialTheme.typography.bodySmall,
     )
     fun share(name: String, content: String) {

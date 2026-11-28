@@ -164,14 +164,14 @@ class EditorViewModel(
     }
 
     /** Renvoie un message d'erreur, ou null si la vente est enregistrée. */
-    fun recordSale(priceText: String, feesText: String, buyer: String): String? {
+    fun recordSale(priceText: String, feesText: String, buyer: String, platform: String = "Vinted", payment: String = ""): String? {
         val id = articleId.value
         if (id <= 0) return "Enregistre d'abord la fiche."
         return when (val v = validateSale(priceText, feesText, buyer)) {
             is SaleValidation.Invalid -> v.message
             is SaleValidation.Valid -> {
                 work("Enregistrement de la vente impossible.") {
-                    repository.recordSale(id, v)
+                    repository.recordSale(id, v.copy(platform = platform, payment = payment))
                     _info.value = "Vente enregistrée. Retrouve-la dans l'onglet Ventes."
                 }
                 null

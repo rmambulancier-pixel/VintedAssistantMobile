@@ -14,6 +14,22 @@ enum class ShippingStatus(val label: String) {
     }
 }
 
+/** Où la vente a été conclue. [payment] : mode d'encaissement habituel, proposé par défaut. */
+enum class SalePlatform(val label: String, val payment: String) {
+    VINTED("Vinted", "Vinted (porte-monnaie)"),
+    LEBONCOIN("Leboncoin", "Leboncoin (paiement sécurisé)"),
+    FACEBOOK("Facebook Marketplace", "Espèces"),
+    DIRECT("Vente directe", "Espèces"),
+    OTHER("Autre", "Autre");
+
+    companion object {
+        fun of(label: String): SalePlatform = entries.firstOrNull { it.label.equals(label, ignoreCase = true) } ?: OTHER
+        /** Modes d'encaissement proposés pour une vente sur [p]. */
+        fun payments(p: SalePlatform): List<String> =
+            (listOf(p.payment) + listOf("Espèces", "Virement", "Carte bancaire", "Chèque", "PayPal")).distinct()
+    }
+}
+
 /**
  * Vente enregistrée. Le titre, la catégorie et le coût sont copiés au moment de la vente :
  * l'historique reste juste même si l'article est modifié ou supprimé ensuite.
@@ -34,8 +50,14 @@ data class Sale(
     val notes: String = "",
     /** Faux pour une vente importée de Vinted dont la date est inconnue. */
     val dateKnown: Boolean = true,
+    /** Plateforme de la vente ; les ventes enregistrées avant la 1.15 sont toutes sur Vinted. */
+    val platform: String = SalePlatform.VINTED.label,
+    /** Mode d'encaissement ; vide : celui de la plateforme. */
+    val payment: String = "",
 ) {
     val counted: Boolean get() = shippingStatus != ShippingStatus.CANCELLED
+    val paymentLabel: String get() = payment.ifBlank { SalePlatform.of(platform).payment }
+    val onVinted: Boolean get() = SalePlatform.of(platform) == SalePlatform.VINTED
 }
 
 /** Calculs financiers. Taux exprimés en points de base : 1230 = 12,30 %. */
@@ -62,7 +84,7 @@ object Finance {
 }
 
 sealed interface SaleValidation {
-    data class Valid(val salePriceCents: Long, val feesCents: Long, val buyer: String) : SaleValidation
+    data class Valid(val salePriceCents: Long, val feesCents: Long, val buyer: String, val platform: String = SalePlatform.VINTED.label, val payment: String = "") : SaleValidation
     data class Invalid(val message: String) : SaleValidation
 }
 

@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import java.time.format.DateTimeFormatter
 import fr.vintedassistant.mobile.ui.container
+import kotlinx.coroutines.launch
 import fr.vintedassistant.mobile.ui.openFile
 import fr.vintedassistant.mobile.ui.shareFiles
 import java.text.DateFormat
@@ -63,6 +64,15 @@ fun SalesScreen(
     onAttachPurchase: (Long, Long) -> Unit = { _, _ -> },
 ) {
     var attachFor by remember { mutableStateOf<Sale?>(null) }
+    var platformFor by remember { mutableStateOf<Sale?>(null) }
+    val platformScope = androidx.compose.runtime.rememberCoroutineScope()
+    val platformContext = LocalContext.current
+    platformFor?.let { sale ->
+        SalePlatformDialog(sale, onDismiss = { platformFor = null }) { platform, payment ->
+            platformFor = null
+            platformScope.launch { runCatching { platformContext.container().articleRepository.setSalePlatform(sale.id, platform, payment) } }
+        }
+    }
     attachFor?.let { sale ->
         AttachPurchaseDialog(sale, orders, onDismiss = { attachFor = null }) { itemId ->
             attachFor = null
@@ -131,8 +141,9 @@ fun SalesScreen(
                 sale = sale,
                 netCents = Finance.netCents(sale, contributionRateBp),
                 date = if (sale.dateKnown) dateFormat.format(Date(sale.soldAt)) else "Date inconnue (import Vinted)",
-                due = ShippingDeadline.due(sale, now),
+                due = if (sale.onVinted) ShippingDeadline.due(sale, now) else null,
                 onStatus = { onStatus(sale.id, it) },
+                onPlatform = { platformFor = sale },
                 onAddLabel = {
                     labelForSale = sale.id
                     pickLabel.launch(arrayOf("application/pdf", "image/jpeg", "image/png"))
@@ -158,13 +169,14 @@ private fun SaleCard(
     onAddLabel: () -> Unit,
     onOpenLabel: () -> Unit,
     onAttachPurchase: (() -> Unit)? = null,
+    onPlatform: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(sale.title, style = MaterialTheme.typography.titleSmall)
             Text(
-                "$date • ${Money.formatEuros(sale.salePriceCents)}" + if (sale.buyer.isNotBlank()) " • ${sale.buyer}" else "",
+                "$date • ${Money.formatEuros(sale.salePriceCents)} • ${sale.platform}" + if (sale.buyer.isNotBlank()) " • ${sale.buyer}" else "",
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
@@ -196,6 +208,7 @@ private fun SaleCard(
             if (sale.shippingStatus == ShippingStatus.TO_SHIP) {
                 Button(onClick = { onStatus(ShippingStatus.SHIPPED) }, modifier = Modifier.fillMaxWidth()) { Text("Colis déposé : expédiée") }
             }
+            TextButton(onClick = onPlatform) { Text("Plateforme : ${sale.platform} • ${sale.paymentLabel}") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box {
                     OutlinedButton(onClick = { menu = true }) { Text(sale.shippingStatus.label) }

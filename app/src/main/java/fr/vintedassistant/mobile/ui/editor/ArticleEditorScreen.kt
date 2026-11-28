@@ -106,8 +106,8 @@ fun ArticleEditorScreen(articleId: Long, sessionKey: String, aiEnabled: Boolean,
         SaleDialog(
             defaultPrice = form.price,
             onDismiss = { saleDialog = false },
-            onConfirm = { price, fees, buyer ->
-                val problem = vm.recordSale(price, fees, buyer)
+            onConfirm = { price, fees, buyer, platform, payment ->
+                val problem = vm.recordSale(price, fees, buyer, platform, payment)
                 if (problem == null) saleDialog = false
                 problem
             },
@@ -267,23 +267,31 @@ fun ArticleEditorScreen(articleId: Long, sessionKey: String, aiEnabled: Boolean,
 }
 
 @Composable
-private fun SaleDialog(defaultPrice: String, onDismiss: () -> Unit, onConfirm: (String, String, String) -> String?) {
+private fun SaleDialog(defaultPrice: String, onDismiss: () -> Unit, onConfirm: (String, String, String, String, String) -> String?) {
     var price by rememberSaveable { mutableStateOf(defaultPrice) }
     var fees by rememberSaveable { mutableStateOf("") }
     var buyer by rememberSaveable { mutableStateOf("") }
+    var platform by rememberSaveable { mutableStateOf(fr.vintedassistant.mobile.domain.SalePlatform.VINTED.name) }
+    var payment by rememberSaveable { mutableStateOf("") }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    val p = fr.vintedassistant.mobile.domain.SalePlatform.valueOf(platform)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Enregistrer la vente") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                fr.vintedassistant.mobile.ui.screens.PlatformPicker(p, payment.ifBlank { p.payment }) { np, pay -> platform = np.name; payment = pay }
                 Field("Prix de vente final (€)", price, { price = it }, decimal = true)
-                Field("Frais à ta charge (€) : boost, emballage…", fees, { fees = it }, decimal = true)
+                Field("Frais à ta charge (€) : boost, commission…", fees, { fees = it }, decimal = true)
                 Field("Pseudo de l'acheteur (facultatif)", buyer, { buyer = it })
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = { problem = onConfirm(price, fees, buyer) }) { Text("Enregistrer") } },
+        confirmButton = {
+            TextButton(onClick = {
+                problem = onConfirm(price, fees, buyer, p.label, payment.takeIf { it != p.payment }.orEmpty())
+            }) { Text("Enregistrer") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }

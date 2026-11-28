@@ -16,7 +16,7 @@ object Fiscal {
     private val ZONE = ZoneId.of("Europe/Paris")
     private val DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
-    data class Year(val year: Int, val sales: Int, val revenueCents: Long, val undated: Int) {
+    data class Year(val year: Int, val sales: Int, val revenueCents: Long, val undated: Int, val platform: String = "Vinted") {
         val reached: Boolean get() = sales >= DAC7_SALES || revenueCents > DAC7_CENTS
         val salesPercent: Int get() = (sales * 100 / DAC7_SALES).coerceAtMost(999)
         val revenuePercent: Int get() = (revenueCents * 100 / DAC7_CENTS).toInt().coerceAtMost(999)
@@ -24,16 +24,26 @@ object Fiscal {
 
     private fun yearOf(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZONE).year
 
-    /** Ventes de l'année civile (annulées exclues). Les ventes sans date connue sont comptées à part. */
-    fun year(sales: List<Sale>, year: Int): Year {
-        val list = sales.filter { it.counted && yearOf(it.soldAt) == year }
-        return Year(year, list.size, list.sumOf { it.salePriceCents }, list.count { !it.dateKnown })
+    /**
+     * Ventes de l'année civile sur une plateforme (annulées exclues) : chaque plateforme applique et déclare
+     * ses seuils DAC7 de son côté. Les ventes sans date connue sont comptées à part.
+     */
+    fun year(sales: List<Sale>, year: Int, platform: String = SalePlatform.VINTED.label): Year {
+        val list = sales.filter { it.counted && yearOf(it.soldAt) == year && SalePlatform.of(it.platform) == SalePlatform.of(platform) }
+        return Year(year, list.size, list.sumOf { it.salePriceCents }, list.count { !it.dateKnown }, SalePlatform.of(platform).label)
+    }
+
+    /** Plateformes en ligne (hors vente directe et « autre ») qui ont des ventes dans l'année, Vinted d'abord. */
+    fun platformsOf(sales: List<Sale>, year: Int): List<String> {
+        val online = setOf(SalePlatform.VINTED, SalePlatform.LEBONCOIN, SalePlatform.FACEBOOK)
+        val used = sales.filter { it.counted && yearOf(it.soldAt) == year }.map { SalePlatform.of(it.platform) }.toSet()
+        return (listOf(SalePlatform.VINTED) + used.filter { it in online && it != SalePlatform.VINTED }).map { it.label }
     }
 
     fun text(y: Year): String = when {
-        y.reached -> "Seuil DAC7 ${y.year} atteint (${y.sales} ventes, ${Money.formatEuros(y.revenueCents)}) : " +
-            "Vinted demande un formulaire à remplir sous 60 jours."
-        else -> "DAC7 ${y.year} : ${y.sales}/$DAC7_SALES ventes, ${Money.formatEuros(y.revenueCents)} sur 2 000 €."
+        y.reached -> "${y.platform} : seuil DAC7 ${y.year} atteint (${y.sales} ventes, ${Money.formatEuros(y.revenueCents)}). " +
+            "La plateforme transmet ces ventes à l'administration fiscale."
+        else -> "${y.platform} : DAC7 ${y.year}, ${y.sales}/$DAC7_SALES ventes, ${Money.formatEuros(y.revenueCents)} sur 2 000 €."
     }
 
     private fun csv(v: String) = "\"" + v.replace("\"", "\"\"") + "\""
@@ -45,12 +55,12 @@ object Fiscal {
      */
     fun receiptsCsv(sales: List<Sale>, year: Int): String = buildString {
         append('﻿')
-        appendLine("Date;Référence;Nature de la vente;Montant (€);Mode d'encaissement;Remarque")
+        appendLine("Date;Référence;Plateforme;Nature de la vente;Montant (€);Mode d'encaissement;Remarque")
         sales.filter { it.counted && yearOf(it.soldAt) == year }.sortedBy { it.soldAt }.forEach { s ->
             val date = Instant.ofEpochMilli(s.soldAt).atZone(ZONE).toLocalDate().format(DATE)
             append(listOf(
-                csv(date), csv("V-${s.id}"), csv(s.title), euros(s.salePriceCents), csv("Vinted (porte-monnaie)"),
-                csv(if (s.dateKnown) "" else "date approximative (vente importée)"),
+                csv(date), csv("V-${s.id}"), csv(s.platform), csv(s.title), euros(s.salePriceCents), csv(s.paymentLabel),
+                csv(if (s.dateKnown) "" else "date approximative (vente importée de Vinted)"),
             ).joinToString(";")).append('\n')
         }
     }

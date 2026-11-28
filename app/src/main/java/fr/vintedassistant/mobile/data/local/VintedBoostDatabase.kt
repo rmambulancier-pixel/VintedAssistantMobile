@@ -23,6 +23,7 @@ import androidx.room.RoomDatabase
  * - v8 (0.19.0) : pièces commandées jamais reçues.
  * - v9 (1.11.0) : pépites gardées pour plus tard.
  * - v10 (1.12.0) : fournitures (pochettes, matériel), hors stock à vendre.
+ * - v11 (1.15.0) : plateforme et mode d'encaissement de chaque vente.
  */
 @Database(
     entities = [
@@ -42,6 +43,8 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 8, to = 9),
         // 10 : fournitures.
         AutoMigration(from = 9, to = 10),
+        // 11 : plateforme de vente.
+        AutoMigration(from = 10, to = 11),
     ],
 )
 abstract class VintedBoostDatabase : RoomDatabase() {
@@ -56,7 +59,7 @@ abstract class VintedBoostDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "vinted_boost.db"
-        const val VERSION = 10
+        const val VERSION = 11
 
         fun create(context: Context, name: String? = FILE_NAME): VintedBoostDatabase {
             val builder = if (name == null) {

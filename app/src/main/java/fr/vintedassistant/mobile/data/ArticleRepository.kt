@@ -269,6 +269,8 @@ class ArticleRepository(
                 shippedAt = null,
                 labelFile = null,
                 notes = "",
+                platform = sale.platform,
+                payment = sale.payment,
             )
         )
         articleDao.update(article.copy(status = ArticleStatus.SOLD.label, updatedAt = now))
@@ -344,6 +346,12 @@ class ArticleRepository(
     suspend fun moveSale(saleId: Long, toArticleId: Long) = db.withTransaction { moveSaleInTransaction(saleId, toArticleId, clock()) }
 
     /** Supprime une vente (doublon). La fiche reste « Vendu » si une autre vente la porte encore. */
+    /** Corrige la plateforme et le mode d'encaissement d'une vente (livre des recettes, compteur DAC7). */
+    suspend fun setSalePlatform(saleId: Long, platform: String, payment: String) {
+        val sale = saleDao.getById(saleId) ?: return
+        saleDao.update(sale.copy(platform = platform, payment = payment))
+    }
+
     suspend fun deleteSale(saleId: Long) = db.withTransaction { saleDao.deleteById(saleId) }
 
     suspend fun getSale(saleId: Long) = saleDao.getById(saleId)
