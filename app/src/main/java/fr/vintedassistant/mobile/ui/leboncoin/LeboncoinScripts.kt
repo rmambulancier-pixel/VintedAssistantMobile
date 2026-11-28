@@ -90,6 +90,8 @@ object LeboncoinScripts {
           o.files=Array.from(document.querySelectorAll('input[type="file"]')).map(i=>({accept:i.accept||'',multiple:!!i.multiple,disabled:!!i.disabled}));
           o.buttons=Array.from(document.querySelectorAll('button,[role="button"],[role="radio"]')).filter(vis).map(b=>norm(b.innerText||b.getAttribute('aria-label')).slice(0,40)).filter(x=>x).slice(0,40);
           o.captcha=!!document.querySelector('iframe[src*="captcha"]');
+          o.title=document.title.slice(0,80);o.textLength=(document.body&&document.body.innerText||'').length;
+          o.frames=Array.from(document.querySelectorAll('iframe')).map(f=>{try{return new URL(f.src).host}catch(x){return ''}}).filter(x=>x).slice(0,8);
           return JSON.stringify(o);
         })();
     """.trimIndent()

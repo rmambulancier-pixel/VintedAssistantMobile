@@ -56,7 +56,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 private const val DEPOSIT = "https://www.leboncoin.fr/deposer-une-annonce"
-private val ALLOWED = Regex("""(^|\.)(leboncoin\.fr|accounts\.google\.com|appleid\.apple\.com|facebook\.com)$""")
+// captcha-delivery.com : vérification anti-robots de Leboncoin, à faire par l'utilisateur dans la fenêtre.
+private val ALLOWED = Regex("""(^|\.)(leboncoin\.fr|captcha-delivery\.com|accounts\.google\.com|appleid\.apple\.com|facebook\.com)$""")
 
 private class LbcSession {
     var webView: WebView? = null
@@ -83,6 +84,7 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
     var status by remember { mutableStateOf<String?>(null) }
     var diagnostic by remember { mutableStateOf<String?>(null) }
     var intro by rememberSaveable { mutableStateOf(true) }
+    var pageUrl by remember { mutableStateOf("") }
 
     val candidates = articles.orEmpty().filter { it.status.inStock }
     val article = candidates.firstOrNull { it.id == selectedId }
@@ -235,7 +237,11 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
                     TextButton(onClick = { sharePhotos(article) }) { Text("Photos vers l'appli") }
                 }
                 TextButton(onClick = {
-                    scope.launch { diagnostic = session.webView?.evalJs(LeboncoinScripts.diagnostic) ?: "Page non chargée." }
+                    scope.launch {
+                        val d = session.webView?.evalJs(LeboncoinScripts.diagnostic)
+                        val host = runCatching { Uri.parse(pageUrl).host }.getOrNull().orEmpty()
+                        diagnostic = "{\"host\":\"$host\",\"status\":${org.json.JSONObject.quote(status.orEmpty())},\"page\":${d ?: "null"}}"
+                    }
                 }) { Text("Diagnostic") }
             }
             status?.let { s ->
@@ -267,8 +273,20 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
                             return true
                         }
 
-                        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { loading = true }
-                        override fun onPageFinished(view: WebView, url: String?) { loading = false }
+                        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { loading = true; pageUrl = url.orEmpty() }
+                        override fun onPageFinished(view: WebView, url: String?) { loading = false; pageUrl = url.orEmpty() }
+                        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) { pageUrl = url.orEmpty() }
+
+                        // Page principale refusée ou non chargée : la raison exacte est affichée (page blanche sinon).
+                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                            if (request.isForMainFrame) status = "Page non chargée (${request.url.host}) : ${error.description} (code ${error.errorCode})."
+                        }
+                        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                            if (request.isForMainFrame && response.statusCode >= 400) {
+                                status = "Leboncoin a répondu ${response.statusCode} sur ${request.url.host}${request.url.path.orEmpty()}" +
+                                    (if (response.statusCode == 403) " : accès refusé à la fenêtre intégrée. Utilisez le kit (copier, photos vers l'appli)." else ".")
+                            }
+                        }
                     }
                     webChromeClient = object : WebChromeClient() {
                         override fun onShowFileChooser(

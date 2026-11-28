@@ -687,3 +687,12 @@ interdisent le neuf acheté pour la revente, comptes Pro compris. Le stock resta
 - Réponses préparées : le bouton ouvre l'appli de la plateforme d'origine. Écran « Activité des plateformes ».
 - Le texte des notifications Leboncoin et Facebook n'a pas été relevé : le classement (vente, offre, message,
   favori) reprend les mots-clés de Vinted et sera ajusté sur des cas réels.
+
+## 1.16.1 (28 novembre)
+
+- Leboncoin intégré : page blanche après « Se connecter » (28/11). La raison du refus de chargement est
+  désormais affichée (erreur réseau ou code HTTP ; 403 = accès refusé à la fenêtre intégrée). Le domaine de la
+  vérification anti-robots de Leboncoin (captcha-delivery.com) reste dans la fenêtre pour que l'utilisateur la
+  fasse lui-même. Diagnostic : hôte, titre, longueur du texte affiché, cadres présents.
+- Pas de changement d'identité du navigateur (user-agent) : si Leboncoin refuse la fenêtre intégrée, le kit
+  copier/partager reste la voie prévue.
