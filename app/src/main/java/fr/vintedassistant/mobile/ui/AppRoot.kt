@@ -72,7 +72,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
 
 /** Écrans affichés par-dessus les onglets. */
 private enum class Overlay(val title: String) {
-    NONE(""), SETTINGS("Réglages"), ACTIVITY("Activité Vinted"), VINTED("Vinted intégré (bêta)"),
+    NONE(""), SETTINGS("Réglages"), ACTIVITY("Activité des plateformes"), VINTED("Vinted intégré (bêta)"),
     PURCHASES("Achats fournisseur"), SUPPLIER("Nihaojewelry"), EXPRESS("Mise en vente express"), INVENTORY("Inventaire"),
     REGISTER("Registre du stock"), SHEET("Fiche stock"), GROWTH("Gagner plus"),
     WISHLIST("À acheter plus tard"), LEBONCOIN("Leboncoin intégré"),

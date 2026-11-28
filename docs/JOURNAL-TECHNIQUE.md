@@ -675,3 +675,15 @@ interdisent le neuf acheté pour la revente, comptes Pro compris. Le stock resta
   en ligne utilisée dans l'année.
 - Registre des achats inchangé : il recense les achats (marchandises et fournitures), quelle que soit la
   plateforme où les pièces sont vendues.
+
+## 1.16.0 (28 novembre)
+
+- Notifications lues aussi pour Leboncoin (`fr.leboncoin`) et Facebook (`com.facebook.katana`, Messenger
+  `com.facebook.orca`). Base v12 : plateforme de chaque notification (migration automatique 11→12).
+- Facebook et Messenger servent à la vie privée : une notification n'est gardée que si elle parle de
+  Marketplace ou cite une fiche en stock ; sinon elle n'est pas enregistrée.
+- Vente enregistrée automatiquement depuis la notification : Vinted et Leboncoin (paiement par la plateforme),
+  avec la bonne plateforme ; pas Facebook (paiement en main propre, rien à confirmer).
+- Réponses préparées : le bouton ouvre l'appli de la plateforme d'origine. Écran « Activité des plateformes ».
+- Le texte des notifications Leboncoin et Facebook n'a pas été relevé : le classement (vente, offre, message,
+  favori) reprend les mots-clés de Vinted et sera ajusté sur des cas réels.

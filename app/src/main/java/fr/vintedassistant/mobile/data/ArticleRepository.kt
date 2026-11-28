@@ -62,7 +62,7 @@ class ArticleRepository(
 
     val notices: Flow<List<VintedNotice>> = noticeDao.observeRecent().map { list ->
         list.map {
-            VintedNotice(it.id, it.postedAt, it.title, it.text, VintedEventKind.fromName(it.kind), it.articleId, it.amountCents, it.handled)
+            VintedNotice(it.id, it.postedAt, it.title, it.text, VintedEventKind.fromName(it.kind), it.articleId, it.amountCents, it.handled, it.platform)
         }
     }
 
@@ -818,16 +818,18 @@ class ArticleRepository(
     data class Handled(val sale: AutoSale?, val reply: fr.vintedassistant.mobile.domain.QuickReply.Prepared?)
 
     /** Notification Vinted reçue : vente enregistrée, ou réponse préparée pour un message, une offre, un favori. */
-    suspend fun processNotification(key: String, postedAt: Long, title: String, text: String, priceDropPercent: Int): Handled {
-        if (!recordNotification(key, postedAt, title, text)) return Handled(null, null)
+    suspend fun processNotification(key: String, postedAt: Long, title: String, text: String, priceDropPercent: Int, platform: String = "Vinted"): Handled {
+        if (!recordNotification(key, postedAt, title, text, platform)) return Handled(null, null)
         val kind = VintedNotificationClassifier.classify(title, text)
-        if (kind == fr.vintedassistant.mobile.domain.VintedEventKind.SALE) return Handled(saleFromNotice(key, title, text), null)
+        if (kind == fr.vintedassistant.mobile.domain.VintedEventKind.SALE) {
+            return Handled(if (fr.vintedassistant.mobile.domain.SellerApps.autoSale(platform)) saleFromNotice(key, title, text, platform) else null, null)
+        }
         val article = VintedNotificationClassifier.matchArticle("$title $text", getAllArticles().filter { it.status.inStock })
             ?: return Handled(null, null)
         return Handled(null, fr.vintedassistant.mobile.domain.QuickReply.prepare(kind, title, text, article, priceDropPercent))
     }
 
-    private suspend fun saleFromNotice(key: String, title: String, text: String): AutoSale? {
+    private suspend fun saleFromNotice(key: String, title: String, text: String, platform: String = "Vinted"): AutoSale? {
         if (VintedNotificationClassifier.classify(title, text) != fr.vintedassistant.mobile.domain.VintedEventKind.SALE) return null
         val content = "$title $text"
         val article = VintedNotificationClassifier.soldArticle(content, getAllArticles().filter { it.status.inStock }) ?: return null
@@ -835,16 +837,16 @@ class ArticleRepository(
         val read = VintedNotificationClassifier.plausiblePrice(content, article.priceCents)
         val price = read ?: article.priceCents
         val plausible = read != null
-        recordSale(article.id, SaleValidation.Valid(price, 0, ""))
+        recordSale(article.id, SaleValidation.Valid(price, 0, "", platform = platform))
         saleDao.forArticle(article.id).lastOrNull()?.let { s ->
-            saleDao.update(s.copy(notes = if (plausible) "Enregistrée depuis la notification Vinted."
-                else "Enregistrée depuis la notification Vinted : prix affiché, à corriger si une offre a été acceptée."))
+            saleDao.update(s.copy(notes = if (plausible) "Enregistrée depuis la notification $platform."
+                else "Enregistrée depuis la notification $platform : prix affiché, à corriger si une offre a été acceptée."))
         }
         noticeDao.markHandledByKey(key)
         return AutoSale(article.id, article.title, price, plausible)
     }
 
-    suspend fun recordNotification(key: String, postedAt: Long, title: String, text: String): Boolean {
+    suspend fun recordNotification(key: String, postedAt: Long, title: String, text: String, platform: String = "Vinted"): Boolean {
         val articles = getAllArticles().filter { it.status != ArticleStatus.WITHDRAWN }
         val content = "$title $text"
         val inserted = noticeDao.insert(
@@ -857,6 +859,7 @@ class ArticleRepository(
                 articleId = VintedNotificationClassifier.matchArticle(content, articles)?.id,
                 amountCents = VintedNotificationClassifier.amountCents(content),
                 handled = false,
+                platform = platform,
             )
         )
         noticeDao.deleteOlderThan(clock() - 60 * DAY_MS)

@@ -26,7 +26,7 @@ object ReplyNotifier {
     const val EXTRA_TEXT = "text"
     const val EXTRA_ID = "notification_id"
 
-    fun notify(context: Context, prepared: QuickReply.Prepared) {
+    fun notify(context: Context, prepared: QuickReply.Prepared, platform: String = "Vinted") {
         if (!RepublishReminder.canNotify(context)) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
@@ -42,7 +42,7 @@ object ReplyNotifier {
                 .putExtra(EXTRA_TEXT, prepared.message).putExtra(EXTRA_ID, id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val vinted = context.packageManager.getLaunchIntentForPackage(VINTED_PACKAGE)
+        val vinted = context.packageManager.getLaunchIntentForPackage(fr.vintedassistant.mobile.domain.SellerApps.packageOf(platform))
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
             .setContentTitle(prepared.heading)
@@ -52,7 +52,7 @@ object ReplyNotifier {
             .addAction(0, "Copier", copy)
         if (vinted != null) {
             val open = PendingIntent.getActivity(context, id, vinted.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
-            builder.setContentIntent(open).addAction(0, "Ouvrir Vinted", open)
+            builder.setContentIntent(open).addAction(0, "Ouvrir $platform", open)
         }
         try {
             NotificationManagerCompat.from(context).notify(id, builder.build())

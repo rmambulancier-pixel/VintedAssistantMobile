@@ -18,15 +18,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 
 /**
- * Lit les notifications que l'application Vinted affiche déjà sur ce téléphone
- * (ventes, offres, messages, favoris). Toutes les autres applications sont ignorées.
+ * Lit les notifications que Vinted, Leboncoin et Facebook (Marketplace) affichent déjà sur ce téléphone
+ * (ventes, offres, messages, favoris). Toutes les autres applications sont ignorées ; pour Facebook et
+ * Messenger, seules les notifications Marketplace ou citant une fiche sont gardées.
  * Rien n'est envoyé nulle part, rien n'est fait dans Vinted : l'information reste locale.
  */
 class VintedNotificationListener : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn == null || sbn.packageName != VINTED_PACKAGE) return
+        if (sbn == null || sbn.packageName !in fr.vintedassistant.mobile.domain.SellerApps.packages) return
+        val platform = fr.vintedassistant.mobile.domain.SellerApps.platformOf(sbn.packageName) ?: return
         val notification = sbn.notification ?: return
         // Les résumés de groupe répètent les notifications individuelles.
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
@@ -40,7 +42,9 @@ class VintedNotificationListener : NotificationListenerService() {
         val repository = container.articleRepository
         scope.launch {
             try {
-                val handled = repository.processNotification(key, sbn.postTime, title, text, container.settingsStore.current().priceDropPercent)
+                // Facebook et Messenger : seulement Marketplace ou une fiche citée, le reste n'est pas enregistré.
+                if (!fr.vintedassistant.mobile.domain.SellerApps.keep(sbn.packageName, title, text, repository.articles.first())) return@launch
+                val handled = repository.processNotification(key, sbn.postTime, title, text, container.settingsStore.current().priceDropPercent, platform)
                 handled.sale?.let { sale ->
                     val insight = runCatching {
                         val articles = repository.articles.first()
@@ -49,7 +53,7 @@ class VintedNotificationListener : NotificationListenerService() {
                     }.getOrNull()
                     SaleNotifier.notify(applicationContext, sale, insight)
                 }
-                handled.reply?.let { ReplyNotifier.notify(applicationContext, it) }
+                handled.reply?.let { ReplyNotifier.notify(applicationContext, it, platform) }
             } catch (e: Exception) {
                 // Une notification perdue n'est pas grave ; on ne fait jamais planter le service.
             }

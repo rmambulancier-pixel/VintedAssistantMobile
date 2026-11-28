@@ -24,6 +24,7 @@ import androidx.room.RoomDatabase
  * - v9 (1.11.0) : pépites gardées pour plus tard.
  * - v10 (1.12.0) : fournitures (pochettes, matériel), hors stock à vendre.
  * - v11 (1.15.0) : plateforme et mode d'encaissement de chaque vente.
+ * - v12 (1.16.0) : notifications de Leboncoin et de Facebook Marketplace (plateforme de chaque notification).
  */
 @Database(
     entities = [
@@ -45,6 +46,8 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 9, to = 10),
         // 11 : plateforme de vente.
         AutoMigration(from = 10, to = 11),
+        // 12 : plateforme des notifications.
+        AutoMigration(from = 11, to = 12),
     ],
 )
 abstract class VintedBoostDatabase : RoomDatabase() {
@@ -59,7 +62,7 @@ abstract class VintedBoostDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "vinted_boost.db"
-        const val VERSION = 11
+        const val VERSION = 12
 
         fun create(context: Context, name: String? = FILE_NAME): VintedBoostDatabase {
             val builder = if (name == null) {

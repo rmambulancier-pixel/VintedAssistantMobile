@@ -117,6 +117,9 @@ data class VintedNotificationEntity(
     @ColumnInfo(name = "article_id") val articleId: Long?,
     @ColumnInfo(name = "amount_cents") val amountCents: Long?,
     val handled: Boolean,
+    // --- v12 ---
+    /** Plateforme de l'application qui a affiché la notification. */
+    @ColumnInfo(defaultValue = "Vinted") val platform: String = "Vinted",
 )
 
 /** Commande passée chez un fournisseur (v6). */

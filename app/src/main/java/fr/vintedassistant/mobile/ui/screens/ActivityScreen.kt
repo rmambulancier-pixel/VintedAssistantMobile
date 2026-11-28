@@ -44,6 +44,22 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
+/** Ouvre l'application d'une plateforme (Leboncoin, Facebook), ou son site si l'appli n'est pas installée. */
+fun openSellerApp(context: Context, platform: String) {
+    val pkg = fr.vintedassistant.mobile.domain.SellerApps.packageOf(platform)
+    val site = when (pkg) {
+        fr.vintedassistant.mobile.domain.SellerApps.LEBONCOIN -> "https://www.leboncoin.fr/"
+        fr.vintedassistant.mobile.domain.SellerApps.FACEBOOK -> "https://www.facebook.com/marketplace/"
+        else -> "https://www.vinted.fr/"
+    }
+    val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: Intent(Intent.ACTION_VIEW, Uri.parse(site))
+    try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Exception) {
+        Toast.makeText(context, "Impossible d'ouvrir $platform", Toast.LENGTH_SHORT).show()
+    }
+}
+
 /** Ouvre l'application Vinted, sur l'annonce si son lien est connu. */
 fun openVinted(context: Context, url: String? = null) {
     val intent = if (url != null && VintedLinks.isVintedUrl(url)) {
@@ -113,10 +129,11 @@ fun ActivityScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Lecture des notifications Vinted désactivée", style = MaterialTheme.typography.titleSmall)
+                        Text("Lecture des notifications désactivée", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Autorise l'accès aux notifications : l'application ne garde que celles de Vinted " +
-                                "(ventes, offres, messages, favoris), sur ce téléphone uniquement, 60 jours maximum.",
+                            "Autorise l'accès aux notifications : l'application ne garde que celles de Vinted, de Leboncoin " +
+                                "et de Facebook Marketplace (ventes, offres, messages, favoris), sur ce téléphone uniquement, " +
+                                "60 jours maximum. Facebook et Messenger : seulement ce qui parle de Marketplace ou cite une de tes fiches, le reste n'est pas enregistré.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Text(
@@ -136,7 +153,6 @@ fun ActivityScreen(
         }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { openVinted(context) }, modifier = Modifier.weight(1f)) { Text("Ouvrir Vinted") }
                 OutlinedButton(onClick = onAllHandled, enabled = notices.any { !it.handled }, modifier = Modifier.weight(1f)) {
                     Text("Tout marquer vu")
                 }
@@ -145,7 +161,7 @@ fun ActivityScreen(
         if (notices.isEmpty()) {
             item {
                 Text(
-                    if (enabled) "Aucune notification Vinted reçue depuis l'activation." else "Rien pour l'instant.",
+                    if (enabled) "Aucune notification de vente reçue depuis l'activation." else "Rien pour l'instant.",
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
             }
@@ -155,7 +171,7 @@ fun ActivityScreen(
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "${notice.kind.label} • ${dateFormat.format(Date(notice.postedAt))}" + if (!notice.handled) " • nouveau" else "",
+                        "${notice.platform} • ${notice.kind.label} • ${dateFormat.format(Date(notice.postedAt))}" + if (!notice.handled) " • nouveau" else "",
                         style = MaterialTheme.typography.labelMedium,
                         color = if (notice.handled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
                     )
@@ -179,7 +195,10 @@ fun ActivityScreen(
                                 VintedEventKind.OTHER -> TextButton(onClick = { onHandled(notice.id); onOpenArticle(article.id) }) { Text("Fiche") }
                             }
                         }
-                        TextButton(onClick = { onHandled(notice.id); openVinted(context, article?.vintedUrl) }) { Text("Vinted") }
+                        TextButton(onClick = {
+                            onHandled(notice.id)
+                            if (notice.platform == "Vinted") openVinted(context, article?.vintedUrl) else openSellerApp(context, notice.platform)
+                        }) { Text(notice.platform.substringBefore(' ')) }
                         if (!notice.handled) TextButton(onClick = { onHandled(notice.id) }) { Text("Vu") }
                     }
                 }

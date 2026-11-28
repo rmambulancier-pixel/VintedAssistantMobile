@@ -46,6 +46,7 @@ data class VintedNotice(
     val articleId: Long?,
     val amountCents: Long?,
     val handled: Boolean,
+    val platform: String = "Vinted",
 )
 
 enum class VintedEventKind(val label: String) {

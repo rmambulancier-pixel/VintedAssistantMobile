@@ -8,6 +8,9 @@
     <!-- Android 11+ : nécessaire pour ouvrir l'application Vinted depuis la nôtre. -->
     <queries>
         <package android:name="fr.vinted" />
+        <package android:name="fr.leboncoin" />
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.facebook.orca" />
     </queries>
 
     <application
