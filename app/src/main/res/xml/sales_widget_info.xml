@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget Vinted Assistant : 5 × 2 par défaut, redimensionnable jusqu'à 2 × 2. Mis à jour par l'application
+<!-- Widget Étal : 5 × 2 par défaut, redimensionnable jusqu'à 2 × 2. Mis à jour par l'application
      à chaque changement, et toutes les 30 minutes pour les délais d'envoi. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"

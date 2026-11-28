@@ -652,3 +652,12 @@ interdisent le neuf acheté pour la revente, comptes Pro compris. Le stock resta
 - Kit sans automatisation : copier titre, description, prix ; envoyer les photos à l'appli Leboncoin.
 - Avertissement à l'ouverture : revente de stock acheté pour la revente = activité professionnelle pour
   Leboncoin (compte Pro et SIRET).
+
+## 1.14.0 (28 novembre)
+
+- L'application devient « Étal », assistant de vente multiplateforme (Vinted, Leboncoin, d'autres à venir).
+  Nom affiché, widget, canal de notifications, textes de sauvegarde et de rapport renommés.
+- Identifiant Android (`fr.vintedassistant.mobile`), nom du dépôt et fichiers de données inchangés : la mise
+  à jour remplace l'appli existante et garde toutes les données.
+- Nouveau logo : étal de marché à auvent rayé (crème et corail) sur fond vert sapin, version monochrome pour
+  les icônes à thème.

@@ -173,8 +173,8 @@ class Backup(
                     if (e.name == MANIFEST) manifest = JSONObject(target.readText())
                 }
             }
-            val m = manifest ?: throw IllegalArgumentException("Ce fichier n'est pas une sauvegarde Vinted Assistant.")
-            if (m.optString("format") != FORMAT) throw IllegalArgumentException("Ce fichier n'est pas une sauvegarde Vinted Assistant.")
+            val m = manifest ?: throw IllegalArgumentException("Ce fichier n'est pas une sauvegarde Étal.")
+            if (m.optString("format") != FORMAT) throw IllegalArgumentException("Ce fichier n'est pas une sauvegarde Étal.")
             val dbFile = File(staged, DB_ENTRY)
             if (!dbFile.exists()) throw IllegalArgumentException("Sauvegarde incomplète : base de données absente.")
             val counts = countRows(dbFile, checkIntegrity = true)

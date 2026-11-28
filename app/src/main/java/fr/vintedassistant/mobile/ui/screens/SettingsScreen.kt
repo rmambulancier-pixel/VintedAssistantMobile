@@ -326,7 +326,7 @@ fun SettingsScreen(
 
         SectionTitle("À propos")
         Text(
-            "Vinted Assistant ${appVersion(context)}. Toutes les données restent sur ce téléphone. " +
+            "Étal ${appVersion(context)}. Toutes les données restent sur ce téléphone. " +
                 "L'application ne se connecte pas à ton compte Vinted et n'y agit jamais seule : " +
                 "elle prépare, tu publies. Le module bêta n'agit que dans la page que tu ouvres, à ta demande.",
             style = MaterialTheme.typography.bodySmall,

@@ -15,7 +15,7 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="Vinted Assistant"
+        android:label="Étal"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
@@ -40,7 +40,7 @@
         <service
             android:name=".notifications.VintedNotificationListener"
             android:exported="true"
-            android:label="Vinted Assistant : notifications Vinted"
+            android:label="Étal : notifications Vinted"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

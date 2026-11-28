@@ -131,7 +131,7 @@ class DataExport(
                 }
             }
         }
-        val root = JSONObject(json ?: throw IllegalArgumentException("Pas un export Vinted Assistant"))
+        val root = JSONObject(json ?: throw IllegalArgumentException("Pas un export Étal"))
         val items = HashMap<Long, Pair<String, JSONObject>>()
         val orders = root.optJSONArray("purchaseOrders") ?: JSONArray()
         for (i in 0 until orders.length()) {

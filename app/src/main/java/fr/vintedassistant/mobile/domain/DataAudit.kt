@@ -72,7 +72,7 @@ object DataAudit {
         zone: ZoneId = ZoneId.of("Europe/Paris"),
     ): String = buildString {
         val date = Instant.ofEpochMilli(now).atZone(zone)
-        appendLine("Vinted Assistant $appVersion : rapport du ${date.toLocalDate()} à ${date.toLocalTime().withNano(0)}")
+        appendLine("Étal $appVersion : rapport du ${date.toLocalDate()} à ${date.toLocalTime().withNano(0)}")
         appendLine("Aucun pseudo d'acheteur, aucun message, aucune adresse dans ce fichier.")
         appendLine()
         appendLine("FICHES (${articles.size})")
