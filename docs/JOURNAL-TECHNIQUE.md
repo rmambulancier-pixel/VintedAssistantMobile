@@ -635,3 +635,20 @@ les trois méthodes, sauf une fois (méthode 2, 8,50 €).
   essai part désormais d'un champ vidé (méthode 2 avec "", puis focus/frappe/sortie si besoin) et relu vide
   (`before` au journal). Nouvelle méthode 5 : focus, pause, frappe, pause, sortie. Une maquette React du champ
   ne reproduit pas le bug (l'ancienne méthode y marche) : la cause exacte reste à confirmer par le journal.
+
+## 1.13.0 (28 novembre)
+
+Contexte : restriction Vinted de 5 jours (activité commerciale, stock de grossiste). Les règles de Vinted
+interdisent le neuf acheté pour la revente, comptes Pro compris. Le stock restant part sur Leboncoin.
+
+- « Leboncoin intégré » (onglet Stock) : leboncoin.fr dans l'appli, connexion faite par l'utilisateur.
+  « Remplir » complète l'étape affichée : titre (coupé au mot selon la longueur du champ), description sans
+  hashtags avec état et envoi, prix en euros entiers (arrondi au plus proche), option « Neuf », photos
+  (dépôt dans le champ fichier, ou proposées directement quand l'utilisateur touche « Ajouter des photos »).
+  Jamais de clic sur Continuer ni Publier, pas de navigation automatique, pas de série, pas de lecture des
+  messages : les CGU de Leboncoin interdisent les robots et l'extraction automatisée.
+- Champs cherchés par libellé (le formulaire réel n'a pas été relevé) ; bouton « Diagnostic » qui décrit
+  l'étape sans aucune valeur saisie, pour ajuster. Testé sur une maquette React seulement.
+- Kit sans automatisation : copier titre, description, prix ; envoyer les photos à l'appli Leboncoin.
+- Avertissement à l'ouverture : revente de stock acheté pour la revente = activité professionnelle pour
+  Leboncoin (compte Pro et SIRET).

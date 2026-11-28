@@ -75,7 +75,7 @@ private enum class Overlay(val title: String) {
     NONE(""), SETTINGS("Réglages"), ACTIVITY("Activité Vinted"), VINTED("Vinted intégré (bêta)"),
     PURCHASES("Achats fournisseur"), SUPPLIER("Nihaojewelry"), EXPRESS("Mise en vente express"), INVENTORY("Inventaire"),
     REGISTER("Registre du stock"), SHEET("Fiche stock"), GROWTH("Gagner plus"),
-    WISHLIST("À acheter plus tard"),
+    WISHLIST("À acheter plus tard"), LEBONCOIN("Leboncoin intégré"),
 }
 
 /**
@@ -194,7 +194,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             else -> Overlay.NONE.ordinal
         }
     }
-    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.VINTED && overlay != Overlay.SUPPLIER) {
+    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.VINTED && overlay != Overlay.SUPPLIER && overlay != Overlay.LEBONCOIN) {
         close()
     }
     val tab = Tab.entries[tabIndex]
@@ -349,6 +349,12 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 modifier = modifier,
                 onOpen = { url -> supplierUrl = url; overlayIndex = Overlay.SUPPLIER.ordinal },
             )
+            Overlay.LEBONCOIN -> fr.vintedassistant.mobile.ui.leboncoin.LeboncoinWebScreen(
+                articles = articles,
+                initialArticleId = null,
+                modifier = modifier,
+                onClose = { close() },
+            )
             Overlay.VINTED -> VintedWebScreen(
                 articles = articles,
                 initialArticleId = vintedArticle,
@@ -393,6 +399,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         openArticle = ::openEditor,
                         openPurchases = { overlayIndex = Overlay.PURCHASES.ordinal },
                         openVinted = { vintedQueue = ArrayList(); vintedArticle = null; overlayIndex = Overlay.VINTED.ordinal },
+                        openLeboncoin = { overlayIndex = Overlay.LEBONCOIN.ordinal },
                         relaunch = { templateId, itemId -> vm.relaunch(templateId, itemId) { created = it } },
                         draftFromPurchase = { itemId -> vm.draftFromPurchase(itemId, ::openEditor) },
                         link = { a, lot -> vm.linkToPurchase(a.id, lot.itemId, a.title, lot.landedUnitCents) },
