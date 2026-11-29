@@ -90,6 +90,15 @@ object LeboncoinScripts {
           o.files=Array.from(document.querySelectorAll('input[type="file"]')).map(i=>({accept:i.accept||'',multiple:!!i.multiple,disabled:!!i.disabled}));
           o.buttons=Array.from(document.querySelectorAll('button,[role="button"],[role="radio"]')).filter(vis).map(b=>norm(b.innerText||b.getAttribute('aria-label')).slice(0,40)).filter(x=>x).slice(0,40);
           o.captcha=!!document.querySelector('iframe[src*="captcha"]');
+          // Rendu : page présente mais invisible ? Opacité, ce qui recouvre le premier champ, taille de la fenêtre.
+          const f0=fields()[0];
+          if(f0){const r=f0.getBoundingClientRect();let op=1,n=f0;while(n&&n.nodeType===1){op=Math.min(op,parseFloat(getComputedStyle(n).opacity)||0);n=n.parentElement;}
+            const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+            o.render={rect:[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)],minOpacity:op,
+              cover:top?(top.tagName.toLowerCase()+'.'+String(top.className||'').slice(0,60)):'rien',same:top===f0,
+              color:getComputedStyle(f0).color,bodyBg:getComputedStyle(document.body).backgroundColor};}
+          o.view=[innerWidth,innerHeight,Math.round(scrollY),document.documentElement.scrollHeight];
+          o.htmlClass=String(document.documentElement.className||'').slice(0,80);
           o.title=document.title.slice(0,80);o.textLength=(document.body&&document.body.innerText||'').length;
           o.frames=Array.from(document.querySelectorAll('iframe')).map(f=>{try{return new URL(f.src).host}catch(x){return ''}}).filter(x=>x).slice(0,8);
           return JSON.stringify(o);

@@ -696,3 +696,9 @@ interdisent le neuf acheté pour la revente, comptes Pro compris. Le stock resta
   fasse lui-même. Diagnostic : hôte, titre, longueur du texte affiché, cadres présents.
 - Pas de changement d'identité du navigateur (user-agent) : si Leboncoin refuse la fenêtre intégrée, le kit
   copier/partager reste la voie prévue.
+
+## 1.16.2 (29 novembre)
+
+- Connexion Leboncoin : page d'auth.leboncoin.fr chargée (champ e-mail, 131 caractères de texte, cadre
+  fsta.leboncoin.info) mais écran blanc. Diagnostic enrichi : opacité minimale du premier champ et de ses
+  parents, élément qui le recouvre, couleur du texte, fond, taille de la fenêtre, classes de la page.
