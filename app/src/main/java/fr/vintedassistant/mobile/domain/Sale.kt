@@ -54,6 +54,8 @@ data class Sale(
     val platform: String = SalePlatform.VINTED.label,
     /** Mode d'encaissement ; vide : celui de la plateforme. */
     val payment: String = "",
+    /** Emballage parti dans le colis (pochette…), au prix de revient. */
+    val packagingCents: Long = 0,
 ) {
     val counted: Boolean get() = shippingStatus != ShippingStatus.CANCELLED
     val paymentLabel: String get() = payment.ifBlank { SalePlatform.of(platform).payment }
@@ -70,9 +72,9 @@ object Finance {
             .divide(BigDecimal.valueOf(10_000), 0, RoundingMode.HALF_UP)
             .toLong()
 
-    /** Bénéfice net = prix de vente − coût d'achat − frais − cotisations. */
+    /** Bénéfice net = prix de vente − coût d'achat − frais − emballage − cotisations. */
     fun netCents(sale: Sale, rateBp: Int): Long =
-        sale.salePriceCents - sale.costCents - sale.feesCents - contributionsCents(sale.salePriceCents, rateBp)
+        sale.salePriceCents - sale.costCents - sale.feesCents - sale.packagingCents - contributionsCents(sale.salePriceCents, rateBp)
 
     /** « 12,3 » ou « 12,30 % » donne 1230. Null si invalide ou au-delà de 100 %. */
     fun parseRatePercent(text: String): Int? {
@@ -84,7 +86,9 @@ object Finance {
 }
 
 sealed interface SaleValidation {
-    data class Valid(val salePriceCents: Long, val feesCents: Long, val buyer: String, val platform: String = SalePlatform.VINTED.label, val payment: String = "") : SaleValidation
+    data class Valid(val salePriceCents: Long, val feesCents: Long, val buyer: String, val platform: String = SalePlatform.VINTED.label, val payment: String = "",
+                     /** Emballage ; null : calculé d'après les fournitures « une par colis ». */
+                     val packagingCents: Long? = null) : SaleValidation
     data class Invalid(val message: String) : SaleValidation
 }
 

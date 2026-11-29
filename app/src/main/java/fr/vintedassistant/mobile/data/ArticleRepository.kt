@@ -349,6 +349,14 @@ class ArticleRepository(
         // Avant de passer « Vendu » : l'annonce Vinted encore en ligne est notée, pour rappeler de la retirer.
         persistVintedIfNeeded(article)
         listingDao.markRemoved(articleId, sale.platform, now)
+        // Emballage : une pochette (et toute fourniture « une par colis ») au prix de revient, sauf remise en main propre.
+        val packaging = sale.packagingCents ?: run {
+            val supplies = db.supplyDao().getAll().map {
+                fr.vintedassistant.mobile.domain.Supply(it.id, it.boughtAt, it.label, fr.vintedassistant.mobile.domain.SupplyKind.of(it.kind),
+                    it.supplier, it.quantity, it.amountCents, it.perParcel, it.note)
+            }
+            fr.vintedassistant.mobile.domain.Supplies.packagingCents(supplies, saleDao.getAll().map { it.toDomain() }, sale.platform)
+        }
         val id = saleDao.insert(
             SaleEntity(
                 articleId = articleId,
@@ -366,6 +374,7 @@ class ArticleRepository(
                 notes = "",
                 platform = sale.platform,
                 payment = sale.payment,
+                packagingCents = packaging,
             )
         )
         articleDao.update(article.copy(status = ArticleStatus.SOLD.label, updatedAt = now))
@@ -446,9 +455,9 @@ class ArticleRepository(
 
     /** Supprime une vente (doublon). La fiche reste « Vendu » si une autre vente la porte encore. */
     /** Corrige la plateforme et le mode d'encaissement d'une vente (livre des recettes, compteur DAC7). */
-    suspend fun setSalePlatform(saleId: Long, platform: String, payment: String) {
+    suspend fun setSalePlatform(saleId: Long, platform: String, payment: String, packagingCents: Long? = null) {
         val sale = saleDao.getById(saleId) ?: return
-        saleDao.update(sale.copy(platform = platform, payment = payment))
+        saleDao.update(sale.copy(platform = platform, payment = payment, packagingCents = packagingCents ?: sale.packagingCents))
     }
 
     suspend fun deleteSale(saleId: Long) = db.withTransaction { saleDao.deleteById(saleId) }

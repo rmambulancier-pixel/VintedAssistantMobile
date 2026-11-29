@@ -40,20 +40,24 @@ fun PlatformPicker(platform: SalePlatform, payment: String, onChange: (SalePlatf
 
 /** Correction de la plateforme d'une vente déjà enregistrée. */
 @Composable
-fun SalePlatformDialog(sale: Sale, onDismiss: () -> Unit, onSave: (platform: String, payment: String) -> Unit) {
+fun SalePlatformDialog(sale: Sale, onDismiss: () -> Unit, onSave: (platform: String, payment: String, packagingCents: Long?) -> Unit) {
     var platform by remember { mutableStateOf(SalePlatform.of(sale.platform)) }
     var payment by remember { mutableStateOf(sale.paymentLabel) }
+    var packaging by remember { mutableStateOf(fr.vintedassistant.mobile.domain.Money.formatPlain(sale.packagingCents)) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Plateforme de la vente") },
+        title = { Text("Plateforme et emballage") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(sale.title, style = MaterialTheme.typography.bodySmall)
                 PlatformPicker(platform, payment) { p, m -> platform = p; payment = m }
+                fr.vintedassistant.mobile.ui.Field("Emballage (€) : pochette…", packaging, { packaging = it }, decimal = true)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(platform.label, payment.takeIf { it != platform.payment }.orEmpty()) }) { Text("Enregistrer") }
+            TextButton(onClick = {
+                onSave(platform.label, payment.takeIf { it != platform.payment }.orEmpty(), fr.vintedassistant.mobile.domain.Money.parseEuros(packaging.ifBlank { "0" }))
+            }) { Text("Enregistrer") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )

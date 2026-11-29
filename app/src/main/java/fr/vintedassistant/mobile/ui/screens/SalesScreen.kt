@@ -72,9 +72,9 @@ fun SalesScreen(
     val listingFlow = remember { platformContext.container().articleRepository.platformListings }
     val allListings = listingFlow.collectAsStateWithLifecycle(initialValue = emptyList()).value
     platformFor?.let { sale ->
-        SalePlatformDialog(sale, onDismiss = { platformFor = null }) { platform, payment ->
+        SalePlatformDialog(sale, onDismiss = { platformFor = null }) { platform, payment, packaging ->
             platformFor = null
-            platformScope.launch { runCatching { platformContext.container().articleRepository.setSalePlatform(sale.id, platform, payment) } }
+            platformScope.launch { runCatching { platformContext.container().articleRepository.setSalePlatform(sale.id, platform, payment, packaging) } }
         }
     }
     attachFor?.let { sale ->
@@ -190,7 +190,8 @@ private fun SaleCard(
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                if (sale.counted) "Bénéfice net : ${Money.formatEuros(netCents)}" else "Vente annulée : non comptée",
+                if (sale.counted) "Bénéfice net : ${Money.formatEuros(netCents)}" + (if (sale.packagingCents > 0) " (emballage ${Money.formatEuros(sale.packagingCents)} compris)" else "")
+                else "Vente annulée : non comptée",
                 color = if (!sale.counted) MaterialTheme.colorScheme.outline
                 else if (netCents >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )

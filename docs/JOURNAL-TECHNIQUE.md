@@ -754,3 +754,12 @@ Parité des plateformes : ce que Vinted avait, Leboncoin et Facebook l'ont aussi
   votre commande. »). Première vente Leboncoin du 29/11 classée « Expédition » et non enregistrée.
 - Prix d'une vente lue dans une notification : comparé au prix affiché sur la plateforme de la vente (annonce
   Leboncoin à 10 €, fiche à 9 €), plus seulement au prix de la fiche.
+
+## 1.20.0 (29 novembre)
+
+- Emballage par vente (base v14, `sales.packaging_cents`, migration automatique 13→14). À l'enregistrement d'une
+  vente (à la main ou depuis une notification), une pièce de chaque fourniture « une par colis » encore en stock
+  est comptée à son prix de revient (30 pochettes à 2,84 € : 0,09 €), rien en vente directe. Champ « Emballage »
+  proposé et modifiable dans la saisie de la vente ; corrigeable ensuite (bouton « Plateforme » de la vente).
+- Bénéfice net = prix − coût d'achat − frais − emballage − cotisations. Les fournitures « une par colis » ne sont
+  plus déduites au mois d'achat (sinon comptées deux fois) ; les autres fournitures, si.

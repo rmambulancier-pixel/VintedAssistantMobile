@@ -62,9 +62,24 @@ object Supplies {
             Stock(group.maxBy { it.boughtAt }.label, bought, used, since, unit)
         }.sortedBy { it.remaining }
 
-    /** Dépenses de fournitures entre deux instants (début inclus, fin exclue). */
+    /**
+     * Dépenses de fournitures entre deux instants (début inclus, fin exclue), hors fournitures « une par colis » :
+     * celles-ci sont comptées vente par vente (emballage), pas à l'achat.
+     */
     fun spentCents(supplies: List<Supply>, from: Long = Long.MIN_VALUE, until: Long = Long.MAX_VALUE): Long =
-        supplies.filter { it.boughtAt in from until until }.sumOf { it.amountCents }
+        supplies.filter { !it.perParcel && it.boughtAt in from until until }.sumOf { it.amountCents }
+
+    /** Toutes fournitures confondues, pour le registre et le total payé. */
+    fun paidCents(supplies: List<Supply>): Long = supplies.sumOf { it.amountCents }
+
+    /**
+     * Emballage d'une nouvelle vente : une pièce de chaque fourniture « une par colis » encore en stock, à son prix
+     * de revient. Vente directe (remise en main propre) : rien. Plus de stock d'une fourniture : rien pour elle.
+     */
+    fun packagingCents(supplies: List<Supply>, sales: List<Sale>, platform: String): Long {
+        if (SalePlatform.of(platform) == SalePlatform.DIRECT) return 0
+        return stocks(supplies, sales).filter { it.remaining > 0 }.sumOf { it.unitCents }
+    }
 
     /** Phrase d'alerte quand une fourniture de colis s'épuise, null sinon. */
     fun alert(stocks: List<Stock>): String? {

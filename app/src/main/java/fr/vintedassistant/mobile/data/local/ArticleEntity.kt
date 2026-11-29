@@ -99,6 +99,8 @@ data class SaleEntity(
     // --- v11 ---
     @ColumnInfo(defaultValue = "Vinted") val platform: String = "Vinted",
     @ColumnInfo(defaultValue = "") val payment: String = "",
+    // --- v14 ---
+    @ColumnInfo(name = "packaging_cents", defaultValue = "0") val packagingCents: Long = 0,
 )
 
 /**
@@ -231,4 +233,5 @@ fun SaleEntity.toDomain() = Sale(
     dateKnown = dateKnown,
     platform = platform,
     payment = payment,
+    packagingCents = packagingCents,
 )

@@ -58,7 +58,8 @@ fun SuppliesCard(
                     Text("Fournitures", style = MaterialTheme.typography.titleSmall)
                     Text(
                         if (supplies.isEmpty()) "Pochettes, étiquettes, matériel photo : ce qui sert à vendre sans être revendu."
-                        else "${supplies.size} achat${if (supplies.size > 1) "s" else ""} • ${Money.formatEuros(Supplies.spentCents(supplies))}, déduits du bénéfice",
+                        else "${supplies.size} achat${if (supplies.size > 1) "s" else ""} • ${Money.formatEuros(Supplies.paidCents(supplies))} payés. " +
+                            "Pochettes : comptées dans chaque vente expédiée ; le reste : déduit du bénéfice du mois d'achat.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -161,7 +162,7 @@ fun SupplyDialog(
                     Column(Modifier.weight(1f)) {
                         Text("Une dans chaque colis", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "L'appli décompte une pièce par vente à partir de la date d'achat pour estimer ce qu'il reste.",
+                            "Chaque vente expédiée compte une pièce à son prix de revient (déduite de son bénéfice), et le stock restant est estimé.",
                             style = MaterialTheme.typography.labelSmall,
                         )
                     }

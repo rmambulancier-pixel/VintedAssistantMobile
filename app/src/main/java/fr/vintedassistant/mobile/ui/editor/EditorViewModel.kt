@@ -179,14 +179,16 @@ class EditorViewModel(
     }
 
     /** Renvoie un message d'erreur, ou null si la vente est enregistrée. */
-    fun recordSale(priceText: String, feesText: String, buyer: String, platform: String = "Vinted", payment: String = ""): String? {
+    fun recordSale(priceText: String, feesText: String, buyer: String, platform: String = "Vinted", payment: String = "", packagingText: String = ""): String? {
+        val packaging = if (packagingText.isBlank()) null else fr.vintedassistant.mobile.domain.Money.parseEuros(packagingText)
+            ?: return "Emballage invalide (exemple : 0,09)."
         val id = articleId.value
         if (id <= 0) return "Enregistre d'abord la fiche."
         return when (val v = validateSale(priceText, feesText, buyer)) {
             is SaleValidation.Invalid -> v.message
             is SaleValidation.Valid -> {
                 work("Enregistrement de la vente impossible.") {
-                    repository.recordSale(id, v.copy(platform = platform, payment = payment))
+                    repository.recordSale(id, v.copy(platform = platform, payment = payment, packagingCents = packaging))
                     _info.value = "Vente enregistrée. Retrouve-la dans l'onglet Ventes."
                 }
                 null

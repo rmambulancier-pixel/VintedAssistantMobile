@@ -32,6 +32,9 @@ interface SupplyDao {
     @Query("SELECT * FROM supplies ORDER BY bought_at DESC, id DESC")
     fun observeAll(): Flow<List<SupplyEntity>>
 
+    @Query("SELECT * FROM supplies")
+    suspend fun getAll(): List<SupplyEntity>
+
     @Query("SELECT * FROM supplies WHERE id = :id")
     suspend fun getById(id: Long): SupplyEntity?
 

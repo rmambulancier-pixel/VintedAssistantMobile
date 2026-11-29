@@ -70,4 +70,13 @@ class FiscalTest {
         assertEquals(0, empty[0].remaining)
         assertTrue(Supplies.alert(empty)!!.contains("plus rien"))
     }
+
+    @Test fun `emballage d'une vente`() {
+        val bubbles = Supply(1, at(2026, 11, 20), "Pochettes à bulles", SupplyKind.PACKAGING, "", 30, 284, perParcel = true)
+        val photo = Supply(2, at(2026, 11, 20), "Fond photo", SupplyKind.PHOTO, "", 1, 500, perParcel = false)
+        assertEquals(9L, Supplies.packagingCents(listOf(bubbles, photo), emptyList(), "Leboncoin"))
+        assertEquals(0L, Supplies.packagingCents(listOf(bubbles), emptyList(), "Vente directe"))
+        val used = (1..30).map { sale(it.toLong(), at(2026, 11, 25), 700) }
+        assertEquals(0L, Supplies.packagingCents(listOf(bubbles), used, "Vinted"))
+    }
 }
