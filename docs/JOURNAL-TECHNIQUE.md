@@ -770,3 +770,9 @@ Parité des plateformes : ce que Vinted avait, Leboncoin et Facebook l'ont aussi
   sur une autre plateforme. Nouveau libellé : « Fiches « En ligne » sans annonce reliée : où sont-elles en
   vente ? ». Boutons « Leboncoin » / « Facebook » pour relier d'un coup toutes les fiches listées (annonces
   publiées depuis l'appli de la plateforme).
+
+## 1.20.2 (29 novembre)
+
+- Description Leboncoin : « Envoi uniquement via la livraison Leboncoin, pas de remise en main propre. »
+  (choix de l'utilisateur), dans la fiche, le kit et Leboncoin intégré. Facebook garde « Envoi soigné sous
+  pochette à bulles, ou remise en main propre. »

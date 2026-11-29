@@ -46,4 +46,10 @@ class LeboncoinListingTest {
         assertTrue(LeboncoinAd.from(a, today = java.time.LocalDate.of(2026, 12, 1)).description.contains(Growth.GIFT_LINE))
         assertFalse(LeboncoinAd.from(a, today = java.time.LocalDate.of(2026, 7, 1)).description.contains(Growth.GIFT_LINE))
     }
+
+    @Test fun `livraison leboncoin uniquement`() {
+        val a = Article(1, "Bracelet trèfle", 40, 850, ArticleStatus.DRAFT, 0, description = "Joli bracelet.")
+        assertTrue(LeboncoinAd.from(a).description.endsWith("Envoi uniquement via la livraison Leboncoin, pas de remise en main propre."))
+        assertFalse(LeboncoinAd.from(a, platform = SalePlatform.FACEBOOK).description.contains("livraison Leboncoin"))
+    }
 }

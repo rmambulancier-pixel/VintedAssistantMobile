@@ -68,7 +68,18 @@ object LeboncoinAd {
         return out
     }
 
-    fun from(a: Article, draft: ListingDraft = ListingTemplates.draft(a), today: java.time.LocalDate? = null): LeboncoinListing {
+    /** Ligne d'envoi selon la plateforme : Leboncoin, livraison Leboncoin seulement (choix du vendeur, 29/11). */
+    fun shippingLine(platform: SalePlatform): String = when (platform) {
+        SalePlatform.LEBONCOIN -> "Envoi uniquement via la livraison Leboncoin, pas de remise en main propre."
+        else -> "Envoi soigné sous pochette à bulles, ou remise en main propre."
+    }
+
+    fun from(
+        a: Article,
+        draft: ListingDraft = ListingTemplates.draft(a),
+        today: java.time.LocalDate? = null,
+        platform: SalePlatform = SalePlatform.LEBONCOIN,
+    ): LeboncoinListing {
         val raw = a.description.ifBlank { draft.description }
         val body = raw.lines().map { HASHTAG.replace(it, " ").replace(Regex(" {2,}"), " ").trimEnd() }
             .joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
@@ -77,7 +88,7 @@ object LeboncoinAd {
         val extra = buildList {
             if (terms.isNotEmpty()) add("Également recherché : ${terms.joinToString(", ")}.")
             if (!body.contains(condition, ignoreCase = true)) add("État : ${condition.lowercase()}.")
-            add("Envoi soigné sous pochette à bulles, ou remise en main propre.")
+            add(shippingLine(platform))
         }
         return LeboncoinListing(
             title = shorten(a.title.ifBlank { draft.title }, TITLE_MAX),

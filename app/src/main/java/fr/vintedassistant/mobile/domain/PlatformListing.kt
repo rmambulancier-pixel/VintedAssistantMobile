@@ -49,7 +49,7 @@ object MultiListing {
     /** Description adaptée : Leboncoin et Facebook sans hashtags (inutiles), Vinted tel quel. */
     fun description(platform: SalePlatform, article: Article, vintedText: String): String = when (platform) {
         SalePlatform.VINTED -> vintedText
-        else -> LeboncoinAd.from(article.copy(description = vintedText)).description
+        else -> LeboncoinAd.from(article.copy(description = vintedText), platform = platform).description
     }
 
     /** Prix proposé à la publication : euros entiers hors Vinted (Leboncoin n'affiche pas les centimes). */

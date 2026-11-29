@@ -132,7 +132,7 @@ fun SellingPanel(
     }
     if (platform != SalePlatform.VINTED) {
         Text(
-            "Texte adapté : sans hashtags, prix en euros entiers (${LeboncoinAd.euros(article.priceCents)} €), état et envoi précisés." +
+            "Texte adapté : sans hashtags, prix en euros entiers (${LeboncoinAd.euros(article.priceCents)} €), état précisé. " + LeboncoinAd.shippingLine(platform) +
                 if (platform == SalePlatform.LEBONCOIN) " Ou bien remplissez depuis « Leboncoin intégré » (onglet Stock)." else if (platform == SalePlatform.FACEBOOK) " Ou bien remplissez depuis « Facebook intégré » (onglet Stock)." else "",
             style = MaterialTheme.typography.bodySmall,
         )
@@ -141,7 +141,7 @@ fun SellingPanel(
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { copyToClipboard(context, "Titre", title) }, modifier = Modifier.weight(1f)) { Text("Copier le titre") }
         OutlinedButton(
-            onClick = { copyToClipboard(context, "Description", if (platform == SalePlatform.VINTED) vintedText else LeboncoinAd.from(article.copy(description = plainText), today = java.time.LocalDate.now()).description) },
+            onClick = { copyToClipboard(context, "Description", if (platform == SalePlatform.VINTED) vintedText else LeboncoinAd.from(article.copy(description = plainText), today = java.time.LocalDate.now(), platform = platform).description) },
             modifier = Modifier.weight(1f),
         ) { Text("Copier la description") }
     }
