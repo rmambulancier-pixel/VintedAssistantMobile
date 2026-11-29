@@ -31,6 +31,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import fr.vintedassistant.mobile.domain.DataAudit
+import fr.vintedassistant.mobile.ui.container
+import kotlinx.coroutines.launch
 import fr.vintedassistant.mobile.domain.Charts
 import fr.vintedassistant.mobile.domain.Restock
 import fr.vintedassistant.mobile.ui.PhotoThumb
@@ -100,6 +102,21 @@ fun DashboardScreen(
                                 } else {
                                     Text(line, style = MaterialTheme.typography.bodySmall)
                                 }
+                            }
+                            if (f.title == DataAudit.ONLINE_UNKNOWN) {
+                                // Annonces publiées depuis l'appli de la plateforme : les relier en une fois.
+                                val ids = f.lines.mapNotNull { FICHE_ID.find(it)?.groupValues?.get(1)?.toLongOrNull() }
+                                val ctx = androidx.compose.ui.platform.LocalContext.current
+                                val sc = androidx.compose.runtime.rememberCoroutineScope()
+                                Text("Toutes en vente sur la même plateforme ?", style = MaterialTheme.typography.labelMedium)
+                                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("Leboncoin", "Facebook Marketplace").forEach { p ->
+                                        OutlinedButton(onClick = {
+                                            sc.launch { ids.forEach { id -> runCatching { ctx.container().articleRepository.syncListing(id, p, "", null) } } }
+                                        }, modifier = Modifier.weight(1f)) { Text(p.substringBefore(' ')) }
+                                    }
+                                }
+                                Text("Sinon, ouvrez chaque fiche : « Mise en vente » → plateforme → « C'est publié ».", style = MaterialTheme.typography.labelSmall)
                             }
                             if (f.title.startsWith("Ventes sans fiche")) {
                                 OutlinedButton(onClick = onOpenSales, modifier = Modifier.fillMaxWidth()) { Text("Corriger dans Ventes : « Rattacher à un achat »") }

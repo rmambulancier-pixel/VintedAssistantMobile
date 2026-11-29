@@ -763,3 +763,10 @@ Parité des plateformes : ce que Vinted avait, Leboncoin et Facebook l'ont aussi
   proposé et modifiable dans la saisie de la vente ; corrigeable ensuite (bouton « Plateforme » de la vente).
 - Bénéfice net = prix − coût d'achat − frais − emballage − cotisations. Les fournitures « une par colis » ne sont
   plus déduites au mois d'achat (sinon comptées deux fois) ; les autres fournitures, si.
+
+## 1.20.1 (29 novembre)
+
+- « À vérifier » : une fiche en ligne n'est plus signalée « sans lien Vinted » si elle est enregistrée en vente
+  sur une autre plateforme. Nouveau libellé : « Fiches « En ligne » sans annonce reliée : où sont-elles en
+  vente ? ». Boutons « Leboncoin » / « Facebook » pour relier d'un coup toutes les fiches listées (annonces
+  publiées depuis l'appli de la plateforme).

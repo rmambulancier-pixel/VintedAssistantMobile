@@ -84,8 +84,8 @@ class MainViewModel(
 
     /** Points à vérifier (doublons, fiches sans lien, ventes sans achat…), affichés sur l'accueil. */
     val findings: StateFlow<List<fr.vintedassistant.mobile.domain.DataAudit.Finding>> =
-        combine(repository.articles, repository.sales, stock) { a, s, st ->
-            fr.vintedassistant.mobile.domain.DataAudit.findings(a, s, st)
+        combine(repository.articles, repository.sales, stock, repository.platformListings) { a, s, st, l ->
+            fr.vintedassistant.mobile.domain.DataAudit.findings(a, s, st, l)
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Stock en blocs : chez moi, en réassort, en route vers l'acheteur, terminées. */

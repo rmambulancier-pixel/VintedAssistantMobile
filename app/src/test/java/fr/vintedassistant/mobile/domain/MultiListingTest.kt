@@ -39,4 +39,12 @@ class MultiListingTest {
         assertEquals(900L, MultiListing.suggestedPriceCents(SalePlatform.LEBONCOIN, a))
         assertEquals(850L, MultiListing.suggestedPriceCents(SalePlatform.VINTED, a))
     }
+
+    @Test fun `pas d'alerte pour une fiche en vente sur leboncoin`() {
+        val a = Article(5, "Bracelet ange", 50, 1000, ArticleStatus.ONLINE, 0, firstPublishedAt = 5)
+        val b = a.copy(id = 6)
+        val rows = listOf(PlatformListing(1, 5, "Leboncoin", publishedAt = 20))
+        val f = DataAudit.findings(listOf(a, b), emptyList(), null, rows).first { it.title == DataAudit.ONLINE_UNKNOWN }
+        assertEquals(listOf("#6 « Bracelet ange »"), f.lines)
+    }
 }

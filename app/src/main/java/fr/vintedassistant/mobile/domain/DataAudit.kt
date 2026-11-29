@@ -11,7 +11,10 @@ object DataAudit {
 
     data class Finding(val title: String, val lines: List<String>)
 
-    fun findings(articles: List<Article>, sales: List<Sale>, stock: StockOverview?): List<Finding> {
+    /** Fiches en ligne dont on ne sait pas où est l'annonce (aucun lien, aucune plateforme enregistrée). */
+    const val ONLINE_UNKNOWN = "Fiches « En ligne » sans annonce reliée : où sont-elles en vente ?"
+
+    fun findings(articles: List<Article>, sales: List<Sale>, stock: StockOverview?, listings: List<PlatformListing> = emptyList()): List<Finding> {
         val out = mutableListOf<Finding>()
         val byItem = articles.filter { VintedLinks.itemId(it.vintedUrl) != null }.groupBy { VintedLinks.itemId(it.vintedUrl)!! }
         byItem.filter { it.value.size > 1 }.takeIf { it.isNotEmpty() }?.let { dup ->
@@ -34,9 +37,13 @@ object DataAudit {
         if (undated.isNotEmpty()) {
             out += Finding("Ventes sans date (comptées depuis le début, pas dans le mois)", undated.map { "« ${it.title.take(60)} » ${Money.formatEuros(it.salePriceCents)}" })
         }
-        val onlineNoLink = articles.filter { (it.status == ArticleStatus.ONLINE || it.status == ArticleStatus.RESERVED) && it.vintedUrl.isBlank() }
+        // En ligne sans annonce connue : ni lien Vinted, ni annonce enregistrée sur une autre plateforme (Leboncoin…).
+        val elsewhere = listings.filter { it.live && SalePlatform.of(it.platform) != SalePlatform.VINTED }.map { it.articleId }.toSet()
+        val onlineNoLink = articles.filter {
+            (it.status == ArticleStatus.ONLINE || it.status == ArticleStatus.RESERVED) && it.vintedUrl.isBlank() && it.id !in elsewhere
+        }
         if (onlineNoLink.isNotEmpty()) {
-            out += Finding("Fiches « En ligne » sans lien vers l'annonce Vinted", onlineNoLink.map { "#${it.id} « ${it.title.take(60)} »" })
+            out += Finding(ONLINE_UNKNOWN, onlineNoLink.map { "#${it.id} « ${it.title.take(60)} »" })
         }
         val zeroCostSales = sales.filter { it.counted && it.costCents == 0L && it.articleId != null }
         if (zeroCostSales.isNotEmpty()) {
