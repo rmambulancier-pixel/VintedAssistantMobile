@@ -9,14 +9,13 @@ class PlatformLinksTest {
     @Test fun `liens partages reconnus par plateforme`() {
         assertEquals(SalePlatform.LEBONCOIN to "https://www.leboncoin.fr/ad/accessoires_bagagerie/3089123456",
             PlatformLinks.extract("Regarde : https://www.leboncoin.fr/ad/accessoires_bagagerie/3089123456?utm_source=app."))
-        assertEquals(SalePlatform.FACEBOOK, PlatformLinks.extract("https://www.facebook.com/marketplace/item/123456789/")!!.first)
+        assertNull(PlatformLinks.extract("https://www.facebook.com/marketplace/item/123456789/"))
         assertEquals(SalePlatform.VINTED, PlatformLinks.extract("https://www.vinted.fr/items/42-collier")!!.first)
         assertNull(PlatformLinks.extract("https://example.com/x"))
     }
 
     @Test fun `motifs d'annonce`() {
         assertTrue(PlatformLinks.adPattern(SalePlatform.LEBONCOIN)!!.containsMatchIn("https://www.leboncoin.fr/ad/bijoux/3089123456"))
-        assertTrue(PlatformLinks.adPattern(SalePlatform.FACEBOOK)!!.containsMatchIn("https://www.facebook.com/marketplace/item/98765"))
     }
 
     @Test fun `annonces lues reliees aux fiches`() {

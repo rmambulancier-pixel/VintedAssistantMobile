@@ -18,9 +18,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 
 /**
- * Lit les notifications que Vinted, Leboncoin et Facebook (Marketplace) affichent déjà sur ce téléphone
- * (ventes, offres, messages, favoris). Toutes les autres applications sont ignorées ; pour Facebook et
- * Messenger, seules les notifications Marketplace ou citant une fiche sont gardées.
+ * Lit les notifications que Vinted et Leboncoin affichent déjà sur ce téléphone
+ * (ventes, offres, messages, favoris). Toutes les autres applications sont ignorées.
  * Rien n'est envoyé nulle part, rien n'est fait dans Vinted : l'information reste locale.
  */
 class VintedNotificationListener : NotificationListenerService() {
@@ -42,7 +41,6 @@ class VintedNotificationListener : NotificationListenerService() {
         val repository = container.articleRepository
         scope.launch {
             try {
-                // Facebook et Messenger : seulement Marketplace ou une fiche citée, le reste n'est pas enregistré.
                 if (!fr.vintedassistant.mobile.domain.SellerApps.keep(sbn.packageName, title, text, repository.articles.first())) return@launch
                 val handled = repository.processNotification(key, sbn.postTime, title, text, container.settingsStore.current().priceDropPercent, platform)
                 handled.sale?.let { sale ->

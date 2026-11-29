@@ -12,21 +12,19 @@ class SellerAppsTest {
     @Test fun `plateforme de chaque application`() {
         assertEquals("Vinted", SellerApps.platformOf("fr.vinted"))
         assertEquals("Leboncoin", SellerApps.platformOf("fr.leboncoin"))
-        assertEquals("Facebook Marketplace", SellerApps.platformOf("com.facebook.orca"))
+        assertNull(SellerApps.platformOf("com.facebook.orca"))
         assertNull(SellerApps.platformOf("com.whatsapp"))
         assertEquals("fr.leboncoin", SellerApps.packageOf("Leboncoin"))
     }
 
-    @Test fun `messenger filtre la vie privee`() {
-        assertFalse(SellerApps.keep("com.facebook.orca", "Maman", "Tu viens dimanche ?", stock))
-        assertTrue(SellerApps.keep("com.facebook.orca", "Julie", "Marketplace : est-ce toujours disponible ?", stock))
-        assertTrue(SellerApps.keep("com.facebook.katana", "Julie", "Bonjour, le Collier Chapelet Rosaire Doré est dispo ?", stock))
+    @Test fun `seules vinted et leboncoin sont lues`() {
         assertTrue(SellerApps.keep("fr.leboncoin", "Nouveau message", "Bonjour", stock))
+        assertFalse(SellerApps.keep("com.facebook.orca", "Julie", "Marketplace : est-ce toujours disponible ?", stock))
     }
 
     @Test fun `vente automatique seulement avec paiement par la plateforme`() {
         assertTrue(SellerApps.autoSale("Leboncoin"))
-        assertFalse(SellerApps.autoSale("Facebook Marketplace"))
+        assertFalse(SellerApps.autoSale("Vente directe"))
     }
 
     @Test fun `notifications leboncoin du 29 novembre`() {

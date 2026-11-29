@@ -62,11 +62,6 @@ import kotlin.coroutines.resume
 private class WebPlatform(val platform: SalePlatform, val deposit: String, val allowed: Regex, val myListings: String?, val myListingsHint: String)
 
 private fun webPlatform(p: SalePlatform) = when (p) {
-    SalePlatform.FACEBOOK -> WebPlatform(
-        p, "https://www.facebook.com/marketplace/create/item",
-        Regex("""(^|\.)(facebook\.com|messenger\.com|fbcdn\.net)$"""),
-        "https://www.facebook.com/marketplace/you/selling", "« Mes annonces » s'ouvre avec le bouton du même nom.",
-    )
     // captcha-delivery.com : vérification anti-robots de Leboncoin, à faire par l'utilisateur dans la fenêtre.
     else -> WebPlatform(
         SalePlatform.LEBONCOIN, "https://www.leboncoin.fr/deposer-une-annonce",

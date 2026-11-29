@@ -142,7 +142,7 @@ fun SettingsScreen(
     ) {
         SectionTitle("Plateformes de vente")
         Text(
-            if (notificationsOn) "Lecture des notifications (Vinted, Leboncoin, Facebook Marketplace) : activée." else "Lecture des notifications des plateformes : désactivée.",
+            if (notificationsOn) "Lecture des notifications (Vinted, Leboncoin) : activée." else "Lecture des notifications des plateformes : désactivée.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -327,7 +327,7 @@ fun SettingsScreen(
         SectionTitle("À propos")
         Text(
             "Étal ${appVersion(context)}. Toutes les données restent sur ce téléphone. " +
-                "L'application ne se connecte pas à tes comptes (Vinted, Leboncoin, Facebook) et n'y agit jamais seule : " +
+                "L'application ne se connecte pas à tes comptes (Vinted, Leboncoin) et n'y agit jamais seule : " +
                 "elle prépare, tu publies. Le module bêta n'agit que dans la page que tu ouvres, à ta demande.",
             style = MaterialTheme.typography.bodySmall,
         )

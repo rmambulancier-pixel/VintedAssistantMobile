@@ -83,7 +83,6 @@ class StockActions(
     val openPurchases: () -> Unit,
     val openVinted: () -> Unit,
     val openLeboncoin: () -> Unit = {},
-    val openFacebook: () -> Unit = {},
     /** Copie de la fiche [templateId], rattachée au lot [itemId] s'il est donné. */
     val relaunch: (templateId: Long, itemId: Long?) -> Unit,
     val draftFromPurchase: (itemId: Long) -> Unit,
@@ -275,10 +274,7 @@ fun StockScreen(
                 Button(onClick = actions.openLeboncoin, modifier = Modifier.weight(1f)) { Text("Leboncoin intégré") }
                 OutlinedButton(onClick = actions.openPurchases, modifier = Modifier.weight(1f)) { Text("Achats fournisseur") }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = actions.openFacebook, modifier = Modifier.weight(1f)) { Text("Facebook intégré") }
-                OutlinedButton(onClick = actions.openVinted, modifier = Modifier.weight(1f)) { Text("Vinted intégré") }
-            }
+            OutlinedButton(onClick = actions.openVinted, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) { Text("Vinted intégré") }
         }
         if (articles == null || stock == null) {
             item { CircularProgressIndicator() }

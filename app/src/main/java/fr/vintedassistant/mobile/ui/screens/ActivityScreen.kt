@@ -44,12 +44,11 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Ouvre l'application d'une plateforme (Leboncoin, Facebook), ou son site si l'appli n'est pas installée. */
+/** Ouvre l'application d'une plateforme (Leboncoin), ou son site si l'appli n'est pas installée. */
 fun openSellerApp(context: Context, platform: String) {
     val pkg = fr.vintedassistant.mobile.domain.SellerApps.packageOf(platform)
     val site = when (pkg) {
         fr.vintedassistant.mobile.domain.SellerApps.LEBONCOIN -> "https://www.leboncoin.fr/"
-        fr.vintedassistant.mobile.domain.SellerApps.FACEBOOK -> "https://www.facebook.com/marketplace/"
         else -> "https://www.vinted.fr/"
     }
     val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: Intent(Intent.ACTION_VIEW, Uri.parse(site))
@@ -131,9 +130,8 @@ fun ActivityScreen(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Lecture des notifications désactivée", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Autorise l'accès aux notifications : l'application ne garde que celles de Vinted, de Leboncoin " +
-                                "et de Facebook Marketplace (ventes, offres, messages, favoris), sur ce téléphone uniquement, " +
-                                "60 jours maximum. Facebook et Messenger : seulement ce qui parle de Marketplace ou cite une de tes fiches, le reste n'est pas enregistré.",
+                            "Autorise l'accès aux notifications : l'application ne garde que celles de Vinted et de Leboncoin " +
+                                "(ventes, offres, messages, favoris), sur ce téléphone uniquement, 60 jours maximum.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Text(

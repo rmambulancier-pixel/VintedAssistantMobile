@@ -776,3 +776,12 @@ Parité des plateformes : ce que Vinted avait, Leboncoin et Facebook l'ont aussi
 - Description Leboncoin : « Envoi uniquement via la livraison Leboncoin, pas de remise en main propre. »
   (choix de l'utilisateur), dans la fiche, le kit et Leboncoin intégré. Facebook garde « Envoi soigné sous
   pochette à bulles, ou remise en main propre. »
+
+## 1.21.0 (29 novembre)
+
+- Facebook Marketplace retiré partout (choix de l'utilisateur : pas de paiement en ligne en France) : plateforme
+  de vente, mise en vente de la fiche, fenêtre intégrée, lecture des notifications Facebook et Messenger
+  (et déclaration de visibilité des paquets dans le manifeste), liens partagés, jauge DAC7, textes.
+  Plateformes : Vinted et Leboncoin. Une donnée « Facebook Marketplace » éventuelle se lit « Autre ».
+- La connexion « avec Facebook » reste autorisée dans les fenêtres Vinted, Nihao et Leboncoin (simple moyen
+  de connexion à ces sites).

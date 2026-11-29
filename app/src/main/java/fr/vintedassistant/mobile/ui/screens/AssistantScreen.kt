@@ -82,7 +82,7 @@ fun AssistantScreen(
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Text(
-                "L'assistant prépare le texte, tu le copies et tu l'envoies toi-même sur la plateforme (Vinted, Leboncoin, Facebook). " +
+                "L'assistant prépare le texte, tu le copies et tu l'envoies toi-même sur la plateforme (Vinted, Leboncoin). " +
                     "Rien n'est envoyé automatiquement, et pas de message en masse.",
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(12.dp),

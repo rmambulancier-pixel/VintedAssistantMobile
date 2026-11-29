@@ -108,14 +108,9 @@ fun DashboardScreen(
                                 val ids = f.lines.mapNotNull { FICHE_ID.find(it)?.groupValues?.get(1)?.toLongOrNull() }
                                 val ctx = androidx.compose.ui.platform.LocalContext.current
                                 val sc = androidx.compose.runtime.rememberCoroutineScope()
-                                Text("Toutes en vente sur la même plateforme ?", style = MaterialTheme.typography.labelMedium)
-                                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf("Leboncoin", "Facebook Marketplace").forEach { p ->
-                                        OutlinedButton(onClick = {
-                                            sc.launch { ids.forEach { id -> runCatching { ctx.container().articleRepository.syncListing(id, p, "", null) } } }
-                                        }, modifier = Modifier.weight(1f)) { Text(p.substringBefore(' ')) }
-                                    }
-                                }
+                                OutlinedButton(onClick = {
+                                    sc.launch { ids.forEach { id -> runCatching { ctx.container().articleRepository.syncListing(id, "Leboncoin", "", null) } } }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Toutes en vente sur Leboncoin") }
                                 Text("Sinon, ouvrez chaque fiche : « Mise en vente » → plateforme → « C'est publié ».", style = MaterialTheme.typography.labelSmall)
                             }
                             if (f.title.startsWith("Ventes sans fiche")) {

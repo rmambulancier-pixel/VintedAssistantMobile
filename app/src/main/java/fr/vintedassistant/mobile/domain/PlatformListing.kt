@@ -1,7 +1,7 @@
 package fr.vintedassistant.mobile.domain
 
 /**
- * Mise en vente d'une fiche sur une plateforme (Vinted, Leboncoin, Facebook Marketplace…). Une même pièce peut
+ * Mise en vente d'une fiche sur une plateforme (Vinted, Leboncoin…). Une même pièce peut
  * être en ligne sur plusieurs plateformes : dès qu'elle se vend sur l'une, il faut la retirer des autres.
  */
 data class PlatformListing(
@@ -20,7 +20,7 @@ data class PlatformListing(
 
 object MultiListing {
     /** Plateformes proposées dans la fiche, dans l'ordre d'affichage. */
-    val PLATFORMS = listOf(SalePlatform.VINTED, SalePlatform.LEBONCOIN, SalePlatform.FACEBOOK)
+    val PLATFORMS = listOf(SalePlatform.VINTED, SalePlatform.LEBONCOIN)
 
     /**
      * Fiche en ligne sur Vinted d'après ses propres champs (publiée ou reliée à une annonce, statut en ligne ou
@@ -46,7 +46,7 @@ object MultiListing {
     fun toRemove(listings: List<PlatformListing>, articleId: Long, soldOn: String): List<PlatformListing> =
         listings.filter { it.articleId == articleId && it.live && SalePlatform.of(it.platform) != SalePlatform.of(soldOn) }
 
-    /** Description adaptée : Leboncoin et Facebook sans hashtags (inutiles), Vinted tel quel. */
+    /** Description adaptée : Leboncoin sans hashtags (inutiles), Vinted tel quel. */
     fun description(platform: SalePlatform, article: Article, vintedText: String): String = when (platform) {
         SalePlatform.VINTED -> vintedText
         else -> LeboncoinAd.from(article.copy(description = vintedText), platform = platform).description

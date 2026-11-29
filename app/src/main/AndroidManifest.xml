@@ -9,8 +9,6 @@
     <queries>
         <package android:name="fr.vinted" />
         <package android:name="fr.leboncoin" />
-        <package android:name="com.facebook.katana" />
-        <package android:name="com.facebook.orca" />
     </queries>
 
     <application
