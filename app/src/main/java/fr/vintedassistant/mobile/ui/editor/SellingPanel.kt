@@ -141,7 +141,7 @@ fun SellingPanel(
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { copyToClipboard(context, "Titre", title) }, modifier = Modifier.weight(1f)) { Text("Copier le titre") }
         OutlinedButton(
-            onClick = { copyToClipboard(context, "Description", MultiListing.description(platform, article, if (platform == SalePlatform.VINTED) vintedText else plainText)) },
+            onClick = { copyToClipboard(context, "Description", if (platform == SalePlatform.VINTED) vintedText else LeboncoinAd.from(article.copy(description = plainText), today = java.time.LocalDate.now()).description) },
             modifier = Modifier.weight(1f),
         ) { Text("Copier la description") }
     }

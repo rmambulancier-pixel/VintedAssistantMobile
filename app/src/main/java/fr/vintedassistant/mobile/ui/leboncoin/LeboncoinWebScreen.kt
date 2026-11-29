@@ -108,7 +108,7 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
 
     val candidates = articles.orEmpty().filter { it.status.inStock }
     val article = candidates.firstOrNull { it.id == selectedId }
-    val ad = article?.let { LeboncoinAd.from(it) }
+    val ad = article?.let { LeboncoinAd.from(it, today = java.time.LocalDate.now()) }
 
     val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)

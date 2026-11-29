@@ -69,7 +69,8 @@ enum class VintedEventKind(val label: String) {
 object VintedNotificationClassifier {
     // Ordre important : « s'est vendu… attend le colis » est une vente, pas une expédition.
     private val rules = listOf(
-        VintedEventKind.SALE to Regex("s'est vendu|s’est vendu|a été vendu|vendu !|a acheté|a été acheté|nouvelle commande|paiement reçu"),
+        // Leboncoin (29/11) : « Recevez 10,00 € en confirmant la disponibilité et en envoyant votre commande. »
+        VintedEventKind.SALE to Regex("s'est vendu|s’est vendu|a été vendu|vendu !|a acheté|a été acheté|nouvelle commande|paiement reçu|recevez [0-9].*€ en confirmant|en confirmant la disponibilit"),
         VintedEventKind.SHIPPING to Regex("bordereau|étiquette d'envoi|expédi|dépose ton colis|point relais|mondial relay|relais colis|colissimo|chronopost|a été livré|colis livré|livraison"),
         VintedEventKind.OFFER to Regex("offre|propos[eé] .*€|contre-offre"),
         VintedEventKind.FAVORITE to Regex("favori|a aimé|aime ton|aiment ton|❤|coup de cœur"),

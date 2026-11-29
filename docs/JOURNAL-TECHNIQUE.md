@@ -741,3 +741,16 @@ Parité des plateformes : ce que Vinted avait, Leboncoin et Facebook l'ont aussi
   étendue (animations terminées, transformations, marges et positions négatives, défilements internes remis à
   zéro) ; testée sur deux reproductions (−56 → 40, −67 → 83). Diagnostic : élément au centre de l'écran, chaîne
   des parents (transformations, animations, positions, défilements), animations en cours.
+
+## 1.19.0 (29 novembre)
+
+- Leboncoin et Facebook : les mots-clés de la fiche deviennent une phrase courte (« Également recherché :
+  collier strass, rivière de diamant, bling bling, collier femme. »), au plus quatre expressions, seulement
+  celles absentes du titre et de la description ; les mots collés sont découpés d'après les mots du texte
+  (« collierstrass » → « collier strass »). La recherche Leboncoin porte sur le titre et la description, et ses
+  règles de diffusion refusent les listes de mots-clés : pas de bloc de mots-clés. Mention « Idée cadeau pour
+  Noël » pendant la saison des cadeaux, comme sur Vinted.
+- Notification de vente Leboncoin reconnue (« Recevez 10,00 € en confirmant la disponibilité et en envoyant
+  votre commande. »). Première vente Leboncoin du 29/11 classée « Expédition » et non enregistrée.
+- Prix d'une vente lue dans une notification : comparé au prix affiché sur la plateforme de la vente (annonce
+  Leboncoin à 10 €, fiche à 9 €), plus seulement au prix de la fiche.

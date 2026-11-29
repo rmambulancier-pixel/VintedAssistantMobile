@@ -933,8 +933,10 @@ class ArticleRepository(
         val content = "$title $text"
         val article = VintedNotificationClassifier.soldArticle(content, getAllArticles().filter { it.status.inStock }) ?: return null
         if (saleDao.forArticle(article.id).isNotEmpty()) return null
-        val read = VintedNotificationClassifier.plausiblePrice(content, article.priceCents)
-        val price = read ?: article.priceCents
+        // Prix affiché sur la plateforme de la vente (Leboncoin à 10 € quand la fiche dit 9 €), sinon celui de la fiche.
+        val listed = listingDao.get(article.id, platform)?.priceCents ?: article.priceCents
+        val read = VintedNotificationClassifier.plausiblePrice(content, listed)
+        val price = read ?: listed
         val plausible = read != null
         recordSale(article.id, SaleValidation.Valid(price, 0, "", platform = platform))
         saleDao.forArticle(article.id).lastOrNull()?.let { s ->
