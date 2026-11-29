@@ -849,11 +849,10 @@ fun ArticleRow(
                     article.viewsCount?.let { "$it vue(s)" },
                 ).joinToString(" • ")
                 val on = LocalLivePlatforms.current[article.id].orEmpty()
-                Text(
-                    article.status.label + (if (on.isNotEmpty()) " sur " + on.joinToString(", ") { it.substringBefore(' ') } else "") +
-                        if (stats.isNotEmpty()) " • $stats" else "",
-                    style = MaterialTheme.typography.labelSmall,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(article.status.label + if (stats.isNotEmpty()) " • $stats" else "", style = MaterialTheme.typography.labelSmall)
+                    on.forEach { fr.vintedassistant.mobile.ui.PlatformBadge(it) }
+                }
                 footer?.invoke(this)
             }
             trailing?.invoke()

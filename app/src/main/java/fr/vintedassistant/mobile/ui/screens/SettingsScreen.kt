@@ -140,9 +140,11 @@ fun SettingsScreen(
         modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        SectionTitle("eBay")
+        fr.vintedassistant.mobile.ui.ebay.EbaySettingsSection(onMessage)
         SectionTitle("Plateformes de vente")
         Text(
-            if (notificationsOn) "Lecture des notifications (Vinted, Leboncoin) : activée." else "Lecture des notifications des plateformes : désactivée.",
+            if (notificationsOn) "Lecture des notifications (Vinted, Leboncoin, eBay) : activée." else "Lecture des notifications des plateformes : désactivée.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -327,8 +329,9 @@ fun SettingsScreen(
         SectionTitle("À propos")
         Text(
             "Étal ${appVersion(context)}. Toutes les données restent sur ce téléphone. " +
-                "L'application ne se connecte pas à tes comptes (Vinted, Leboncoin) et n'y agit jamais seule : " +
-                "elle prépare, tu publies. Le module bêta n'agit que dans la page que tu ouvres, à ta demande.",
+                "Vinted et Leboncoin : l'application ne se connecte pas à tes comptes ; elle prépare, tu publies. " +
+                "eBay : connexion par l'API officielle, avec ton accord ; une annonce part quand tu appuies sur « Publier », " +
+                "et la synchronisation ne fait que lire tes ventes et retirer ou réduire une annonce dont la pièce est vendue.",
             style = MaterialTheme.typography.bodySmall,
         )
         Spacer(Modifier.height(32.dp))

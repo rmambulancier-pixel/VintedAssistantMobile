@@ -10,6 +10,7 @@ object PlatformLinks {
     fun adPattern(platform: SalePlatform): Regex? = when (platform) {
         SalePlatform.VINTED -> Regex("""vinted\.[a-z.]{2,6}/items/\d+""")
         SalePlatform.LEBONCOIN -> Regex("""leboncoin\.fr/(?:ad/)?[a-z0-9_\-]+/\d{6,}""")
+        SalePlatform.EBAY -> Regex("""ebay\.[a-z.]{2,6}/itm/(?:[^/?]+/)?\d{9,}""")
         else -> null
     }
 
@@ -18,6 +19,7 @@ object PlatformLinks {
         return when {
             Regex("""(^|\.)vinted\.[a-z.]{2,6}$""").containsMatchIn(host) -> SalePlatform.VINTED
             host == "leboncoin.fr" || host.endsWith(".leboncoin.fr") -> SalePlatform.LEBONCOIN
+            Regex("""(^|\.)ebay\.[a-z.]{2,6}$""").containsMatchIn(host) || host == "ebay.us" -> SalePlatform.EBAY
             else -> null
         }
     }

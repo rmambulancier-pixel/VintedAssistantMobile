@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,6 +44,7 @@ import fr.vintedassistant.mobile.ui.copyToClipboard
 import fr.vintedassistant.mobile.ui.screens.openSellerApp
 import fr.vintedassistant.mobile.ui.screens.openVinted
 import java.text.DateFormat
+import kotlinx.coroutines.launch
 import java.util.Date
 import java.util.Locale
 
@@ -124,7 +126,7 @@ fun SellingPanel(
         },
         style = MaterialTheme.typography.bodyMedium,
     )
-    if (platform != SalePlatform.VINTED) {
+    if (platform == SalePlatform.LEBONCOIN) {
         Text(
             "Texte adapté : sans hashtags, prix en euros entiers (${LeboncoinAd.euros(article.priceCents)} €), état précisé. " + LeboncoinAd.shippingLine(platform) +
                 if (platform == SalePlatform.LEBONCOIN) " Ou bien remplissez depuis « Leboncoin intégré » (onglet Stock)." else "",
@@ -148,8 +150,37 @@ fun SellingPanel(
             sharePhotosTo(context, platform, article.photos.map { store.shareUri(it) })
         }, modifier = Modifier.weight(1f)) { Text("Photos vers l'appli") }
     }
+    // eBay par l'API : publication et retrait depuis la fiche.
+    val ebay = remember { context.container().ebay }
+    val ebayScope = androidx.compose.runtime.rememberCoroutineScope()
+    var ebayPublish by rememberSaveable { mutableStateOf(false) }
+    var ebayInfo by rememberSaveable { mutableStateOf<String?>(null) }
+    val apiEbay = platform == SalePlatform.EBAY && ebay.vault.ready
+    if (platform == SalePlatform.EBAY) {
+        Text(
+            if (ebay.vault.ready) "eBay connecté : publication et retrait directement d'ici ; les ventes eBay s'enregistrent toutes seules."
+            else "Pour publier d'ici, configurez eBay dans Réglages › eBay. En attendant : copier, coller, « C'est publié ».",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        ebayInfo?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+    }
+    if (ebayPublish) {
+        fr.vintedassistant.mobile.ui.ebay.EbayPublishDialog(article, plainText, onDismiss = { ebayPublish = false }) { url ->
+            ebayPublish = false
+            ebayInfo = "Annonce eBay en ligne : $url"
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (row?.live == true) {
+        if (apiEbay && row?.live == true) {
+            OutlinedButton(onClick = {
+                ebayInfo = "Retrait en cours…"
+                ebayScope.launch {
+                    ebayInfo = runCatching { ebay.withdraw(article.id); "Annonce eBay retirée." }.getOrElse { it.message ?: "Retrait impossible." }
+                }
+            }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Retirer d'eBay") }
+        } else if (apiEbay && article.status != ArticleStatus.SOLD) {
+            Button(onClick = { ebayPublish = true }, enabled = !busy && article.photos.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("Publier sur eBay…") }
+        } else if (row?.live == true) {
             OutlinedButton(onClick = { onRemoved(platform.label) }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("C'est retiré") }
             if (platform == SalePlatform.VINTED) {
                 OutlinedButton(onClick = onRepublishedVinted, enabled = !busy, modifier = Modifier.weight(1f)) { Text("C'est republié") }

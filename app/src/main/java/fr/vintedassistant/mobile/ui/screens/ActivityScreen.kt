@@ -49,6 +49,7 @@ fun openSellerApp(context: Context, platform: String) {
     val pkg = fr.vintedassistant.mobile.domain.SellerApps.packageOf(platform)
     val site = when (pkg) {
         fr.vintedassistant.mobile.domain.SellerApps.LEBONCOIN -> "https://www.leboncoin.fr/"
+        fr.vintedassistant.mobile.domain.SellerApps.EBAY -> "https://www.ebay.fr/"
         else -> "https://www.vinted.fr/"
     }
     val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: Intent(Intent.ACTION_VIEW, Uri.parse(site))
@@ -168,11 +169,14 @@ fun ActivityScreen(
             val article = notice.articleId?.let { byId[it] }
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "${notice.platform} • ${notice.kind.label} • ${dateFormat.format(Date(notice.postedAt))}" + if (!notice.handled) " • nouveau" else "",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (notice.handled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
-                    )
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        fr.vintedassistant.mobile.ui.PlatformBadge(notice.platform)
+                        Text(
+                            "${notice.kind.label} • ${dateFormat.format(Date(notice.postedAt))}" + if (!notice.handled) " • nouveau" else "",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (notice.handled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     if (notice.title.isNotBlank()) Text(notice.title, style = MaterialTheme.typography.titleSmall)
                     if (notice.text.isNotBlank()) Text(notice.text, style = MaterialTheme.typography.bodyMedium)
                     article?.let { Text("Article reconnu : ${it.title} (${Money.formatEuros(it.priceCents)})", style = MaterialTheme.typography.bodySmall) }

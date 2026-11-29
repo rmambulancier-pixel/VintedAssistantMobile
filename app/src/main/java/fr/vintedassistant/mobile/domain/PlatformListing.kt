@@ -14,13 +14,15 @@ data class PlatformListing(
     val publishedAt: Long,
     /** Retirée (ou vendue sur cette plateforme) ; null tant qu'elle est en ligne. */
     val removedAt: Long? = null,
+    val externalId: String = "",
+    val sku: String = "",
 ) {
     val live: Boolean get() = removedAt == null
 }
 
 object MultiListing {
     /** Plateformes proposées dans la fiche, dans l'ordre d'affichage. */
-    val PLATFORMS = listOf(SalePlatform.VINTED, SalePlatform.LEBONCOIN)
+    val PLATFORMS = listOf(SalePlatform.VINTED, SalePlatform.LEBONCOIN, SalePlatform.EBAY)
 
     /**
      * Fiche en ligne sur Vinted d'après ses propres champs (publiée ou reliée à une annonce, statut en ligne ou
@@ -54,7 +56,7 @@ object MultiListing {
 
     /** Prix proposé à la publication : euros entiers hors Vinted (Leboncoin n'affiche pas les centimes). */
     fun suggestedPriceCents(platform: SalePlatform, article: Article): Long = when (platform) {
-        SalePlatform.VINTED -> article.priceCents
+        SalePlatform.VINTED, SalePlatform.EBAY -> article.priceCents
         else -> LeboncoinAd.euros(article.priceCents) * 100
     }
 }

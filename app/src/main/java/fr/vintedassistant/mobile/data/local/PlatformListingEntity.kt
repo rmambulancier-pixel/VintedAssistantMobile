@@ -25,12 +25,23 @@ data class PlatformListingEntity(
     @ColumnInfo(name = "price_cents") val priceCents: Long? = null,
     @ColumnInfo(name = "published_at") val publishedAt: Long,
     @ColumnInfo(name = "removed_at") val removedAt: Long? = null,
+    // --- v15 ---
+    /** Identifiant chez la plateforme (eBay : offerId de l'API Inventory). */
+    @ColumnInfo(name = "external_id", defaultValue = "") val externalId: String = "",
+    /** Référence de l'annonce (eBay : SKU partagé par les fiches d'une annonce à quantité). */
+    @ColumnInfo(defaultValue = "") val sku: String = "",
 )
 
 @Dao
 interface PlatformListingDao {
     @Query("SELECT * FROM platform_listings ORDER BY published_at DESC")
     fun observeAll(): Flow<List<PlatformListingEntity>>
+
+    @Query("SELECT * FROM platform_listings WHERE platform = :platform AND sku = :sku")
+    suspend fun bySku(platform: String, sku: String): List<PlatformListingEntity>
+
+    @Query("SELECT * FROM platform_listings WHERE platform = :platform")
+    suspend fun byPlatform(platform: String): List<PlatformListingEntity>
 
     @Query("SELECT * FROM platform_listings WHERE article_id = :articleId")
     suspend fun forArticle(articleId: Long): List<PlatformListingEntity>

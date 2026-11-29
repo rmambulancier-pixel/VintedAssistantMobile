@@ -23,6 +23,9 @@ class VintedBoostApp : Application() {
         fr.vintedassistant.mobile.reminders.ShippingReminder.schedule(this)
         fr.vintedassistant.mobile.reminders.AutoBackup.schedule(this)
         watchWidget()
+        // eBay : synchronisation régulière, et immédiate après une vente enregistrée ailleurs.
+        container.articleRepository.onSaleRecorded = { fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.now(this) }
+        if (container.ebay.vault.connected) fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.schedule(this)
     }
 
     /** Le widget suit les données : une vente, un colis déposé, une fiche publiée le mettent à jour (2 s après). */
@@ -72,6 +75,11 @@ class AppContainer(context: Context) {
     val wishes = fr.vintedassistant.mobile.data.WishRepository(database, photoStore)
 
     val supplies = fr.vintedassistant.mobile.data.SupplyRepository(database)
+
+    val ebay: fr.vintedassistant.mobile.data.ebay.EbayService by lazy {
+        val vault = fr.vintedassistant.mobile.data.ebay.EbayVault(context)
+        fr.vintedassistant.mobile.data.ebay.EbayService(vault, fr.vintedassistant.mobile.data.ebay.EbayClient(vault), articleRepository, photoStore)
+    }
 
     val incidents = fr.vintedassistant.mobile.data.IncidentStore(context)
 

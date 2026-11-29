@@ -1,0 +1,341 @@
+package fr.vintedassistant.mobile.ui.ebay
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import fr.vintedassistant.mobile.data.ebay.EbayClient
+import fr.vintedassistant.mobile.data.ebay.EbayService
+import fr.vintedassistant.mobile.data.ebay.EbaySyncWorker
+import fr.vintedassistant.mobile.domain.Article
+import fr.vintedassistant.mobile.domain.Ebay
+import fr.vintedassistant.mobile.domain.Money
+import fr.vintedassistant.mobile.ui.Field
+import fr.vintedassistant.mobile.ui.SectionTitle
+import fr.vintedassistant.mobile.ui.container
+import kotlinx.coroutines.launch
+
+/** Réglages › eBay : clés du compte développeur, connexion, règles de vente, lieu d'expédition, synchronisation. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EbaySettingsSection(onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val service = remember { context.container().ebay }
+    val vault = service.vault
+    val scope = rememberCoroutineScope()
+    var clientId by remember { mutableStateOf(vault.clientId) }
+    var secret by remember { mutableStateOf("") }
+    var ruName by remember { mutableStateOf(vault.ruName) }
+    var postal by remember { mutableStateOf(vault.postalCode) }
+    var city by remember { mutableStateOf(vault.city) }
+    var login by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    var policies by remember { mutableStateOf<EbayClient.Policies?>(null) }
+    var tick by remember { mutableStateOf(0) }
+    var showSetup by remember { mutableStateOf(!vault.hasKeys) }
+
+    fun run(label: String, block: suspend () -> Unit) {
+        busy = label
+        scope.launch {
+            try { block() } catch (e: Exception) { onMessage(e.message ?: "eBay : erreur inconnue.") } finally { busy = null; tick++ }
+        }
+    }
+
+    fun loadPolicies() = run("Lecture des règles de vente…") {
+        val p = service.client.policies()
+        policies = p
+        // Une seule règle de chaque sorte : choisie d'office.
+        if (vault.fulfillmentPolicy.isBlank()) p.fulfillment.singleOrNull()?.let { vault.fulfillmentPolicy = it.id }
+        if (vault.paymentPolicy.isBlank()) p.payment.singleOrNull()?.let { vault.paymentPolicy = it.id }
+        if (vault.returnPolicy.isBlank()) p.returns.singleOrNull()?.let { vault.returnPolicy = it.id }
+    }
+
+    if (login) {
+        EbayLoginDialog(
+            url = service.client.authorizeUrl(),
+            onCode = { code ->
+                login = false
+                run("Connexion à eBay…") {
+                    service.client.exchangeCode(code)
+                    EbaySyncWorker.schedule(context)
+                    onMessage("Compte eBay connecté.")
+                    loadPolicies()
+                }
+            },
+            onDismiss = { login = false },
+        )
+    }
+
+    @Suppress("UNUSED_EXPRESSION") tick
+    val status = when {
+        !vault.hasKeys -> "Non configuré"
+        !vault.connected -> "Clés enregistrées, compte non connecté"
+        !vault.policiesReady -> "Connecté : choisir les règles de vente"
+        !vault.locationReady -> "Connecté : indiquer le lieu d'expédition"
+        else -> "Prêt à publier"
+    }
+    Text("État : $status", style = MaterialTheme.typography.bodyMedium,
+        color = if (vault.ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+    busy?.let { Text(it, style = MaterialTheme.typography.bodySmall); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+
+    TextButton(onClick = { showSetup = !showSetup }) { Text(if (showSetup) "Masquer les clés et la marche à suivre" else "Clés et marche à suivre") }
+    if (showSetup) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Text(
+                "1. developer.ebay.com : créez un compte (gratuit), puis un jeu de clés « Production ».\n" +
+                    "2. « Alerts & Notifications » (Production) : choisissez l'exemption « je n'utilise que mon propre compte » ; " +
+                    "sans cela, les clés restent désactivées.\n" +
+                    "3. « User Tokens » : créez un RuName (« Get a token from eBay via your application ») ; " +
+                    "« Auth accepted URL » : n'importe quelle page https (par exemple https://github.com) ; cochez « OAuth enabled ».\n" +
+                    "4. Recopiez ici App ID, Cert ID et le RuName, puis « Se connecter ».",
+                Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Field("App ID (Client ID)", clientId, { clientId = it })
+        Field(if (vault.hasKeys) "Cert ID (enregistré, laisser vide pour le garder)" else "Cert ID (Client Secret)", secret, { secret = it })
+        Field("RuName (eBay Redirect URL name)", ruName, { ruName = it })
+        OutlinedButton(onClick = {
+            vault.clientId = clientId; vault.ruName = ruName
+            if (secret.isNotBlank()) vault.clientSecret = secret
+            secret = ""; tick++
+            onMessage("Clés eBay enregistrées (chiffrées sur ce téléphone).")
+        }, modifier = Modifier.fillMaxWidth()) { Text("Enregistrer les clés") }
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { login = true }, enabled = vault.hasKeys && busy == null, modifier = Modifier.weight(1f)) {
+            Text(if (vault.connected) "Se reconnecter" else "Se connecter à eBay")
+        }
+        if (vault.connected) OutlinedButton(onClick = { vault.disconnect(); tick++ }, modifier = Modifier.weight(1f)) { Text("Se déconnecter") }
+    }
+
+    if (vault.connected) {
+        SectionTitle("Règles de vente")
+        Text("eBay les exige pour publier : livraison, paiement, retours. Elles se créent sur ebay.fr (Mon eBay › Compte › Préférences de vente).",
+            style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = { loadPolicies() }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) { Text("Lire mes règles de vente") }
+        policies?.let { p ->
+            @Composable
+            fun pick(label: String, list: List<EbayClient.Policy>, current: String, set: (String) -> Unit) {
+                Text(label + if (list.isEmpty()) " : aucune, à créer sur ebay.fr" else "", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    list.forEach { pol -> FilterChip(selected = pol.id == current, onClick = { set(pol.id); tick++ }, label = { Text(pol.name) }) }
+                }
+            }
+            pick("Livraison", p.fulfillment, vault.fulfillmentPolicy) { vault.fulfillmentPolicy = it }
+            pick("Paiement", p.payment, vault.paymentPolicy) { vault.paymentPolicy = it }
+            pick("Retours", p.returns, vault.returnPolicy) { vault.returnPolicy = it }
+        }
+        SectionTitle("Lieu d'expédition")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field("Code postal", postal, { postal = it }, Modifier.weight(1f), number = true)
+            Field("Ville", city, { city = it }, Modifier.weight(1.6f))
+        }
+        OutlinedButton(onClick = {
+            vault.postalCode = postal; vault.city = city
+            run("Lieu d'expédition…") { service.client.ensureLocation(postal, city); vault.locationReady = true; onMessage("Lieu d'expédition enregistré sur eBay.") }
+        }, enabled = busy == null && postal.length >= 5 && city.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Text(if (vault.locationReady) "Lieu enregistré ✓ (mettre à jour)" else "Enregistrer le lieu d'expédition")
+        }
+        SectionTitle("Synchronisation")
+        Text(vault.lastSyncReport.ifBlank { "Ventes eBay lues toutes les 30 minutes environ, et après chaque vente enregistrée ailleurs." },
+            style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = { run("Synchronisation…") { onMessage(service.sync()) } }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) {
+            Text("Synchroniser maintenant")
+        }
+    }
+}
+
+/** Page de consentement eBay : l'utilisateur s'y connecte lui-même ; le code d'autorisation est récupéré au retour. */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun EbayLoginDialog(url: String, onCode: (String) -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Connexion à eBay", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = onDismiss) { Text("Fermer") }
+            }
+            var done by remember { mutableStateOf(false) }
+            AndroidView(modifier = Modifier.fillMaxSize(), factory = { ctx ->
+                WebView(ctx).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    webViewClient = object : WebViewClient() {
+                        private fun grab(u: Uri): Boolean {
+                            val host = u.host.orEmpty()
+                            val code = runCatching { u.getQueryParameter("code") }.getOrNull()
+                            if (!done && code != null && !host.contains("ebay.")) { done = true; onCode(code); return true }
+                            return false
+                        }
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = grab(request.url)
+                        override fun onPageStarted(view: WebView, u: String?, favicon: android.graphics.Bitmap?) { u?.let { if (grab(Uri.parse(it))) view.stopLoading() } }
+                    }
+                    loadUrl(url)
+                }
+            })
+        }
+    }
+}
+
+/**
+ * Publication d'une fiche sur eBay : catégorie suggérée par eBay, caractéristiques demandées (pré-remplies
+ * d'après la fiche), titre, prix, regroupement des fiches identiques en une annonce à quantité. Rien ne part
+ * avant « Publier ».
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EbayPublishDialog(article: Article, body: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    val context = LocalContext.current
+    val service = remember { context.container().ebay }
+    val all by context.container().articleRepository.articles.collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var categories by remember { mutableStateOf<List<Ebay.Category>?>(null) }
+    var category by remember { mutableStateOf<Ebay.Category?>(null) }
+    var aspects by remember { mutableStateOf<List<Ebay.Aspect>>(emptyList()) }
+    val values = remember { mutableStateMapOf<String, String>() }
+    var title by remember { mutableStateOf(Ebay.title(article)) }
+    var price by remember { mutableStateOf(Money.formatPlain(article.priceCents)) }
+    var group by remember { mutableStateOf(true) }
+    var step by remember { mutableStateOf<String?>("Recherche de la catégorie…") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var publishing by remember { mutableStateOf(false) }
+    val twins = remember(all) { Ebay.twins(article, all) }
+
+    LaunchedEffect(Unit) {
+        try {
+            val q = article.title.split(Regex("\\s+")).take(6).joinToString(" ")
+            val list = service.client.categories(q)
+            categories = list
+            category = list.firstOrNull()
+            step = null
+        } catch (e: Exception) { error = e.message; step = null }
+    }
+    LaunchedEffect(category) {
+        val c = category ?: return@LaunchedEffect
+        try {
+            step = "Caractéristiques de la catégorie…"
+            val list = service.client.aspects(c.id)
+            aspects = list
+            list.forEach { a -> if (values[a.name].isNullOrBlank()) Ebay.guess(a, article)?.let { values[a.name] = it } }
+            step = null
+        } catch (e: Exception) { error = e.message; step = null }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!publishing) onDismiss() },
+        title = { Text("Publier sur eBay") },
+        text = {
+            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                step?.let { Text(it, style = MaterialTheme.typography.bodySmall); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                Field("Titre (80 caractères au plus)", title, { title = it.take(Ebay.TITLE_MAX) })
+                Text("${title.length}/80", style = MaterialTheme.typography.labelSmall)
+                Field("Prix (€)", price, { price = it }, decimal = true)
+                if (twins.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { group = !group }) {
+                        Checkbox(checked = group, onCheckedChange = { group = it })
+                        Text("Regrouper avec ${twins.size} fiche(s) identique(s) : une annonce, quantité ${twins.size + 1}",
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                categories?.let { list ->
+                    SectionTitle("Catégorie")
+                    if (list.isEmpty()) Text("Aucune suggestion d'eBay pour ce titre.", style = MaterialTheme.typography.bodySmall)
+                    list.take(6).forEach { c ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { category = c }) {
+                            RadioButton(selected = category?.id == c.id, onClick = { category = c })
+                            Text(c.path, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                val shown = aspects.filter { it.required } + aspects.filter { !it.required }.take(6)
+                if (shown.isNotEmpty()) SectionTitle("Caractéristiques")
+                shown.forEach { a ->
+                    Field(a.name + if (a.required) " *" else "", values[a.name].orEmpty(), { values[a.name] = it })
+                    val typed = values[a.name].orEmpty().lowercase()
+                    val proposals = a.values.filter { typed.isBlank() || it.lowercase().contains(typed) }.take(6)
+                    if (proposals.isNotEmpty() && proposals.none { it == values[a.name] }) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            proposals.forEach { v -> AssistChip(onClick = { values[a.name] = v }, label = { Text(v) }) }
+                        }
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            val missing = aspects.filter { it.required && values[it.name].isNullOrBlank() }
+            TextButton(enabled = !publishing && category != null && missing.isEmpty() && title.isNotBlank(), onClick = {
+                val cents = Money.parseEuros(price)
+                if (cents == null || cents <= 0) { error = "Prix invalide."; return@TextButton }
+                publishing = true; error = null
+                scope.launch {
+                    try {
+                        val url = service.publish(
+                            EbayService.Draft(
+                                lead = article, group = if (group) twins else emptyList(), title = title.trim(),
+                                descriptionHtml = Ebay.description(article, body), categoryId = category!!.id,
+                                aspects = values.toMap(), priceCents = cents,
+                            ),
+                        ) { step = it }
+                        step = null
+                        onDone(url)
+                    } catch (e: Exception) {
+                        error = e.message; step = null
+                    } finally { publishing = false }
+                }
+            }) { Text(if (publishing) "Publication…" else "Publier") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !publishing) { Text("Annuler") } },
+    )
+}
+
+/** Ouvre une annonce eBay (appli eBay si installée). */
+fun openEbay(context: android.content.Context, url: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}

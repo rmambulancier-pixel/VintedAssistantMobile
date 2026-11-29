@@ -62,14 +62,14 @@ private val CARD = RoundedCornerShape(24.dp)
  * tout devenait gris et les parts ne se distinguaient plus. Ces teintes restent lisibles en clair et en sombre.
  */
 private object Viz {
-    val BLUE = Color(0xFF5B9BFF)
+    val BLUE = Color(0xFF3E8E89)
     val GREEN = Color(0xFF34C38F)
-    val AMBER = Color(0xFFF5B54A)
-    val ROSE = Color(0xFFF2647A)
+    val AMBER = Color(0xFFF4A261)
+    val ROSE = Color(0xFFE76F51)
     val VIOLET = Color(0xFFA78BFA)
     val INK = Color(0xFF14161A)
     val series = listOf(BLUE, GREEN, AMBER, ROSE, VIOLET)
-    val HERO = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1D3B8F), Color(0xFF4A2A8C)))
+    val HERO = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF0E3B3A), Color(0xFF1F6B66)))
 }
 
 private fun plural(n: Int, one: String, many: String = one + "s") = "$n " + if (n > 1) many else one

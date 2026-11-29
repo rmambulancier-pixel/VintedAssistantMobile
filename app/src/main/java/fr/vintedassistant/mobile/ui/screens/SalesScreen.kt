@@ -185,10 +185,13 @@ private fun SaleCard(
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(sale.title, style = MaterialTheme.typography.titleSmall)
-            Text(
-                "$date • ${Money.formatEuros(sale.salePriceCents)} • ${sale.platform}" + if (sale.buyer.isNotBlank()) " • ${sale.buyer}" else "",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                fr.vintedassistant.mobile.ui.PlatformBadge(sale.platform)
+                Text(
+                    "$date • ${Money.formatEuros(sale.salePriceCents)}" + if (sale.buyer.isNotBlank()) " • ${sale.buyer}" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             Text(
                 if (sale.counted) "Bénéfice net : ${Money.formatEuros(netCents)}" + (if (sale.packagingCents > 0) " (emballage ${Money.formatEuros(sale.packagingCents)} compris)" else "")
                 else "Vente annulée : non comptée",

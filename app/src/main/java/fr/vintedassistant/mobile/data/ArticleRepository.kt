@@ -48,6 +48,9 @@ class ArticleRepository(
 ) {
     private val articleDao = db.articleDao()
     private val photoDao = db.photoDao()
+
+    /** Appelé après chaque vente enregistrée (eBay : ajuster tout de suite l'annonce de la pièce vendue). */
+    var onSaleRecorded: (() -> Unit)? = null
     private val saleDao = db.saleDao()
     private val eventDao = db.listingEventDao()
     private val noticeDao = db.vintedNotificationDao()
@@ -74,7 +77,7 @@ class ArticleRepository(
         }
 
     private fun fr.vintedassistant.mobile.data.local.PlatformListingEntity.toDomain() =
-        fr.vintedassistant.mobile.domain.PlatformListing(id, articleId, platform, url, priceCents, publishedAt, removedAt)
+        fr.vintedassistant.mobile.domain.PlatformListing(id, articleId, platform, url, priceCents, publishedAt, removedAt, externalId, sku)
 
     /** Fiche en ligne sur Vinted d'après ses champs, sans ligne Vinted : la ligne est écrite (avant une vente, un retrait). */
     private suspend fun persistVintedIfNeeded(entity: ArticleEntity) {
@@ -103,7 +106,7 @@ class ArticleRepository(
         val old = listingDao.get(id, platform)
         listingDao.upsert(fr.vintedassistant.mobile.data.local.PlatformListingEntity(
             id = old?.id ?: 0, articleId = id, platform = platform, url = url.trim().ifBlank { old?.url.orEmpty() },
-            priceCents = priceCents, publishedAt = now,
+            priceCents = priceCents, publishedAt = now, externalId = old?.externalId.orEmpty(), sku = old?.sku.orEmpty(),
         ))
     }
 
@@ -123,10 +126,42 @@ class ArticleRepository(
             id = old?.id ?: 0, articleId = id, platform = platform, url = url.trim().ifBlank { old?.url.orEmpty() },
             priceCents = priceCents ?: old?.priceCents,
             publishedAt = if (old != null && old.removedAt == null) old.publishedAt else now,
+            externalId = old?.externalId.orEmpty(), sku = old?.sku.orEmpty(),
         ))
         if (current.status == ArticleStatus.DRAFT.label || current.status == ArticleStatus.WITHDRAWN.label) {
             articleDao.update(current.copy(status = ArticleStatus.ONLINE.label, updatedAt = now))
         }
+    }
+
+    // ---------- eBay ----------
+
+    /** Annonce eBay publiée : chaque fiche du groupe (annonce à quantité) reçoit la ligne eBay, même SKU et même offre. */
+    suspend fun ebayPublished(ids: List<Long>, sku: String, offerId: String, listingUrl: String, priceCents: Long) = db.withTransaction {
+        val now = clock()
+        for (id in ids) {
+            val current = articleDao.getById(id) ?: continue
+            val old = listingDao.get(id, "eBay")
+            listingDao.upsert(fr.vintedassistant.mobile.data.local.PlatformListingEntity(
+                id = old?.id ?: 0, articleId = id, platform = "eBay", url = listingUrl, priceCents = priceCents,
+                publishedAt = now, externalId = offerId, sku = sku,
+            ))
+            if (current.status == ArticleStatus.DRAFT.label || current.status == ArticleStatus.WITHDRAWN.label) {
+                articleDao.update(current.copy(status = ArticleStatus.ONLINE.label, updatedAt = now))
+            }
+        }
+    }
+
+    /** Lignes eBay enregistrées (toutes, retirées comprises). */
+    suspend fun ebayRows(): List<fr.vintedassistant.mobile.domain.PlatformListing> = listingDao.byPlatform("eBay").map { it.toDomain() }
+
+    /** Vente eBay lue dans les commandes : enregistrée une seule fois (repère dans la note). Renvoie vrai si nouvelle. */
+    suspend fun recordEbaySale(articleId: Long, priceCents: Long, buyer: String, marker: String, soldAt: Long): Boolean = db.withTransaction {
+        if (saleDao.getAll().any { it.notes.contains(marker) }) return@withTransaction false
+        val article = articleDao.getById(articleId) ?: return@withTransaction false
+        if (article.status == ArticleStatus.SOLD.label) return@withTransaction false
+        recordSale(articleId, SaleValidation.Valid(priceCents, 0, buyer, platform = "eBay"))
+        saleDao.forArticle(articleId).lastOrNull()?.let { s -> saleDao.update(s.copy(notes = marker, soldAt = soldAt.takeIf { it > 0 } ?: s.soldAt)) }
+        true
     }
 
     /** Annonce retirée de [platform]. Plus aucune annonce en ligne : la fiche (non vendue) repasse en brouillon. */
@@ -378,6 +413,7 @@ class ArticleRepository(
             )
         )
         articleDao.update(article.copy(status = ArticleStatus.SOLD.label, updatedAt = now))
+        if (sale.platform != "eBay") onSaleRecorded?.invoke()
         id
     }
 

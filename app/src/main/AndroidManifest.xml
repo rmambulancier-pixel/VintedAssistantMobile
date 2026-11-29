@@ -9,6 +9,7 @@
     <queries>
         <package android:name="fr.vinted" />
         <package android:name="fr.leboncoin" />
+        <package android:name="com.ebay.mobile" />
     </queries>
 
     <application

@@ -18,6 +18,7 @@ enum class ShippingStatus(val label: String) {
 enum class SalePlatform(val label: String, val payment: String) {
     VINTED("Vinted", "Vinted (porte-monnaie)"),
     LEBONCOIN("Leboncoin", "Leboncoin (paiement sécurisé)"),
+    EBAY("eBay", "eBay (paiements gérés)"),
     DIRECT("Vente directe", "Espèces"),
     OTHER("Autre", "Autre");
 

@@ -785,3 +785,30 @@ Parité des plateformes : ce que Vinted avait, Leboncoin et Facebook l'ont aussi
   Plateformes : Vinted et Leboncoin. Une donnée « Facebook Marketplace » éventuelle se lit « Autre ».
 - La connexion « avec Facebook » reste autorisée dans les fenêtres Vinted, Nihao et Leboncoin (simple moyen
   de connexion à ces sites).
+
+## 1.22.0 (29 novembre)
+
+eBay par son API officielle (Sell APIs), compte personnel de l'utilisateur pour commencer.
+- Connexion OAuth (code d'autorisation) : page de consentement eBay dans une fenêtre, l'utilisateur s'y connecte ;
+  le code est intercepté au retour vers l'« Auth accepted URL » du RuName. Clés (App ID, Cert ID, RuName) saisies
+  dans Réglages › eBay ; Cert ID et jetons chiffrés par une clé du Keystore Android (`EbayVault`).
+  Prérequis côté eBay : compte développeur, jeu de clés Production, exemption « Marketplace Account Deletion »
+  (usage de son propre compte), RuName avec OAuth activé.
+- Préparation : activation des règles de vente (opt-in SELLING_POLICY_MANAGEMENT), choix des règles livraison /
+  paiement / retours existantes, lieu d'expédition (`etal-domicile`, code postal et ville).
+- Publication depuis la fiche (« Publier sur eBay… ») : catégorie suggérée par la Taxonomy API, caractéristiques
+  obligatoires et principales pré-remplies (`Ebay.guess`), titre 80 caractères, prix, photos envoyées par la
+  Media API (create_image_from_file), fiche produit, offre (prix fixe, EBAY_FR), mise en ligne. Fiches identiques
+  (même titre, même prix) regroupables en une annonce à quantité (même SKU `ETAL-<id>`). État : neuf avec
+  étiquette NEW, autre neuf NEW_OTHER.
+- Base v15 : `platform_listings.external_id` (offerId) et `sku`.
+- Synchronisation (`EbaySyncWorker`, toutes les 30 min avec réseau, et tout de suite après une vente enregistrée
+  ailleurs ou une notification de l'appli eBay) : commandes des 30 derniers jours → ventes eBay (une fiche du groupe
+  par pièce, repère « eBay commande id/ligne#n » contre les doublons) ; fiches vendues ailleurs → quantité eBay
+  réduite, ou annonce retirée s'il n'en reste plus. « Retirer d'eBay » dans la fiche.
+- eBay ajouté partout : plateforme de vente (encaissement « eBay (paiements gérés) »), mise en vente, liens
+  partagés (ebay.fr/itm/…), notifications de l'appli eBay (sans vente automatique : l'API s'en charge), DAC7.
+- Non testé contre eBay réel (pas de clés) ; logique pure testée (EbayTest), enregistrement des ventes testé sur
+  émulateur. Premier essai à faire avec une seule pièce.
+- Interface : thème Étal (vert sapin, corail, crème) en clair et en sombre, à la place des couleurs du fond
+  d'écran ; tableau de bord aux mêmes couleurs ; pastille de couleur par plateforme (stock, ventes, activité).

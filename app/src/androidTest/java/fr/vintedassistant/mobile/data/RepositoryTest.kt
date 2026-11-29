@@ -845,4 +845,18 @@ class RepositoryTest {
         assertTrue(fr.vintedassistant.mobile.domain.MultiListing.liveOn(repo.platformListings.first(), id).isEmpty())
         assertEquals("Leboncoin", repo.sales.first().single().platform)
     }
+
+    /** eBay : deux fiches identiques en une annonce ; une vente eBay n'est enregistrée qu'une fois, sur une seule fiche. */
+    @Test
+    fun ebayGroupedListingAndSaleOnce() = runBlocking {
+        val a = repo.add(fr.vintedassistant.mobile.domain.NewArticle("Collier tennis", 81, 900))
+        val b = repo.add(fr.vintedassistant.mobile.domain.NewArticle("Collier tennis", 81, 900))
+        repo.ebayPublished(listOf(a, b), "ETAL-$a", "offer1", "https://www.ebay.fr/itm/123456789012", 900)
+        val rows = repo.ebayRows()
+        assertEquals(2, rows.count { it.live && it.sku == "ETAL-$a" && it.externalId == "offer1" })
+        assertTrue(repo.recordEbaySale(a, 900, "ewa", "eBay commande 1/1#1", now))
+        assertTrue(!repo.recordEbaySale(a, 900, "ewa", "eBay commande 1/1#1", now))
+        assertEquals("eBay", repo.sales.first().single().platform)
+        assertEquals(1, repo.ebayRows().count { it.live })
+    }
 }

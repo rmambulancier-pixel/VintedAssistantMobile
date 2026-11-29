@@ -1,0 +1,133 @@
+package fr.vintedassistant.mobile.data.ebay
+
+import android.graphics.Bitmap
+import fr.vintedassistant.mobile.data.ArticleRepository
+import fr.vintedassistant.mobile.data.files.PhotoStore
+import fr.vintedassistant.mobile.domain.Article
+import fr.vintedassistant.mobile.domain.ArticleStatus
+import fr.vintedassistant.mobile.domain.DAY_MS
+import fr.vintedassistant.mobile.domain.Ebay
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * eBay de bout en bout : publication d'une fiche (ou d'un groupe de fiches identiques en une annonce à quantité),
+ * retrait, et synchronisation (ventes eBay enregistrées, quantité baissée ou annonce retirée quand une pièce se
+ * vend ailleurs). Chaque action part d'un appui de l'utilisateur, sauf la synchronisation, qui ne publie jamais rien.
+ */
+class EbayService(
+    val vault: EbayVault,
+    val client: EbayClient,
+    private val repository: ArticleRepository,
+    private val photoStore: PhotoStore,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    /** Annonce prête à publier, vérifiée par l'utilisateur. */
+    data class Draft(
+        val lead: Article,
+        val group: List<Article>,
+        val title: String,
+        val descriptionHtml: String,
+        val categoryId: String,
+        val aspects: Map<String, String>,
+        val priceCents: Long,
+    )
+
+    /** Publie ; renvoie l'adresse de l'annonce. [progress] décrit l'étape en cours. */
+    suspend fun publish(d: Draft, progress: (String) -> Unit): String {
+        check(vault.ready) { "eBay n'est pas prêt : Réglages › eBay (connexion, règles de vente, lieu d'expédition)." }
+        val sku = Ebay.sku(d.lead.id)
+        val images = d.lead.photos.take(12).mapIndexed { i, name ->
+            progress("Photo ${i + 1}/${d.lead.photos.size.coerceAtMost(12)} envoyée à eBay…")
+            val bmp = photoStore.thumbnail(name, 1600) ?: return@mapIndexed null
+            val out = java.io.ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            client.uploadImage(out.toByteArray(), "photo-${i + 1}.jpg")
+        }.filterNotNull()
+        if (images.isEmpty()) throw EbayException("Aucune photo lisible sur la fiche : eBay en demande au moins une.")
+        val qty = d.group.size + 1
+        progress("Fiche produit…")
+        val aspects = JSONObject().apply { d.aspects.filterValues { it.isNotBlank() }.forEach { (k, v) -> put(k, JSONArray().put(v)) } }
+        client.putItem(sku, JSONObject()
+            .put("availability", JSONObject().put("shipToLocationAvailability", JSONObject().put("quantity", qty)))
+            .put("condition", Ebay.condition(d.lead.condition))
+            .put("product", JSONObject()
+                .put("title", d.title.take(Ebay.TITLE_MAX))
+                .put("description", d.descriptionHtml)
+                .put("aspects", aspects)
+                .put("imageUrls", JSONArray(images))))
+        progress("Offre…")
+        val offerId = client.upsertOffer(sku, JSONObject()
+            .put("sku", sku)
+            .put("marketplaceId", Ebay.MARKETPLACE)
+            .put("format", "FIXED_PRICE")
+            .put("availableQuantity", qty)
+            .put("categoryId", d.categoryId)
+            .put("listingDescription", d.descriptionHtml)
+            .put("merchantLocationKey", EbayClient.LOCATION)
+            .put("listingPolicies", JSONObject()
+                .put("fulfillmentPolicyId", vault.fulfillmentPolicy)
+                .put("paymentPolicyId", vault.paymentPolicy)
+                .put("returnPolicyId", vault.returnPolicy))
+            .put("pricingSummary", JSONObject().put("price", JSONObject().put("value", Ebay.price(d.priceCents)).put("currency", "EUR"))))
+        progress("Mise en ligne…")
+        val listingId = client.publish(offerId)
+        val url = Ebay.listingUrl(listingId)
+        repository.ebayPublished(listOf(d.lead.id) + d.group.map { it.id }, sku, offerId, url, d.priceCents)
+        return url
+    }
+
+    /** Retire l'annonce eBay de cette fiche (et de son groupe : toute l'annonce se termine). */
+    suspend fun withdraw(articleId: Long) {
+        val row = repository.ebayRows().firstOrNull { it.articleId == articleId && it.live } ?: return
+        if (row.externalId.isNotBlank()) client.withdraw(row.externalId)
+        repository.ebayRows().filter { it.live && it.sku == row.sku }.forEach { repository.removeFrom(it.articleId, "eBay") }
+    }
+
+    /**
+     * Synchronisation : 1) ventes eBay des 30 derniers jours enregistrées (une fiche du groupe par pièce vendue) ;
+     * 2) fiches vendues ailleurs : quantité eBay baissée, ou annonce retirée s'il n'en reste plus.
+     * Renvoie un compte rendu court.
+     */
+    suspend fun sync(): String {
+        if (!vault.connected) return "eBay non connecté."
+        val now = clock()
+        val since = maxOf(vault.lastOrderSync - DAY_MS, now - 30 * DAY_MS)
+        var newSales = 0
+        val lines = client.orders(since).filter { !it.cancelled }
+        val articles = repository.articles.first()
+        val used = mutableSetOf<Long>()
+        for (line in lines) {
+            val rows = repository.ebayRows().filter { (line.sku.isNotBlank() && it.sku == line.sku) || it.url.endsWith("/" + line.listingId) }
+            val byId = articles.associateBy { it.id }
+            val candidates = rows.mapNotNull { byId[it.articleId] }.distinctBy { it.id }.filter { it.status != ArticleStatus.SOLD }
+            for (unit in 1..line.quantity) {
+                val target = candidates.firstOrNull { it.id !in used } ?: break
+                if (repository.recordEbaySale(target.id, line.priceCents, line.buyer, line.marker(unit), line.createdAt)) {
+                    newSales++
+                    used += target.id
+                }
+            }
+        }
+        // Vendues ailleurs : l'annonce eBay ne doit plus proposer ces pièces.
+        var adjusted = 0
+        val fresh = repository.articles.first().associateBy { it.id }
+        val live = repository.ebayRows().filter { it.live }
+        for ((sku, group) in live.groupBy { it.sku }) {
+            val sold = group.filter { fresh[it.articleId]?.status == ArticleStatus.SOLD || fresh[it.articleId] == null }
+            if (sold.isEmpty()) continue
+            val left = group.size - sold.size
+            val offerId = group.first().externalId
+            if (offerId.isNotBlank()) {
+                if (left <= 0) client.withdraw(offerId) else client.setQuantity(sku, offerId, left)
+            }
+            sold.forEach { repository.removeFrom(it.articleId, "eBay") }
+            adjusted++
+        }
+        vault.lastOrderSync = now
+        val report = "eBay : $newSales vente(s) enregistrée(s)" + (if (adjusted > 0) ", $adjusted annonce(s) ajustée(s)" else "") + "."
+        vault.lastSyncReport = report
+        return report
+    }
+}

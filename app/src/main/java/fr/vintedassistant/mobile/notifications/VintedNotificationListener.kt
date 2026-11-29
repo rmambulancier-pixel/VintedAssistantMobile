@@ -43,6 +43,8 @@ class VintedNotificationListener : NotificationListenerService() {
             try {
                 if (!fr.vintedassistant.mobile.domain.SellerApps.keep(sbn.packageName, title, text, repository.articles.first())) return@launch
                 val handled = repository.processNotification(key, sbn.postTime, title, text, container.settingsStore.current().priceDropPercent, platform)
+                // eBay : une vente annoncée déclenche la lecture des commandes (prix exact, fiche sortie du stock).
+                if (platform == "eBay") fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.now(applicationContext)
                 handled.sale?.let { sale ->
                     val insight = runCatching {
                         val articles = repository.articles.first()
