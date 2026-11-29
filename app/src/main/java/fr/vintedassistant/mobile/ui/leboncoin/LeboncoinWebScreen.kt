@@ -47,6 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import fr.vintedassistant.mobile.domain.Article
 import fr.vintedassistant.mobile.domain.LeboncoinAd
+import fr.vintedassistant.mobile.domain.PlatformLinks
+import fr.vintedassistant.mobile.domain.SalePlatform
+import fr.vintedassistant.mobile.domain.SellerApps
 import fr.vintedassistant.mobile.ui.container
 import fr.vintedassistant.mobile.ui.copyToClipboard
 import fr.vintedassistant.mobile.ui.vinted.VintedPageScripts
@@ -55,9 +58,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
-private const val DEPOSIT = "https://www.leboncoin.fr/deposer-une-annonce"
-// captcha-delivery.com : vérification anti-robots de Leboncoin, à faire par l'utilisateur dans la fenêtre.
-private val ALLOWED = Regex("""(^|\.)(leboncoin\.fr|captcha-delivery\.com|accounts\.google\.com|appleid\.apple\.com|facebook\.com)$""")
+/** Réglages d'une plateforme ouverte dans la fenêtre intégrée. */
+private class WebPlatform(val platform: SalePlatform, val deposit: String, val allowed: Regex, val myListings: String?, val myListingsHint: String)
+
+private fun webPlatform(p: SalePlatform) = when (p) {
+    SalePlatform.FACEBOOK -> WebPlatform(
+        p, "https://www.facebook.com/marketplace/create/item",
+        Regex("""(^|\.)(facebook\.com|messenger\.com|fbcdn\.net)$"""),
+        "https://www.facebook.com/marketplace/you/selling", "« Mes annonces » s'ouvre avec le bouton du même nom.",
+    )
+    // captcha-delivery.com : vérification anti-robots de Leboncoin, à faire par l'utilisateur dans la fenêtre.
+    else -> WebPlatform(
+        SalePlatform.LEBONCOIN, "https://www.leboncoin.fr/deposer-une-annonce",
+        Regex("""(^|\.)(leboncoin\.fr|captcha-delivery\.com|accounts\.google\.com|appleid\.apple\.com|facebook\.com)$"""),
+        null, "Ouvrez « Mes annonces » depuis le menu de Leboncoin (☰).",
+    )
+}
 
 private class LbcSession {
     var webView: WebView? = null
@@ -73,7 +89,10 @@ private class LbcSession {
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifier: Modifier, onClose: () -> Unit) {
+fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifier: Modifier, onClose: () -> Unit, platform: SalePlatform = SalePlatform.LEBONCOIN) {
+    val cfg = remember(platform) { webPlatform(platform) }
+    val name = cfg.platform.label.substringBefore(' ')
+    var found by remember { mutableStateOf<List<PlatformLinks.Match>?>(null) }
     val context = LocalContext.current
     val session = remember { LbcSession() }
     val scope = rememberCoroutineScope()
@@ -112,14 +131,15 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
     if (intro) {
         AlertDialog(
             onDismissRequest = { intro = false },
-            title = { Text("Leboncoin intégré") },
+            title = { Text("$name intégré") },
             text = {
                 Text(
-                    "Connectez-vous vous-même à Leboncoin, ouvrez « Déposer une annonce », puis touchez « Remplir » à chaque étape. " +
+                    "Connectez-vous vous-même à $name, ouvrez « Déposer une annonce », puis touchez « Remplir » à chaque étape. " +
                         "L'appli complète le titre, la description, le prix, l'état et les photos de la fiche. Vous passez les étapes " +
                         "et vous publiez vous-même : rien ne part sans vous.\n\n" +
-                        "Rappel : revendre des bijoux achetés pour la revente relève d'une activité professionnelle pour Leboncoin. " +
-                        "Un compte particulier risque une suspension ; le compte Pro, avec un SIRET, est fait pour ça.",
+                        "« Lire mes annonces » relie vos annonces en ligne à vos fiches, depuis la page que vous avez ouverte.\n\n" +
+                        "Rappel : revendre des bijoux achetés pour la revente relève d'une activité professionnelle. " +
+                        "Un compte particulier risque une suspension ; un statut pro (SIRET) est fait pour ça.",
                 )
             },
             confirmButton = { TextButton(onClick = { intro = false }) { Text("J'ai compris") } },
@@ -133,6 +153,39 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
             text = { Text(text.take(3000), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = { copyToClipboard(context, "Diagnostic Leboncoin", text); diagnostic = null }) { Text("Copier") } },
             dismissButton = { TextButton(onClick = { diagnostic = null }) { Text("Fermer") } },
+        )
+    }
+
+    found?.let { matches ->
+        AlertDialog(
+            onDismissRequest = { found = null },
+            title = { Text("${matches.size} annonce(s) lue(s) sur $name") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val known = matches.count { it.article != null }
+                    Text("$known reliée(s) à une fiche, ${matches.size - known} sans fiche correspondante.", style = MaterialTheme.typography.bodySmall)
+                    matches.forEach { m ->
+                        Text(
+                            "• ${m.found.title.take(60)}" + (m.found.priceCents?.let { " (${it / 100} €)" } ?: "") +
+                                (m.article?.let { "\n   → fiche « ${it.title.take(50)} »" } ?: "\n   → aucune fiche"),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = matches.any { it.article != null }, onClick = {
+                    val todo = matches.filter { it.article != null }
+                    found = null
+                    scope.launch {
+                        val repo = context.container().articleRepository
+                        var ok = 0
+                        todo.forEach { m -> runCatching { repo.syncListing(m.article!!.id, cfg.platform.label, m.found.url, m.found.priceCents) }.onSuccess { ok++ } }
+                        status = "$ok annonce(s) $name reliée(s) à leur fiche (lien et prix)."
+                    }
+                }) { Text("Relier") }
+            },
+            dismissButton = { TextButton(onClick = { found = null }) { Text("Fermer") } },
         )
     }
 
@@ -210,7 +263,7 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
         val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/jpeg").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
-            context.startActivity(Intent(send).setPackage("fr.leboncoin"))
+            context.startActivity(Intent(send).setPackage(SellerApps.packageOf(cfg.platform.label)))
         } catch (e: Exception) {
             context.startActivity(Intent.createChooser(send, "Envoyer les photos").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
@@ -233,7 +286,20 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TextButton(onClick = { compact = true }) { Text("▲ Agrandir") }
-                TextButton(onClick = { session.webView?.loadUrl(DEPOSIT) }) { Text("Déposer une annonce") }
+                TextButton(onClick = { session.webView?.loadUrl(cfg.deposit) }) { Text("Déposer une annonce") }
+                cfg.myListings?.let { url -> TextButton(onClick = { session.webView?.loadUrl(url) }) { Text("Mes annonces") } }
+                TextButton(onClick = {
+                    scope.launch {
+                        val raw = session.webView?.evalJs(LeboncoinScripts.readListings(PlatformLinks.adPattern(cfg.platform)!!.pattern))
+                        val list = runCatching { org.json.JSONArray(raw ?: "[]") }.getOrNull()
+                        val items = (0 until (list?.length() ?: 0)).map { i ->
+                            val o = list!!.getJSONObject(i)
+                            PlatformLinks.Found(o.optString("url"), o.optString("title"), PlatformLinks.parsePrice(o.optString("price")))
+                        }
+                        if (items.isEmpty()) status = "Aucune annonce lue sur cette page. ${cfg.myListingsHint} Puis « Lire mes annonces »."
+                        else found = PlatformLinks.match(items, articles.orEmpty())
+                    }
+                }) { Text("Lire mes annonces") }
                 TextButton(onClick = { session.webView?.evaluateJavascript(LeboncoinScripts.fixLayout) { r -> status = "Remise en page : ${VintedPageScripts.decode(r)}" } }) { Text("Recadrer") }
                 if (ad != null && article != null) {
                     TextButton(onClick = { copyToClipboard(context, "Titre", ad.title) }) { Text("Copier titre") }
@@ -242,8 +308,8 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
                     TextButton(onClick = { sharePhotos(article) }) { Text("Photos vers l'appli") }
                     TextButton(onClick = {
                         scope.launch {
-                            runCatching { context.container().articleRepository.publishOn(article.id, "Leboncoin", ad.priceEuros * 100, "") }
-                                .onSuccess { status = "« ${article.title.take(40)} » noté comme publié sur Leboncoin à ${ad.priceEuros} €. Le prix se corrige dans la fiche." }
+                            runCatching { context.container().articleRepository.publishOn(article.id, cfg.platform.label, ad.priceEuros * 100, "") }
+                                .onSuccess { status = "« ${article.title.take(40)} » noté comme publié sur $name à ${ad.priceEuros} €. Le prix se corrige dans la fiche." }
                                 .onFailure { status = "Enregistrement impossible." }
                         }
                     }) { Text("C'est publié") }
@@ -276,7 +342,7 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
                             if (!request.isForMainFrame) return false
                             val uri = request.url
                             val host = uri.host?.lowercase().orEmpty()
-                            if (uri.scheme == "https" && ALLOWED.containsMatchIn(host)) return false
+                            if (uri.scheme == "https" && cfg.allowed.containsMatchIn(host)) return false
                             try {
                                 ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                             } catch (e: Exception) {
@@ -331,7 +397,7 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
                         }
                     }
                     session.webView = this
-                    loadUrl(DEPOSIT)
+                    loadUrl(cfg.deposit)
                 }
             },
         )

@@ -75,7 +75,7 @@ private enum class Overlay(val title: String) {
     NONE(""), SETTINGS("Réglages"), ACTIVITY("Activité des plateformes"), VINTED("Vinted intégré (bêta)"),
     PURCHASES("Achats fournisseur"), SUPPLIER("Nihaojewelry"), EXPRESS("Mise en vente express"), INVENTORY("Inventaire"),
     REGISTER("Registre du stock"), SHEET("Fiche stock"), GROWTH("Gagner plus"),
-    WISHLIST("À acheter plus tard"), LEBONCOIN("Leboncoin intégré"),
+    WISHLIST("À acheter plus tard"), LEBONCOIN("Leboncoin intégré"), FACEBOOK("Facebook intégré"),
 }
 
 /**
@@ -135,11 +135,11 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
         editorId = id
     }
 
-    // Lien partagé depuis l'application Vinted : à quel article l'associer ?
+    // Lien d'annonce partagé depuis Vinted, Leboncoin ou Facebook : à quelle fiche l'associer ?
     if (sharedLink != null) {
         AlertDialog(
             onDismissRequest = onSharedLinkHandled,
-            title = { Text("Associer ce lien Vinted") },
+            title = { Text("Associer ce lien " + (fr.vintedassistant.mobile.domain.PlatformLinks.platformOf(sharedLink)?.label ?: "")) },
             text = {
                 Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(sharedLink)
@@ -194,7 +194,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             else -> Overlay.NONE.ordinal
         }
     }
-    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.VINTED && overlay != Overlay.SUPPLIER && overlay != Overlay.LEBONCOIN) {
+    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.VINTED && overlay != Overlay.SUPPLIER && overlay != Overlay.LEBONCOIN && overlay != Overlay.FACEBOOK) {
         close()
     }
     val tab = Tab.entries[tabIndex]
@@ -350,11 +350,12 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 modifier = modifier,
                 onOpen = { url -> supplierUrl = url; overlayIndex = Overlay.SUPPLIER.ordinal },
             )
-            Overlay.LEBONCOIN -> fr.vintedassistant.mobile.ui.leboncoin.LeboncoinWebScreen(
+            Overlay.LEBONCOIN, Overlay.FACEBOOK -> fr.vintedassistant.mobile.ui.leboncoin.LeboncoinWebScreen(
                 articles = articles,
                 initialArticleId = null,
                 modifier = modifier,
                 onClose = { close() },
+                platform = if (overlay == Overlay.FACEBOOK) fr.vintedassistant.mobile.domain.SalePlatform.FACEBOOK else fr.vintedassistant.mobile.domain.SalePlatform.LEBONCOIN,
             )
             Overlay.VINTED -> VintedWebScreen(
                 articles = articles,
@@ -401,6 +402,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         openPurchases = { overlayIndex = Overlay.PURCHASES.ordinal },
                         openVinted = { vintedQueue = ArrayList(); vintedArticle = null; overlayIndex = Overlay.VINTED.ordinal },
                         openLeboncoin = { overlayIndex = Overlay.LEBONCOIN.ordinal },
+                        openFacebook = { overlayIndex = Overlay.FACEBOOK.ordinal },
                         relaunch = { templateId, itemId -> vm.relaunch(templateId, itemId) { created = it } },
                         draftFromPurchase = { itemId -> vm.draftFromPurchase(itemId, ::openEditor) },
                         link = { a, lot -> vm.linkToPurchase(a.id, lot.itemId, a.title, lot.landedUnitCents) },

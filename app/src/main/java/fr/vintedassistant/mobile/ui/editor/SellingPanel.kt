@@ -124,10 +124,16 @@ fun SellingPanel(
         },
         style = MaterialTheme.typography.bodyMedium,
     )
+    if (platform == SalePlatform.FACEBOOK && row?.live == true && System.currentTimeMillis() - row.publishedAt > 7 * fr.vintedassistant.mobile.domain.DAY_MS) {
+        Text(
+            "En ligne depuis plus d'une semaine : si Facebook propose « Renouveler » sur l'annonce, cela la remonte sans la recréer.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+        )
+    }
     if (platform != SalePlatform.VINTED) {
         Text(
             "Texte adapté : sans hashtags, prix en euros entiers (${LeboncoinAd.euros(article.priceCents)} €), état et envoi précisés." +
-                if (platform == SalePlatform.LEBONCOIN) " Ou bien remplissez depuis « Leboncoin intégré » (onglet Stock)." else "",
+                if (platform == SalePlatform.LEBONCOIN) " Ou bien remplissez depuis « Leboncoin intégré » (onglet Stock)." else if (platform == SalePlatform.FACEBOOK) " Ou bien remplissez depuis « Facebook intégré » (onglet Stock)." else "",
             style = MaterialTheme.typography.bodySmall,
         )
     }

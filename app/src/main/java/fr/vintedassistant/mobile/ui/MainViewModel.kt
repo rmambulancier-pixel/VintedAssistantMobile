@@ -202,8 +202,10 @@ class MainViewModel(
     fun markAllNoticesHandled() = launchSafely("Action impossible.") { repository.markAllNoticesHandled() }
 
     fun linkArticle(id: Long, url: String) = launchSafely("Lien non enregistré.") {
-        repository.setVintedUrl(id, url)
-        _message.value = "Lien Vinted associé à l'article."
+        val platform = fr.vintedassistant.mobile.domain.PlatformLinks.platformOf(url) ?: fr.vintedassistant.mobile.domain.SalePlatform.VINTED
+        if (platform == fr.vintedassistant.mobile.domain.SalePlatform.VINTED) repository.setVintedUrl(id, url)
+        else repository.syncListing(id, platform.label, url, null)
+        _message.value = "Lien ${platform.label} associé à l'article."
     }
 
     fun markPublishedOrRepublished(article: Article) = launchSafely("Impossible d'enregistrer la publication.") {

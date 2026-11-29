@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
         }
         // « Partager » depuis l'application Vinted : on propose d'associer le lien à un article.
         if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
-            sharedLink = intent.getStringExtra(Intent.EXTRA_TEXT)?.let { VintedLinks.extract(it) }
+            sharedLink = intent.getStringExtra(Intent.EXTRA_TEXT)?.let { fr.vintedassistant.mobile.domain.PlatformLinks.extract(it)?.second }
         }
     }
 }

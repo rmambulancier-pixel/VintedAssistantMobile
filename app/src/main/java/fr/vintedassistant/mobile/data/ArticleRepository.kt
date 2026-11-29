@@ -107,6 +107,28 @@ class ArticleRepository(
         ))
     }
 
+    /**
+     * Annonce constatée en ligne sur [platform] (lien partagé, page « Mes annonces » lue) : la ligne est créée ou
+     * mise à jour (lien, prix), sans changer sa date de publication si elle était déjà en ligne. Vinted : lien seul.
+     */
+    suspend fun syncListing(id: Long, platform: String, url: String, priceCents: Long?) = db.withTransaction {
+        val current = articleDao.getById(id) ?: return@withTransaction
+        val now = clock()
+        if (fr.vintedassistant.mobile.domain.SalePlatform.of(platform) == fr.vintedassistant.mobile.domain.SalePlatform.VINTED) {
+            articleDao.update(current.copy(vintedUrl = url.trim(), updatedAt = now))
+            return@withTransaction
+        }
+        val old = listingDao.get(id, platform)
+        listingDao.upsert(fr.vintedassistant.mobile.data.local.PlatformListingEntity(
+            id = old?.id ?: 0, articleId = id, platform = platform, url = url.trim().ifBlank { old?.url.orEmpty() },
+            priceCents = priceCents ?: old?.priceCents,
+            publishedAt = if (old != null && old.removedAt == null) old.publishedAt else now,
+        ))
+        if (current.status == ArticleStatus.DRAFT.label || current.status == ArticleStatus.WITHDRAWN.label) {
+            articleDao.update(current.copy(status = ArticleStatus.ONLINE.label, updatedAt = now))
+        }
+    }
+
     /** Annonce retirée de [platform]. Plus aucune annonce en ligne : la fiche (non vendue) repasse en brouillon. */
     suspend fun removeFrom(id: Long, platform: String) = db.withTransaction {
         val current = articleDao.getById(id) ?: return@withTransaction

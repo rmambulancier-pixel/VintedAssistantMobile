@@ -723,3 +723,21 @@ interdisent le neuf acheté pour la revente, comptes Pro compris. Le stock resta
   (conteneurs alignés en haut et défilables, rien d'autre modifié), bouton « Recadrer », mode « Agrandir ».
   Testé sur une reproduction (−34 → 40 px).
 - Textes généralisés (réglages, assistant, inventaire, stock, notifications).
+
+## 1.18.0 (29 novembre)
+
+Parité des plateformes : ce que Vinted avait, Leboncoin et Facebook l'ont aussi, dans les limites de leurs règles.
+- Fenêtre intégrée commune (Leboncoin, Facebook Marketplace) : remplissage de l'étape affichée, photos, « C'est
+  publié ». Facebook : dépôt `marketplace/create/item`, « Mes annonces » `marketplace/you/selling`.
+- « Lire mes annonces » : lit les liens d'annonce visibles sur la page ouverte par l'utilisateur (titre, prix),
+  les relie aux fiches par le titre, puis « Relier » enregistre lien et prix (`syncListing`, date de publication
+  gardée). Une page, sans défilement ni page suivante.
+- Liens partagés : un lien d'annonce Leboncoin ou Facebook partagé vers l'appli s'associe à une fiche comme
+  ceux de Vinted (`PlatformLinks`).
+- Facebook : rappel « Renouveler » après une semaine en ligne (si Facebook le propose).
+- Pas de republication automatique hors Vinted : Leboncoin vend la remontée d'annonce, Facebook a son bouton.
+- Connexion Leboncoin : diagnostic du 29/11 01:37, champ à −67 px quelle que soit la hauteur (717 puis 673),
+  remise en page sans effet. Décalage fixe : animation d'ouverture bloquée ou défilement interne. Remise en page
+  étendue (animations terminées, transformations, marges et positions négatives, défilements internes remis à
+  zéro) ; testée sur deux reproductions (−56 → 40, −67 → 83). Diagnostic : élément au centre de l'écran, chaîne
+  des parents (transformations, animations, positions, défilements), animations en cours.
