@@ -161,7 +161,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             text = {
                 Text(
                     "La nouvelle fiche reprend le texte, le prix et les photos, avec le coût d'achat de ta commande. " +
-                        "Rien n'est publié tant que tu ne publies pas toi-même dans Vinted.",
+                        "Rien n'est publié tant que tu ne publies pas toi-même (Vinted, Leboncoin, Facebook).",
                 )
             },
             confirmButton = {
@@ -211,6 +211,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             .filter { it.key !in ignored }
     }
 
+    fr.vintedassistant.mobile.ui.screens.ProvideLivePlatforms {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -224,7 +225,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     if (overlay == Overlay.NONE) {
                         IconButton(onClick = { overlayIndex = Overlay.ACTIVITY.ordinal }) {
                             BadgedBox(badge = { if (unread > 0) Badge { Text(unread.coerceAtMost(99).toString()) } }) {
-                                Icon(Icons.Filled.Notifications, "Activité Vinted")
+                                Icon(Icons.Filled.Notifications, "Activité des plateformes")
                             }
                         }
                         IconButton(onClick = { overlayIndex = Overlay.SETTINGS.ordinal }) { Icon(Icons.Filled.Settings, "Réglages") }
@@ -448,5 +449,6 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 )
             }
         }
+    }
     }
 }

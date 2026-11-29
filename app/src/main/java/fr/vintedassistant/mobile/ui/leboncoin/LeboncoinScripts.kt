@@ -69,6 +69,33 @@ object LeboncoinScripts {
         """.trimIndent()
     }
 
+    /**
+     * Mise en page seulement : certaines pages (connexion) centrent leur contenu sur la hauteur de l'écran sans
+     * défilement ; dans la fenêtre intégrée, plus basse, le haut du formulaire sort de l'écran (page blanche).
+     * Les conteneurs qui coupent ou centrent le premier champ sont rendus défilables et alignés en haut.
+     * Ne touche à aucun champ, aucun bouton, aucune donnée. Renvoie le décalage corrigé.
+     */
+    val fixLayout: String = """
+        (function(){
+          const f=document.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea')||document.querySelector('h1,h2');if(!f)return 'rien';
+          const before=Math.round(f.getBoundingClientRect().top);
+          if(before>=0)return 'ok';
+          document.documentElement.style.setProperty('overflow','auto','important');
+          document.body.style.setProperty('overflow','auto','important');
+          let n=f.parentElement,changed=0;
+          while(n&&n!==document.documentElement){
+            const s=getComputedStyle(n);
+            if(s.display.includes('flex')&&(s.justifyContent==='center'||s.alignItems==='center')&&s.flexDirection.startsWith('column')){n.style.setProperty('justify-content','flex-start','important');changed++;}
+            if(s.overflow==='hidden'||s.overflowY==='hidden'){n.style.setProperty('overflow-y','auto','important');changed++;}
+            if(s.position==='fixed'&&parseFloat(s.top)<=0){n.style.setProperty('overflow-y','auto','important');changed++;}
+            if(n.style.height===''&&/100(d|s|l)?vh/.test(n.getAttribute('class')||'')){n.style.setProperty('height','auto','important');n.style.setProperty('min-height','100%','important');changed++;}
+            n=n.parentElement;
+          }
+          f.scrollIntoView({block:'center'});
+          return before+' -> '+Math.round(f.getBoundingClientRect().top)+' ('+changed+')';
+        })();
+    """.trimIndent()
+
     /** Nombre de champ « fichier » acceptant des images à cette étape (0 : pas d'étape photos). */
     val photoInputs: String = "(function(){return String(Array.from(document.querySelectorAll('input[type=\"file\"]'))" +
         ".filter(i=>!i.disabled&&(!i.accept||/image/.test(i.accept))).length);})();"

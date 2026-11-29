@@ -45,6 +45,11 @@ class EditorViewModel(
         combine(articleId, repository.articles) { id, list -> list.firstOrNull { it.id == id } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Mises en vente de la fiche, par plateforme. */
+    val listings: StateFlow<List<fr.vintedassistant.mobile.domain.PlatformListing>> =
+        combine(articleId, repository.platformListings) { id, list -> list.filter { it.articleId == id } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val _form = MutableStateFlow(ArticleForm())
     val form: StateFlow<ArticleForm> = _form.asStateFlow()
 
@@ -156,6 +161,16 @@ class EditorViewModel(
     fun markPublished() = withSaved {
         repository.markPublished(it)
         _info.value = "Annonce marquée comme publiée."
+    }
+
+    fun publishOn(platform: String, priceCents: Long?, url: String) = withSaved {
+        repository.publishOn(it, platform, priceCents, url)
+        _info.value = "Annonce $platform enregistrée comme publiée."
+    }
+
+    fun removeFrom(platform: String) = withSaved {
+        repository.removeFrom(it, platform)
+        _info.value = "Annonce $platform enregistrée comme retirée."
     }
 
     fun markRepublished() = withSaved {

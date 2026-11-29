@@ -830,4 +830,19 @@ class RepositoryTest {
         supplies.delete(id)
         assertTrue(supplies.items.first().isEmpty())
     }
+
+    /** Une pièce en vente sur Vinted et Leboncoin, vendue sur Leboncoin : l'annonce Vinted reste à retirer. */
+    @Test
+    fun saleOnOnePlatformLeavesTheOtherToRemove() = runBlocking {
+        val id = repo.add(fr.vintedassistant.mobile.domain.NewArticle("Collier tennis", 81, 900))
+        repo.markPublished(id)
+        repo.publishOn(id, "Leboncoin", 1000, "")
+        assertEquals(setOf("Vinted", "Leboncoin"), fr.vintedassistant.mobile.domain.MultiListing.liveOn(repo.platformListings.first(), id).toSet())
+        repo.recordSale(id, fr.vintedassistant.mobile.domain.SaleValidation.Valid(1000, 0, "", platform = "Leboncoin"))
+        val left = fr.vintedassistant.mobile.domain.MultiListing.toRemove(repo.platformListings.first(), id, "Leboncoin")
+        assertEquals(listOf("Vinted"), left.map { it.platform })
+        repo.removeFrom(id, "Vinted")
+        assertTrue(fr.vintedassistant.mobile.domain.MultiListing.liveOn(repo.platformListings.first(), id).isEmpty())
+        assertEquals("Leboncoin", repo.sales.first().single().platform)
+    }
 }

@@ -140,16 +140,16 @@ fun SettingsScreen(
         modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionTitle("Vinted")
+        SectionTitle("Plateformes de vente")
         Text(
-            if (notificationsOn) "Lecture des notifications Vinted : activée." else "Lecture des notifications Vinted : désactivée.",
+            if (notificationsOn) "Lecture des notifications (Vinted, Leboncoin, Facebook Marketplace) : activée." else "Lecture des notifications des plateformes : désactivée.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { openNotificationAccess(context) }, modifier = Modifier.weight(1f)) {
                 Text(if (notificationsOn) "Gérer l'accès" else "Autoriser")
             }
-            OutlinedButton(onClick = onOpenActivity, modifier = Modifier.weight(1f)) { Text("Activité Vinted") }
+            OutlinedButton(onClick = onOpenActivity, modifier = Modifier.weight(1f)) { Text("Activité des plateformes") }
         }
         OutlinedButton(onClick = { pickExport.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
             Text("Importer mon export de données Vinted (ZIP)")
@@ -327,7 +327,7 @@ fun SettingsScreen(
         SectionTitle("À propos")
         Text(
             "Étal ${appVersion(context)}. Toutes les données restent sur ce téléphone. " +
-                "L'application ne se connecte pas à ton compte Vinted et n'y agit jamais seule : " +
+                "L'application ne se connecte pas à tes comptes (Vinted, Leboncoin, Facebook) et n'y agit jamais seule : " +
                 "elle prépare, tu publies. Le module bêta n'agit que dans la page que tu ouvres, à ta demande.",
             style = MaterialTheme.typography.bodySmall,
         )

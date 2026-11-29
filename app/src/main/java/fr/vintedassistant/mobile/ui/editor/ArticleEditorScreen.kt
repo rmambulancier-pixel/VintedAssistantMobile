@@ -69,6 +69,7 @@ fun ArticleEditorScreen(articleId: Long, sessionKey: String, aiEnabled: Boolean,
     val busy by vm.busy.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val info by vm.info.collectAsStateWithLifecycle()
+    val listings by vm.listings.collectAsStateWithLifecycle()
 
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -203,7 +204,7 @@ fun ArticleEditorScreen(articleId: Long, sessionKey: String, aiEnabled: Boolean,
                 }
             }
 
-            SectionTitle("Annonce Vinted")
+            SectionTitle("Annonce")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { vm.draft(useAi = false) }, enabled = !busy, modifier = Modifier.weight(1f)) {
                     Text("Rédiger (modèle)")
@@ -214,7 +215,7 @@ fun ArticleEditorScreen(articleId: Long, sessionKey: String, aiEnabled: Boolean,
             }
             Field("Description", form.description, { v -> vm.edit { it.copy(description = v) } }, singleLine = false, minLines = 5)
             Field("Mots-clés", form.keywords, { v -> vm.edit { it.copy(keywords = v) } }, singleLine = false)
-            Field("Lien de l'annonce Vinted (partage-le depuis Vinted)", form.vintedUrl, { v -> vm.edit { it.copy(vintedUrl = v) } })
+            Field("Lien de l'annonce Vinted, si elle y est (partage-le depuis Vinted)", form.vintedUrl, { v -> vm.edit { it.copy(vintedUrl = v) } })
 
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(onClick = { vm.save() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
@@ -222,38 +223,17 @@ fun ArticleEditorScreen(articleId: Long, sessionKey: String, aiEnabled: Boolean,
             }
 
             if (id > 0) {
-                SectionTitle("Publier sur Vinted (à la main)")
-                Text(
-                    "1. Copie le titre et la description. 2. Envoie les photos vers Vinted. " +
-                        "3. Colle les textes, vérifie, publie. 4. Reviens ici et valide.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { copyToClipboard(context, "Titre", form.title.trim()) }, modifier = Modifier.weight(1f)) {
-                        Text("Copier le titre")
-                    }
-                    OutlinedButton(onClick = { copyToClipboard(context, "Description", vm.fullDescription()) }, modifier = Modifier.weight(1f)) {
-                        Text("Copier la description")
-                    }
-                }
-                OutlinedButton(
-                    onClick = { openVinted(context, current?.vintedUrl?.takeIf { it.isNotBlank() }) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (current?.vintedUrl.isNullOrBlank()) "Ouvrir Vinted" else "Ouvrir l'annonce dans Vinted") }
-                OutlinedButton(
-                    onClick = {
-                        val store = context.container().photoStore
-                        sharePhotos(context, current?.photos.orEmpty().map { store.shareUri(it) })
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Envoyer les photos vers Vinted") }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.markPublished() }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                        Text("C'est publié")
-                    }
-                    OutlinedButton(onClick = { vm.markRepublished() }, enabled = !busy && current?.firstPublishedAt != null, modifier = Modifier.weight(1f)) {
-                        Text("C'est republié")
-                    }
+                if (current != null) {
+                    SellingPanel(
+                        article = current,
+                        listings = listings,
+                        vintedText = vm.fullDescription(),
+                        plainText = form.description.trim(),
+                        busy = busy,
+                        onPublished = vm::publishOn,
+                        onRemoved = vm::removeFrom,
+                        onRepublishedVinted = vm::markRepublished,
+                    )
                 }
 
                 if (current != null && current.status != ArticleStatus.SOLD) {

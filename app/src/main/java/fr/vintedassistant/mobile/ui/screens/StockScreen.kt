@@ -2,6 +2,7 @@
 
 package fr.vintedassistant.mobile.ui.screens
 
+import fr.vintedassistant.mobile.ui.container
 import androidx.compose.material3.HorizontalDivider
 import fr.vintedassistant.mobile.domain.Sale
 import fr.vintedassistant.mobile.domain.StockBoard
@@ -32,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -433,7 +435,7 @@ private fun StockSummary(stock: StockOverview, articles: List<Article>, sales: L
             ) {
                 SummaryLine("À mettre en vente", board.toList, highlight = true, hint = "reçues, sans annonce")
                 SummaryLine("En préparation", board.drafts, hint = "brouillons")
-                SummaryLine("En vente sur Vinted", board.online, hint = if (board.online > 0) "affiché ${Money.formatEuros(board.onSaleValueCents)}" else null)
+                SummaryLine("En vente", board.online, hint = if (board.online > 0) "affiché ${Money.formatEuros(board.onSaleValueCents)}" else null)
                 if (board.reserved > 0) SummaryLine("Réservées", board.reserved)
                 SummaryLine("Vendues, colis à préparer", board.toShip, highlight = board.toShip > 0, warn = true)
             }
@@ -466,7 +468,7 @@ private fun StockSummary(stock: StockOverview, articles: List<Article>, sales: L
             if (board.neverReceived > 0 || board.withdrawn > 0) {
                 HorizontalDivider()
                 if (board.neverReceived > 0) SummaryLine("Manquantes", board.neverReceived, hint = "jamais reçues ou perdues, hors stock")
-                if (board.withdrawn > 0) SummaryLine("Retirées de Vinted", board.withdrawn)
+                if (board.withdrawn > 0) SummaryLine("Retirées de la vente", board.withdrawn)
             }
             val outside = stock.unlinked
             if (outside.isNotEmpty()) {
@@ -810,6 +812,19 @@ private fun PickerDialog(
     )
 }
 
+/** Plateformes où chaque fiche est en ligne (identifiant de fiche → plateformes), pour les lignes de fiche. */
+val LocalLivePlatforms = androidx.compose.runtime.staticCompositionLocalOf<Map<Long, List<String>>> { emptyMap() }
+
+/** Fournit à tout l'écran les plateformes où chaque fiche est en ligne. */
+@Composable
+fun ProvideLivePlatforms(content: @Composable () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val flow = androidx.compose.runtime.remember { context.container().articleRepository.platformListings }
+    val rows: List<fr.vintedassistant.mobile.domain.PlatformListing> = flow.collectAsState(initial = emptyList()).value
+    val map = androidx.compose.runtime.remember(rows) { rows.filter { it.live }.groupBy({ it.articleId }, { it.platform }) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalLivePlatforms provides map, content = content)
+}
+
 @Composable
 fun ArticleRow(
     article: Article,
@@ -833,8 +848,10 @@ fun ArticleRow(
                     article.favoritesCount?.let { "$it favori(s)" },
                     article.viewsCount?.let { "$it vue(s)" },
                 ).joinToString(" • ")
+                val on = LocalLivePlatforms.current[article.id].orEmpty()
                 Text(
-                    article.status.label + if (stats.isNotEmpty()) " • $stats" else "",
+                    article.status.label + (if (on.isNotEmpty()) " sur " + on.joinToString(", ") { it.substringBefore(' ') } else "") +
+                        if (stats.isNotEmpty()) " • $stats" else "",
                     style = MaterialTheme.typography.labelSmall,
                 )
                 footer?.invoke(this)

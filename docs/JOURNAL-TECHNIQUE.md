@@ -702,3 +702,24 @@ interdisent le neuf acheté pour la revente, comptes Pro compris. Le stock resta
 - Connexion Leboncoin : page d'auth.leboncoin.fr chargée (champ e-mail, 131 caractères de texte, cadre
   fsta.leboncoin.info) mais écran blanc. Diagnostic enrichi : opacité minimale du premier champ et de ses
   parents, élément qui le recouvre, couleur du texte, fond, taille de la fenêtre, classes de la page.
+
+## 1.17.0 (29 novembre)
+
+- Mise en vente multiplateforme. Base v13 : table `platform_listings` (fiche, plateforme, lien, prix affiché,
+  date de publication, date de retrait), migration automatique 12→13. Les fiches publiées sur Vinted avant ce
+  suivi sont reconnues d'après leurs champs (statut en ligne ou réservé, lien ou date de publication Vinted).
+- Fiche article : panneau « Mise en vente » par plateforme (Vinted, Leboncoin, Facebook Marketplace) : textes
+  adaptés (sans hashtags ni mots-clés, prix en euros entiers hors Vinted), photos envoyées à l'appli de la
+  plateforme, ouverture de l'appli ou de l'annonce, « C'est publié » (prix et lien), « C'est retiré »,
+  « C'est republié » pour Vinted. Publier hors Vinted fait passer une fiche en brouillon « En ligne » ; plus
+  aucune annonce en ligne : retour en brouillon.
+- Vente : l'annonce de la plateforme de la vente est close ; les autres restent « à retirer » (carte rouge dans
+  la fiche, rappel dans l'onglet Ventes, phrase dans la notification de vente). Vente annulée : l'annonce de
+  la plateforme revient en ligne. Fiche « Retirée » : toutes ses annonces closes.
+- Stock : chaque fiche indique ses plateformes (« En ligne sur Vinted, Leboncoin »). Leboncoin intégré :
+  bouton « C'est publié » pour la fiche choisie.
+- Connexion Leboncoin : le diagnostic du 29/11 montrait le champ e-mail à −67 px (contenu centré sur 100vh,
+  sans défilement, fenêtre intégrée plus basse que l'écran). Remise en page automatique après chargement
+  (conteneurs alignés en haut et défilables, rien d'autre modifié), bouton « Recadrer », mode « Agrandir ».
+  Testé sur une reproduction (−34 → 40 px).
+- Textes généralisés (réglages, assistant, inventaire, stock, notifications).

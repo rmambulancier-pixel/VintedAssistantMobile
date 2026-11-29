@@ -352,7 +352,7 @@ fun StockSheetScreen(
                                 }
                                 State.DRAFT, State.ONLINE, State.RESERVED -> TextButton(onClick = {
                                     confirm = (if (p.state == State.DRAFT) "La pièce n'est pas chez toi : le brouillon n° ${p.article!!.id} passera « Retiré » (rien n'est supprimé)."
-                                        else "La pièce n'est pas chez toi : supprime aussi l'annonce dans Vinted. La fiche n° ${p.article!!.id} passera « Retiré ».") to
+                                        else "La pièce n'est pas chez toi : retire aussi ses annonces (Vinted, Leboncoin…). La fiche n° ${p.article!!.id} passera « Retiré ».") to
                                         suspend { purchases.pieceAbsent(p.lot.itemId, p.article!!.id); Unit }
                                 }) { Text("Absente") }
                                 State.MISSING -> TextButton(onClick = { act("Pièce remise en stock.") { purchases.pieceFound(p.lot.itemId) } }) { Text("Retrouvée") }

@@ -115,7 +115,7 @@ fun GrowthScreen(
             item {
                 Text(
                     "Ces modèles se vendent en moins de 3 jours : une hausse de 1 € (10 % au-delà de 10 €) a de bonnes chances de passer. " +
-                        "Le nouveau prix s'applique aux brouillons ; pour une annonce déjà en ligne, change-le dans Vinted.",
+                        "Le nouveau prix s'applique aux brouillons ; pour une annonce déjà en ligne, change-le aussi sur la plateforme.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

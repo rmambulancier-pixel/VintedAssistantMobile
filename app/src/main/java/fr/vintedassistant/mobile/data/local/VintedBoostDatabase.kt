@@ -25,12 +25,13 @@ import androidx.room.RoomDatabase
  * - v10 (1.12.0) : fournitures (pochettes, matériel), hors stock à vendre.
  * - v11 (1.15.0) : plateforme et mode d'encaissement de chaque vente.
  * - v12 (1.16.0) : notifications de Leboncoin et de Facebook Marketplace (plateforme de chaque notification).
+ * - v13 (1.17.0) : mises en vente par plateforme (une fiche peut être en ligne sur plusieurs plateformes).
  */
 @Database(
     entities = [
         ArticleEntity::class, PhotoEntity::class, SaleEntity::class, ListingEventEntity::class,
         VintedNotificationEntity::class, PurchaseOrderEntity::class, PurchaseItemEntity::class,
-        WishEntity::class, SupplyEntity::class,
+        WishEntity::class, SupplyEntity::class, PlatformListingEntity::class,
     ],
     version = VintedBoostDatabase.VERSION,
     exportSchema = true,
@@ -48,6 +49,8 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 10, to = 11),
         // 12 : plateforme des notifications.
         AutoMigration(from = 11, to = 12),
+        // 13 : mises en vente par plateforme.
+        AutoMigration(from = 12, to = 13),
     ],
 )
 abstract class VintedBoostDatabase : RoomDatabase() {
@@ -59,10 +62,11 @@ abstract class VintedBoostDatabase : RoomDatabase() {
     abstract fun purchaseDao(): PurchaseDao
     abstract fun wishDao(): WishDao
     abstract fun supplyDao(): SupplyDao
+    abstract fun platformListingDao(): PlatformListingDao
 
     companion object {
         const val FILE_NAME = "vinted_boost.db"
-        const val VERSION = 12
+        const val VERSION = 13
 
         fun create(context: Context, name: String? = FILE_NAME): VintedBoostDatabase {
             val builder = if (name == null) {

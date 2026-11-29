@@ -85,6 +85,7 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
     var diagnostic by remember { mutableStateOf<String?>(null) }
     var intro by rememberSaveable { mutableStateOf(true) }
     var pageUrl by remember { mutableStateOf("") }
+    var compact by rememberSaveable { mutableStateOf(false) }
 
     val candidates = articles.orEmpty().filter { it.status.inStock }
     val article = candidates.firstOrNull { it.id == selectedId }
@@ -216,7 +217,9 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
     }
 
     Column(modifier) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (compact) {
+            TextButton(onClick = { compact = false }, modifier = Modifier.fillMaxWidth()) { Text("▼ Afficher les outils") }
+        } else Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { menu = true }, modifier = Modifier.weight(1f)) {
                     Text(article?.title?.take(32) ?: "Choisir une fiche", maxLines = 1)
@@ -229,12 +232,21 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
                 Button(onClick = ::fill, enabled = article != null && !filling) { Text(if (filling) "…" else "Remplir") }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(onClick = { compact = true }) { Text("▲ Agrandir") }
                 TextButton(onClick = { session.webView?.loadUrl(DEPOSIT) }) { Text("Déposer une annonce") }
+                TextButton(onClick = { session.webView?.evaluateJavascript(LeboncoinScripts.fixLayout) { r -> status = "Remise en page : ${VintedPageScripts.decode(r)}" } }) { Text("Recadrer") }
                 if (ad != null && article != null) {
                     TextButton(onClick = { copyToClipboard(context, "Titre", ad.title) }) { Text("Copier titre") }
                     TextButton(onClick = { copyToClipboard(context, "Description", ad.description) }) { Text("Copier description") }
                     TextButton(onClick = { copyToClipboard(context, "Prix", ad.priceEuros.toString()) }) { Text("Prix ${ad.priceEuros} €") }
                     TextButton(onClick = { sharePhotos(article) }) { Text("Photos vers l'appli") }
+                    TextButton(onClick = {
+                        scope.launch {
+                            runCatching { context.container().articleRepository.publishOn(article.id, "Leboncoin", ad.priceEuros * 100, "") }
+                                .onSuccess { status = "« ${article.title.take(40)} » noté comme publié sur Leboncoin à ${ad.priceEuros} €. Le prix se corrige dans la fiche." }
+                                .onFailure { status = "Enregistrement impossible." }
+                        }
+                    }) { Text("C'est publié") }
                 }
                 TextButton(onClick = {
                     scope.launch {
@@ -274,7 +286,12 @@ fun LeboncoinWebScreen(articles: List<Article>?, initialArticleId: Long?, modifi
                         }
 
                         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { loading = true; pageUrl = url.orEmpty() }
-                        override fun onPageFinished(view: WebView, url: String?) { loading = false; pageUrl = url.orEmpty() }
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            loading = false; pageUrl = url.orEmpty()
+                            // Page de connexion coupée en haut dans la fenêtre intégrée : remise en page après affichage.
+                            view.postDelayed({ view.evaluateJavascript(LeboncoinScripts.fixLayout, null) }, 900)
+                            view.postDelayed({ view.evaluateJavascript(LeboncoinScripts.fixLayout, null) }, 2500)
+                        }
                         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) { pageUrl = url.orEmpty() }
 
                         // Page principale refusée ou non chargée : la raison exacte est affichée (page blanche sinon).

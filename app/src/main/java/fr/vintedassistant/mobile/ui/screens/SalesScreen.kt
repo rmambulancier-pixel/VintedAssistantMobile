@@ -46,6 +46,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import java.time.format.DateTimeFormatter
 import fr.vintedassistant.mobile.ui.container
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
 import kotlinx.coroutines.launch
 import fr.vintedassistant.mobile.ui.openFile
 import fr.vintedassistant.mobile.ui.shareFiles
@@ -67,6 +69,8 @@ fun SalesScreen(
     var platformFor by remember { mutableStateOf<Sale?>(null) }
     val platformScope = androidx.compose.runtime.rememberCoroutineScope()
     val platformContext = LocalContext.current
+    val listingFlow = remember { platformContext.container().articleRepository.platformListings }
+    val allListings = listingFlow.collectAsStateWithLifecycle(initialValue = emptyList()).value
     platformFor?.let { sale ->
         SalePlatformDialog(sale, onDismiss = { platformFor = null }) { platform, payment ->
             platformFor = null
@@ -144,6 +148,9 @@ fun SalesScreen(
                 due = if (sale.onVinted) ShippingDeadline.due(sale, now) else null,
                 onStatus = { onStatus(sale.id, it) },
                 onPlatform = { platformFor = sale },
+                stillOnline = if (sale.counted && sale.articleId != null)
+                    fr.vintedassistant.mobile.domain.MultiListing.toRemove(allListings, sale.articleId, sale.platform).map { it.platform } else emptyList(),
+                onRemoved = { p -> sale.articleId?.let { id -> platformScope.launch { runCatching { platformContext.container().articleRepository.removeFrom(id, p) } } } },
                 onAddLabel = {
                     labelForSale = sale.id
                     pickLabel.launch(arrayOf("application/pdf", "image/jpeg", "image/png"))
@@ -170,7 +177,10 @@ private fun SaleCard(
     onOpenLabel: () -> Unit,
     onAttachPurchase: (() -> Unit)? = null,
     onPlatform: () -> Unit = {},
+    stillOnline: List<String> = emptyList(),
+    onRemoved: (String) -> Unit = {},
 ) {
+    val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -205,6 +215,13 @@ private fun SaleCard(
                 OutlinedButton(onClick = onAttachPurchase, modifier = Modifier.fillMaxWidth()) { Text("Rattacher à un achat") }
             }
             if (sale.notes.isNotBlank()) Text(sale.notes, style = MaterialTheme.typography.bodySmall)
+            stillOnline.forEach { p ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Encore en ligne sur $p : à retirer", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { openSellerApp(context, p) }) { Text("Ouvrir") }
+                    TextButton(onClick = { onRemoved(p) }) { Text("Retiré") }
+                }
+            }
             if (sale.shippingStatus == ShippingStatus.TO_SHIP) {
                 Button(onClick = { onStatus(ShippingStatus.SHIPPED) }, modifier = Modifier.fillMaxWidth()) { Text("Colis déposé : expédiée") }
             }

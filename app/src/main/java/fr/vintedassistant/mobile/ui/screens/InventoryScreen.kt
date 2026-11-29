@@ -85,7 +85,7 @@ fun InventoryScreen(stock: StockOverview?, sales: List<Sale>, modifier: Modifier
                                     unresolved += s.unresolved
                                 }
                             }
-                            onDone("Inventaire enregistré." + if (unresolved > 0) " $unresolved annonce(s) en ligne sans pièce : retire-les dans Vinted, puis passe la fiche à « Retiré »." else "")
+                            onDone("Inventaire enregistré." + if (unresolved > 0) " $unresolved annonce(s) en ligne sans pièce : retire-les sur leur plateforme, puis passe la fiche à « Retiré »." else "")
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
