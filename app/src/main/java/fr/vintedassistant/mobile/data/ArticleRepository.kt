@@ -164,6 +164,12 @@ class ArticleRepository(
         true
     }
 
+    /** Nouveau prix affiché sur une plateforme (noté par l'utilisateur, ou appliqué sur eBay). */
+    suspend fun setListingPrice(id: Long, platform: String, priceCents: Long) {
+        val old = listingDao.get(id, platform) ?: return
+        listingDao.upsert(old.copy(priceCents = priceCents))
+    }
+
     /** Annonce retirée de [platform]. Plus aucune annonce en ligne : la fiche (non vendue) repasse en brouillon. */
     suspend fun removeFrom(id: Long, platform: String) = db.withTransaction {
         val current = articleDao.getById(id) ?: return@withTransaction

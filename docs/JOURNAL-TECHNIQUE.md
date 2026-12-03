@@ -812,3 +812,14 @@ eBay par son API officielle (Sell APIs), compte personnel de l'utilisateur pour 
   émulateur. Premier essai à faire avec une seule pièce.
 - Interface : thème Étal (vert sapin, corail, crème) en clair et en sombre, à la place des couleurs du fond
   d'écran ; tableau de bord aux mêmes couleurs ; pastille de couleur par plateforme (stock, ventes, activité).
+
+## 1.23.0 (3 décembre)
+
+- Accueil : carte « Annonces qui stagnent » pour Leboncoin (14 jours) et eBay (21 jours). Baisse proposée
+  d'environ 10 % à l'euro inférieur, jamais sous le prix plancher ni sous le coût + 1 €. eBay : prix appliqué par
+  l'API (bulk_update_price_quantity, tout le groupe). Leboncoin : prix noté, à changer dans l'appli ; rappel de
+  l'option payante « Remonter ». « Plus tard » repousse d'une semaine (préférences locales).
+- Refusé (1er décembre) : remettre en vente sur Vinted des annonces maquillées (photos retouchées, titres et
+  textes changés) pour échapper aux contrôles après la restriction pour activité commerciale. Aucune fonction de
+  ce type n'est ajoutée ; la rotation de photo de la republication en série reste telle quelle, déconseillée
+  pour le stock fournisseur sur Vinted.

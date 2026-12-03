@@ -125,6 +125,7 @@ fun DashboardScreen(
             }
         }
         item { HeroCard(stats, monthlyGoalEuros, sales, now) }
+        item { StaleListingsCard(onOpenArticle) }
         // Gagner plus : l'argent qui dort hors vitrine, en une ligne, et l'accès aux quatre leviers.
         stock?.let { st ->
             val show = fr.vintedassistant.mobile.domain.Growth.showcase(st, emptyList(), sales, now)

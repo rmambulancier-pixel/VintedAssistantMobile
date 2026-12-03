@@ -85,6 +85,14 @@ class EbayService(
         repository.ebayRows().filter { it.live && it.sku == row.sku }.forEach { repository.removeFrom(it.articleId, "eBay") }
     }
 
+    /** Nouveau prix de l'annonce eBay de cette fiche (et de tout son groupe). */
+    suspend fun changePrice(articleId: Long, priceCents: Long) {
+        val row = repository.ebayRows().firstOrNull { it.articleId == articleId && it.live } ?: throw EbayException("Pas d'annonce eBay en ligne pour cette fiche.")
+        val group = repository.ebayRows().filter { it.live && it.sku == row.sku }
+        client.setPrice(row.sku, row.externalId, group.size, priceCents)
+        group.forEach { repository.setListingPrice(it.articleId, "eBay", priceCents) }
+    }
+
     /**
      * Synchronisation : 1) ventes eBay des 30 derniers jours enregistrées (une fiche du groupe par pièce vendue) ;
      * 2) fiches vendues ailleurs : quantité eBay baissée, ou annonce retirée s'il n'en reste plus.

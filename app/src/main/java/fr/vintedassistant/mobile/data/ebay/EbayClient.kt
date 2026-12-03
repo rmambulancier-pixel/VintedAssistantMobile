@@ -235,6 +235,16 @@ class EbayClient(private val vault: EbayVault, private val clock: () -> Long = S
         if (r.code !in 200..299) fail(r, "Mise à jour de la quantité")
     }
 
+    suspend fun setPrice(sku: String, offerId: String, quantity: Int, priceCents: Long) {
+        val body = JSONObject().put("requests", JSONArray().put(JSONObject()
+            .put("sku", sku)
+            .put("shipToLocationAvailability", JSONObject().put("quantity", quantity))
+            .put("offers", JSONArray().put(JSONObject().put("offerId", offerId).put("availableQuantity", quantity)
+                .put("price", JSONObject().put("value", Ebay.price(priceCents)).put("currency", "EUR"))))))
+        val r = call("POST", "${Ebay.API}/sell/inventory/v1/bulk_update_price_quantity", userToken(), body.toString())
+        if (r.code !in 200..299) fail(r, "Changement de prix")
+    }
+
     // ---------- Commandes ----------
 
     suspend fun orders(sinceMs: Long): List<Ebay.OrderLine> {
