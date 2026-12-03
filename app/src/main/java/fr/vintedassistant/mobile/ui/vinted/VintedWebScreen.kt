@@ -365,6 +365,9 @@ fun VintedWebScreen(
     var oldUrl by rememberSaveable { mutableStateOf("") }
     var sawOld by rememberSaveable { mutableStateOf(false) }
     var doneCount by rememberSaveable { mutableStateOf(0) }
+    var skippedCount by rememberSaveable { mutableStateOf(0) }
+    var seriesStartedAt by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val inSeries = queueIndex in queue.indices
 
     fun startCurrent() {
@@ -380,17 +383,29 @@ fun VintedWebScreen(
             // Photo principale décalée seulement pour une republication ; une première mise en vente garde l'ordre choisi.
             fillListing(a, rotatePhotos = a.firstPublishedAt != null)
             phase = SeriesPhase.WAIT_PUBLISH
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            // « Ajouter » amené à l'écran et entouré : il ne reste qu'à vérifier et toucher.
+            var spot = "absent"
+            for (i in 0 until 4) {
+                spot = session.webView?.evalJs(VintedPageScripts.spotlight("publish")).orEmpty()
+                if (spot == "ok") break
+                delay(600)
+            }
             status = "Annonce ${queueIndex + 1} sur ${queue.size} : " + (status ?: "") +
-                (if (a.firstPublishedAt == null) " Vérifie, puis touche « Ajouter » dans Vinted." else " Touche « Ajouter » dans Vinted : l'application ouvrira ensuite l'ancienne annonce pour que tu la supprimes.")
+                (if (spot == "ok") " Vérifie, puis touche « Ajouter », entouré en orange." else " Vérifie, puis touche « Ajouter » en bas du formulaire.") +
+                (if (a.firstPublishedAt != null) " L'ancienne annonce s'ouvrira ensuite, bouton « Supprimer » prêt." else "")
         }
     }
 
-    fun next() {
-        doneCount++
+    fun next(skipped: Boolean = false) {
+        if (skipped) skippedCount++ else doneCount++
         queueIndex++
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
         if (queueIndex in queue.indices) startCurrent() else {
             phase = SeriesPhase.IDLE
-            status = "Republication terminée : $doneCount annonce(s). Pense à vérifier ton dressing."
+            val minutes = ((System.currentTimeMillis() - seriesStartedAt) / 60_000).coerceAtLeast(1)
+            status = "Série terminée : $doneCount annonce(s) en $minutes min" +
+                (if (skippedCount > 0) ", $skippedCount passée(s)" else "") + ". Pense à vérifier ton dressing."
         }
     }
 
@@ -407,7 +422,7 @@ fun VintedWebScreen(
         } else {
             phase = SeriesPhase.WAIT_DELETE
             sawOld = false
-            status = "Nouvelle annonce enregistrée. Supprime maintenant l'ancienne : menu de l'annonce, puis « Supprimer »."
+            status = "Nouvelle annonce enregistrée. Ouverture de l'ancienne : touche « Supprimer », entouré en orange, puis confirme."
             session.webView?.loadUrl(old)
         }
     }
@@ -478,9 +493,20 @@ fun VintedWebScreen(
             }
             SeriesPhase.WAIT_DELETE -> {
                 val oldId = VintedLinks.itemId(oldUrl)
-                if (oldId != null && VintedLinks.itemId(currentUrl) == oldId) sawOld = true
-                else if (sawOld && currentUrl.isNotBlank() && !currentUrl.contains("/edit")) {
-                    status = "Ancienne annonce quittée. Annonce suivante…"
+                if (oldId != null && VintedLinks.itemId(currentUrl) == oldId) {
+                    if (!sawOld) {
+                        sawOld = true
+                        // Bouton « Supprimer » amené à l'écran et entouré, seulement sur sa propre annonce. Jamais touché ici.
+                        for (i in 0 until 8) {
+                            delay(500)
+                            if (phase != SeriesPhase.WAIT_DELETE || VintedLinks.itemId(currentUrl) != oldId) break
+                            val own = session.webView?.evalJs(VintedPageScripts.ownListing).orEmpty()
+                            if (!own.startsWith("1|")) continue
+                            if (session.webView?.evalJs(VintedPageScripts.spotlight("delete")) == "ok") break
+                        }
+                    }
+                } else if (sawOld && currentUrl.isNotBlank() && !currentUrl.contains("/edit")) {
+                    status = "Ancienne annonce supprimée. Annonce suivante…"
                     log(IncidentLog.Kind.DELETE, true, "Ancienne annonce supprimée, détection automatique")
                     next()
                 }
@@ -581,6 +607,11 @@ fun VintedWebScreen(
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.weight(1f),
                     )
+                    if (phase == SeriesPhase.WAIT_PUBLISH) TextButton(onClick = {
+                        log(IncidentLog.Kind.PUBLISH, true, "Annonce passée sans publier")
+                        status = "Annonce passée."
+                        next(skipped = true)
+                    }) { Text("Passer") }
                     when (phase) {
                         SeriesPhase.WAIT_PUBLISH -> TextButton(onClick = {
                             val id = VintedLinks.itemId(currentUrl)
@@ -598,6 +629,14 @@ fun VintedWebScreen(
                     }
                     TextButton(onClick = { queueIndex = queue.size; phase = SeriesPhase.IDLE; status = "Série arrêtée." }) { Text("Arrêter") }
                 }
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = {
+                        val step = when (phase) { SeriesPhase.FILLING -> 0.15f; SeriesPhase.WAIT_PUBLISH -> 0.5f; SeriesPhase.WAIT_DELETE -> 0.8f; SeriesPhase.IDLE -> 0f }
+                        ((queueIndex + step) / queue.size).coerceIn(0f, 1f)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.secondary,
+                )
                 if (phase == SeriesPhase.WAIT_DELETE && oldUrl.isNotBlank()) {
                     // Secours : si « Supprimer » ne répond pas ici, l'ancienne annonce s'ouvre dans l'appli Vinted.
                     OutlinedButton(

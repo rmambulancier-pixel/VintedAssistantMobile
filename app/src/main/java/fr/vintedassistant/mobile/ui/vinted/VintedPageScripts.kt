@@ -396,6 +396,32 @@ object VintedPageScripts {
         })();
     """.trimIndent()
 
+    /**
+     * Met en évidence le bouton que l'utilisateur doit toucher lui-même, sans jamais le toucher : « Ajouter » du
+     * formulaire ([kind] = publish) ou « Supprimer » de l'annonce ([kind] = delete). La page défile jusqu'au bouton,
+     * qui reçoit un contour corail pulsé. Renvoie « ok », « absent » ou « grisé ».
+     */
+    fun spotlight(kind: String): String = """
+        (function(kind){
+          if(!document.getElementById('vb-spot-style')){
+            const s=document.createElement('style');s.id='vb-spot-style';
+            s.textContent='@keyframes vbPulse{0%{box-shadow:0 0 0 0 rgba(231,111,81,.75)}70%{box-shadow:0 0 0 14px rgba(231,111,81,0)}100%{box-shadow:0 0 0 0 rgba(231,111,81,0)}}'+
+              '.vb-spot{outline:3px solid #E76F51 !important;outline-offset:3px !important;border-radius:8px;animation:vbPulse 1.4s infinite !important;}';
+            document.head.appendChild(s);
+          }
+          document.querySelectorAll('.vb-spot').forEach(e=>e.classList.remove('vb-spot'));
+          const txt=b=>(b.innerText||b.getAttribute('aria-label')||'').trim();
+          const all=Array.from(document.querySelectorAll('button,[role="button"]'));
+          const b=kind==='publish'
+            ?(document.querySelector('[data-testid="upload-form-save-button"]')||all.find(x=>/^(ajouter|mettre en ligne|publier)$/i.test(txt(x))))
+            :(document.querySelector('[data-testid="item-delete-button"]')||all.find(x=>/^supprimer$/i.test(txt(x))));
+          if(!b)return 'absent';
+          b.scrollIntoView({block:'center',behavior:'smooth'});
+          b.classList.add('vb-spot');
+          return (b.disabled||/disabled/.test(String(b.className)))?'grisé':'ok';
+        })(${JSONObject.quote(kind)});
+    """.trimIndent()
+
     /** « 1|titre » sur une annonce de l'utilisateur (boutons Modifier ou Supprimer présents), « 0|… » sinon. */
     val ownListing: String = "(function(){const own=!!document.querySelector('[data-testid=\"item-edit-button\"],[data-testid=\"item-delete-button\"]');" +
         "const h=document.querySelector('h1');return (own?'1':'0')+'|'+((h&&h.innerText)||document.title||'').slice(0,200);})();"

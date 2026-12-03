@@ -833,3 +833,11 @@ eBay par son API officielle (Sell APIs), compte personnel de l'utilisateur pour 
 - Accueil : en-tête avec logo, salutation selon l'heure, date et colis à expédier (`domain/Greeting.kt`, testé).
 - Écrans vides illustrés (Stock, Ventes, Activité) : quatre illustrations vectorielles originales (`illu_*.xml`).
 - Tests : `CatalogAndGreetingTest`. Le rendu du PDF n'est pas couvert par un test automatique : à vérifier à l'œil sur le téléphone.
+
+## 1.30.1 (4 décembre 2026) : republication en série plus fluide
+
+- Après le remplissage, le bouton « Ajouter » de Vinted est amené à l'écran et entouré d'un contour corail pulsé (`VintedPageScripts.spotlight("publish")`). Il n'est jamais touché par l'application.
+- Sur l'ancienne annonce (vérifiée comme la sienne par `ownListing`), le bouton « Supprimer » est amené à l'écran et entouré de la même façon (`spotlight("delete")`). Jamais touché non plus : la suppression reste un geste de l'utilisateur, confirmation comprise.
+- Passage à l'annonce suivante dès la sortie de l'ancienne page, sans pause ajoutée. Vibration légère à chaque étape.
+- Barre de progression de la série, bouton « Passer » (annonce sautée sans publier), bilan de fin avec la durée et les annonces passées.
+- Refusé et documenté : la proposition de clic automatique sur « Ajouter », de suppression automatique et de pauses aléatoires « humaines » (fichiers reçus le 3 décembre). Ce serait une boucle de republication robotisée destinée à ne pas être repérée par Vinted, sur un compte déjà restreint ; la suppression automatique pouvait en plus effacer l'ancienne annonce avant que la nouvelle soit acceptée.
