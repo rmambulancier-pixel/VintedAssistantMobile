@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Illustration originale Étal : cloche de notification avec deux bulles de message. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp" android:height="160dp" android:viewportWidth="200" android:viewportHeight="160">
+    <path android:fillColor="#1A145250" android:pathData="M100,150 m-60,0 a60,8 0 1,0 120,0 a60,8 0 1,0 -120,0" />
+    <path android:fillColor="#145250" android:pathData="M100,28 C76,28 66,48 66,70 L66,96 L56,112 L144,112 L134,96 L134,70 C134,48 124,28 100,28 Z" />
+    <path android:fillColor="#F4A261" android:pathData="M88,116 a12,12 0 0,0 24,0 Z" />
+    <path android:fillColor="#FFF4E0" android:pathData="M100,22 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+    <path android:fillColor="#E76F51" android:pathData="M140,30 h40 a8,8 0 0,1 8,8 v14 a8,8 0 0,1 -8,8 h-28 l-10,8 v-8 a8,8 0 0,1 -10,-8 v-14 a8,8 0 0,1 8,-8 Z" />
+    <path android:fillColor="#FFF4E0" android:pathData="M154,46 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 M164,46 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 M174,46 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#FFF4E0" android:strokeColor="#145250" android:strokeWidth="2" android:pathData="M18,64 h30 a7,7 0 0,1 7,7 v10 a7,7 0 0,1 -7,7 h-6 v8 l-9,-8 h-15 a7,7 0 0,1 -7,-7 v-10 a7,7 0 0,1 7,-7 Z" />
+</vector>

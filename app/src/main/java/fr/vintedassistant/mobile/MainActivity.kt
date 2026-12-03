@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,14 +21,16 @@ class MainActivity : ComponentActivity() {
     private var sharedLink by mutableStateOf<String?>(null)
     /** Incrémenté à chaque demande d'ouverture d'onglet (notification reçue application ouverte). */
     private var tabRequest by mutableIntStateOf(0)
+    private var shortcut by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) applyIntent(intent)
         setContent {
-            fr.vintedassistant.mobile.ui.VintedTheme {
-                AppRoot(initialTab = initialTab, tabRequest = tabRequest, sharedLink = sharedLink, onSharedLinkHandled = { sharedLink = null })
+            val prefs by (application as VintedBoostApp).container.settingsStore.settings.collectAsState()
+            fr.vintedassistant.mobile.ui.VintedTheme(themeMode = prefs.themeMode, dynamicColor = prefs.dynamicColor) {
+                AppRoot(initialTab = initialTab, tabRequest = tabRequest, sharedLink = sharedLink, onSharedLinkHandled = { sharedLink = null }, shortcut = shortcut)
             }
         }
     }
@@ -47,6 +50,12 @@ class MainActivity : ComponentActivity() {
         // Vente enregistrée depuis une notification Vinted : onglet Ventes.
         if (intent.getStringExtra(RepublishReminder.EXTRA_OPEN_TAB) == RepublishReminder.TAB_SALES) {
             initialTab = Tab.SALES
+            tabRequest++
+        }
+        // Raccourcis de l'icône d'Étal (appui long sur l'icône).
+        intent.getStringExtra(fr.vintedassistant.mobile.ui.EXTRA_SHORTCUT)?.let { key ->
+            shortcut = key
+            initialTab = if (key == fr.vintedassistant.mobile.ui.SHORTCUT_SALES) Tab.SALES else Tab.HOME
             tabRequest++
         }
         // « Partager » depuis l'application Vinted : on propose d'associer le lien à un article.

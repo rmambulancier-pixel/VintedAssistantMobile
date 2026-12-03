@@ -823,3 +823,13 @@ eBay par son API officielle (Sell APIs), compte personnel de l'utilisateur pour 
   textes changés) pour échapper aux contrôles après la restriction pour activité commerciale. Aucune fonction de
   ce type n'est ajoutée ; la rotation de photo de la republication en série reste telle quelle, déconseillée
   pour le stock fournisseur sur Vinted.
+
+## 1.30.0 (3 décembre 2026) : apparence et options
+
+- Écran de démarrage (Android 12 et plus) : logo Étal sur fond vert sapin ; fond crème au chargement (plus de flash blanc). Thème `Theme.Etal` dans `res/values*/themes.xml`.
+- Réglages, Apparence : Automatique / Clair / Sombre, et option « Couleurs du fond d'écran » (Material You, Android 12+). Champs `themeMode` et `dynamicColor` dans `AppSettings`. Arrondis Étal (`EtalShapes`).
+- Catalogue PDF (Réglages, Catalogue) : pièces en vente ou réservées avec photo, 6 par page A4, bandeau festonné, titre, bas de page libre, tri, prix affichés ou non. `domain/Catalog.kt` (testé) et `ui/catalog/CatalogPdf.kt` (PdfDocument, entièrement local). Partage par la feuille Android.
+- Raccourcis de l'icône (appui long) : Nouvelle fiche, Ventes, Leboncoin, Catalogue (`res/xml/shortcuts.xml`, extra `etal_shortcut`).
+- Accueil : en-tête avec logo, salutation selon l'heure, date et colis à expédier (`domain/Greeting.kt`, testé).
+- Écrans vides illustrés (Stock, Ventes, Activité) : quatre illustrations vectorielles originales (`illu_*.xml`).
+- Tests : `CatalogAndGreetingTest`. Le rendu du PDF n'est pas couvert par un test automatique : à vérifier à l'œil sur le téléphone.

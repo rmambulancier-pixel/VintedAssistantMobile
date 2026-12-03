@@ -1,6 +1,11 @@
 package fr.vintedassistant.mobile.ui
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -62,13 +67,34 @@ private val Dark = darkColorScheme(
     outline = Color(0xFF89938F), outlineVariant = Color(0xFF3F4945),
 )
 
+/** Arrondis plus doux que ceux de Material par défaut : cartes et boîtes de dialogue plus « objet ». */
+private val EtalShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
+
 /**
- * Thème d'Étal : couleurs du logo en clair et en sombre (mode sombre suivi automatiquement). Les mêmes couleurs
- * sur tous les téléphones : l'appli ne change plus de teinte avec le fond d'écran.
+ * Thème d'Étal : couleurs du logo en clair et en sombre. Réglages, Apparence : suivre le téléphone, forcer clair
+ * ou sombre, ou prendre les couleurs du fond d'écran (Android 12 et plus).
  */
 @Composable
-fun VintedTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+fun VintedTheme(themeMode: Int = 0, dynamicColor: Boolean = false, content: @Composable () -> Unit) {
+    val dark = when (themeMode) {
+        1 -> false
+        2 -> true
+        else -> isSystemInDarkTheme()
+    }
+    val context = LocalContext.current
+    val scheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> Dark
+        else -> Light
+    }
+    MaterialTheme(colorScheme = scheme, shapes = EtalShapes, content = content)
 }
 
 /** Pastille d'une plateforme (même couleur partout dans l'appli). */

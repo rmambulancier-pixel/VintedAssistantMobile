@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Appui long sur l'icône d'Étal : les quatre gestes les plus fréquents. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new" android:enabled="true" android:icon="@drawable/ic_shortcut_new"
+        android:shortcutShortLabel="@string/sc_new" android:shortcutLongLabel="@string/sc_new_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.vintedassistant.mobile"
+            android:targetClass="fr.vintedassistant.mobile.MainActivity">
+            <extra android:name="etal_shortcut" android:value="new" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="sales" android:enabled="true" android:icon="@drawable/ic_shortcut_sales"
+        android:shortcutShortLabel="@string/sc_sales" android:shortcutLongLabel="@string/sc_sales_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.vintedassistant.mobile"
+            android:targetClass="fr.vintedassistant.mobile.MainActivity">
+            <extra android:name="etal_shortcut" android:value="sales" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="leboncoin" android:enabled="true" android:icon="@drawable/ic_shortcut_lbc"
+        android:shortcutShortLabel="@string/sc_lbc" android:shortcutLongLabel="@string/sc_lbc_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.vintedassistant.mobile"
+            android:targetClass="fr.vintedassistant.mobile.MainActivity">
+            <extra android:name="etal_shortcut" android:value="leboncoin" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="catalog" android:enabled="true" android:icon="@drawable/ic_shortcut_catalog"
+        android:shortcutShortLabel="@string/sc_catalog" android:shortcutLongLabel="@string/sc_catalog_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.vintedassistant.mobile"
+            android:targetClass="fr.vintedassistant.mobile.MainActivity">
+            <extra android:name="etal_shortcut" android:value="catalog" />
+        </intent>
+    </shortcut>
+</shortcuts>

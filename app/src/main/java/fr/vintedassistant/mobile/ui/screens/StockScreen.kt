@@ -384,9 +384,10 @@ fun StockScreen(
             }
             if (shown.isEmpty()) {
                 item {
-                    Text(
-                        if (articles.isEmpty()) "Aucune fiche. Appuie sur + pour créer la première." else "Aucune fiche dans cette vue.",
-                        Modifier.padding(vertical = 16.dp),
+                    fr.vintedassistant.mobile.ui.EmptyState(
+                        fr.vintedassistant.mobile.R.drawable.illu_stall,
+                        if (articles.isEmpty()) "L'étal est vide" else "Aucune fiche dans cette vue",
+                        if (articles.isEmpty()) "Appuie sur + pour créer la première fiche." else "Change de filtre pour voir les autres pièces.",
                     )
                 }
             }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Illustration originale Étal : colis kraft fermé, ruban crème, étiquette cœur corail. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp" android:height="160dp" android:viewportWidth="200" android:viewportHeight="160">
+    <path android:fillColor="#1A145250" android:pathData="M100,150 m-80,0 a80,10 0 1,0 160,0 a80,10 0 1,0 -160,0" />
+    <path android:fillColor="#D9823F" android:pathData="M40,60 L100,40 L160,60 L100,80 Z" />
+    <path android:fillColor="#F4A261" android:pathData="M40,60 L100,80 L100,145 L40,125 Z" />
+    <path android:fillColor="#E8924F" android:pathData="M160,60 L100,80 L100,145 L160,125 Z" />
+    <path android:fillColor="#FFF4E0" android:pathData="M66,51 L126,71 L126,78 L66,58 Z M126,71 L134,68 L134,135 L126,138 Z" />
+    <path android:fillColor="#FFF4E0" android:pathData="M142,92 L158,86 L158,104 L142,110 Z" />
+    <path android:fillColor="#E76F51" android:pathData="M150,92 C148,89 144,91 146,95 L150,99 L154,93 C155,89 151,88 150,92 Z" />
+    <path android:fillColor="#145250" android:pathData="M30,32 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 M176,36 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 M160,20 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+</vector>

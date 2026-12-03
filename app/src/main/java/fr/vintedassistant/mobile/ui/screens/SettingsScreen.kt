@@ -140,6 +140,11 @@ fun SettingsScreen(
         modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        SectionTitle("Apparence")
+        AppearanceSection(settings, onUpdate)
+        SectionTitle("Catalogue")
+        fr.vintedassistant.mobile.ui.catalog.CatalogSection(onMessage)
+
         SectionTitle("eBay")
         fr.vintedassistant.mobile.ui.ebay.EbaySettingsSection(onMessage)
         SectionTitle("Plateformes de vente")
@@ -403,5 +408,32 @@ private fun FiscalSection(onMessage: (String) -> Unit) {
                 } catch (e: Exception) { onMessage("Export impossible.") }
             }
         }, modifier = Modifier.weight(1f)) { Text("Registre des achats") }
+    }
+}
+
+
+/** Thème clair, sombre ou automatique, et couleurs du fond d'écran en option. */
+@Composable
+private fun AppearanceSection(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("Automatique", "Clair", "Sombre").forEachIndexed { i, label ->
+            androidx.compose.material3.FilterChip(
+                selected = settings.themeMode == i,
+                onClick = { onUpdate { it.copy(themeMode = i) } },
+                label = { Text(label) },
+            )
+        }
+    }
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Couleurs du fond d'écran")
+                Text(
+                    "Remplace le vert sapin et le corail d'Étal par les teintes de ton téléphone.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Switch(checked = settings.dynamicColor, onCheckedChange = { on -> onUpdate { it.copy(dynamicColor = on) } })
+        }
     }
 }

@@ -70,6 +70,12 @@ enum class Tab(val label: String, val icon: ImageVector) {
     ASSISTANT("Assistant", Icons.Filled.Face),
 }
 
+const val EXTRA_SHORTCUT = "etal_shortcut"
+const val SHORTCUT_NEW = "new"
+const val SHORTCUT_SALES = "sales"
+const val SHORTCUT_LEBONCOIN = "leboncoin"
+const val SHORTCUT_CATALOG = "catalog"
+
 /** Écrans affichés par-dessus les onglets. */
 private enum class Overlay(val title: String) {
     NONE(""), SETTINGS("Réglages"), ACTIVITY("Activité des plateformes"), VINTED("Vinted intégré (bêta)"),
@@ -83,7 +89,7 @@ private enum class Overlay(val title: String) {
  * Pas de bibliothèque de navigation : inutile à cette taille, et une dépendance de moins.
  */
 @Composable
-fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String? = null, onSharedLinkHandled: () -> Unit = {}) {
+fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String? = null, onSharedLinkHandled: () -> Unit = {}, shortcut: String? = null) {
     val vm: MainViewModel = viewModel(factory = MainViewModel.Factory)
     var tabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
     // Fiche ouverte : -1 aucune, 0 nouvelle, sinon identifiant. La session rend chaque ouverture unique.
@@ -123,6 +129,12 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             tabIndex = initialTab.ordinal
             overlayIndex = Overlay.NONE.ordinal
             editorId = -1L
+            // Raccourcis de l'icône (appui long) : nouvelle fiche, Leboncoin intégré, catalogue.
+            when (shortcut) {
+                SHORTCUT_NEW -> { editorSession++; editorId = 0L }
+                SHORTCUT_LEBONCOIN -> overlayIndex = Overlay.LEBONCOIN.ordinal
+                SHORTCUT_CATALOG -> overlayIndex = Overlay.SETTINGS.ordinal
+            }
         }
     }
     LifecycleResumeEffect(Unit) {

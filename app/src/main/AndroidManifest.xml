@@ -19,7 +19,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="Étal"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Theme.Etal">
 
         <activity
             android:name=".MainActivity"
@@ -36,6 +36,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- Lecture des notifications de l'application Vinted (activée par l'utilisateur). -->

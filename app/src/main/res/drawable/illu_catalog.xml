@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Illustration originale Étal : livret de catalogue ouvert, vignettes de bijoux. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp" android:height="160dp" android:viewportWidth="200" android:viewportHeight="160">
+    <path android:fillColor="#1A145250" android:pathData="M100,150 m-80,0 a80,8 0 1,0 160,0 a80,8 0 1,0 -160,0" />
+    <path android:fillColor="#FFF4E0" android:strokeColor="#145250" android:strokeWidth="2.5" android:pathData="M100,36 C80,26 50,26 28,32 L28,132 C50,126 80,126 100,136 Z" />
+    <path android:fillColor="#FFF4E0" android:strokeColor="#145250" android:strokeWidth="2.5" android:pathData="M100,36 C120,26 150,26 172,32 L172,132 C150,126 120,126 100,136 Z" />
+    <path android:fillColor="#F4A261" android:pathData="M40,46h22v22h-22z M68,46h22v22h-22z M40,80h22v22h-22z" />
+    <path android:fillColor="#E76F51" android:pathData="M110,46h22v22h-22z M138,46h22v22h-22z M110,80h22v22h-22z M138,80h22v22h-22z" />
+    <path android:fillColor="#145250" android:pathData="M40,72h18v3h-18z M68,72h18v3h-18z M40,106h18v3h-18z M110,72h18v3h-18z M138,72h18v3h-18z M110,106h18v3h-18z M138,106h18v3h-18z" />
+</vector>

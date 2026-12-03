@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Écran de démarrage (Android 12 et plus) : le logo Étal sur fond vert sapin. -->
+    <style name="Theme.Etal" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/etal_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@color/etal_sapin_deep</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>

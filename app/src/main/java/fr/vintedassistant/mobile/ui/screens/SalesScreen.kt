@@ -133,11 +133,10 @@ fun SalesScreen(
         val shown = if (onlyOrphans && orphans.isNotEmpty()) orphans else if (onlyToShip) toShip else sales
         if (shown.isEmpty()) {
             item {
-                Text(
-                    if (sales.isEmpty()) "Aucune vente. Ouvre une fiche article et appuie sur « Marquer comme vendu »."
-                    else "Rien à expédier.",
-                    modifier = Modifier.padding(vertical = 16.dp),
-                )
+                if (sales.isEmpty()) fr.vintedassistant.mobile.ui.EmptyState(
+                    fr.vintedassistant.mobile.R.drawable.illu_parcel, "Pas encore de vente",
+                    "Ouvre une fiche et appuie sur « Marquer comme vendu », ou laisse Étal lire les notifications des plateformes.",
+                ) else fr.vintedassistant.mobile.ui.EmptyState(fr.vintedassistant.mobile.R.drawable.illu_parcel, "Rien à expédier", "Tous les colis sont partis.")
             }
         }
         items(shown, key = { it.id }) { sale ->

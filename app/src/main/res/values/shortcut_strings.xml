@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_new">Nouvelle fiche</string>
+    <string name="sc_new_long">Créer une nouvelle fiche</string>
+    <string name="sc_sales">Ventes</string>
+    <string name="sc_sales_long">Ventes à expédier</string>
+    <string name="sc_lbc">Leboncoin</string>
+    <string name="sc_lbc_long">Leboncoin intégré</string>
+    <string name="sc_catalog">Catalogue</string>
+    <string name="sc_catalog_long">Catalogue PDF</string>
+</resources>

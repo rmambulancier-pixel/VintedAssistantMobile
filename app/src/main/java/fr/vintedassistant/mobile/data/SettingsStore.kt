@@ -23,6 +23,10 @@ data class AppSettings(
     val monthlyGoalEuros: Int = 0,
     /** Point du matin (vers 9 h) et bilan du dimanche. */
     val briefEnabled: Boolean = true,
+    /** Apparence : 0 suit le téléphone, 1 clair, 2 sombre. */
+    val themeMode: Int = 0,
+    /** Couleurs tirées du fond d'écran (Android 12 et plus) à la place de la palette Étal. */
+    val dynamicColor: Boolean = false,
 ) {
     val republish get() = RepublishSettings(republishMinAgeDays, republishMaxPerDay)
     val dashboard get() = DashboardSettings(contributionRateBp, stagnantDays, priceDropPercent)
@@ -36,6 +40,7 @@ data class AppSettings(
         stagnantDays = stagnantDays.coerceIn(1, 365),
         priceDropPercent = priceDropPercent.coerceIn(0, 50),
         monthlyGoalEuros = monthlyGoalEuros.coerceIn(0, 100_000),
+        themeMode = themeMode.coerceIn(0, 2),
     )
 }
 
@@ -60,6 +65,8 @@ class SettingsStore(private val prefs: SharedPreferences) {
             .putBoolean(K_BETA, next.betaVintedAccepted)
             .putInt(K_GOAL, next.monthlyGoalEuros)
             .putBoolean(K_BRIEF, next.briefEnabled)
+            .putInt(K_THEME, next.themeMode)
+            .putBoolean(K_DYNAMIC, next.dynamicColor)
             .apply()
         state.value = next
     }
@@ -78,6 +85,8 @@ class SettingsStore(private val prefs: SharedPreferences) {
             betaVintedAccepted = prefs.getBoolean(K_BETA, d.betaVintedAccepted),
             monthlyGoalEuros = prefs.getInt(K_GOAL, d.monthlyGoalEuros),
             briefEnabled = prefs.getBoolean(K_BRIEF, d.briefEnabled),
+            themeMode = prefs.getInt(K_THEME, d.themeMode),
+            dynamicColor = prefs.getBoolean(K_DYNAMIC, d.dynamicColor),
         ).sanitized()
     }
 
@@ -94,5 +103,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
         private const val K_BETA = "beta_vinted_accepted"
         private const val K_GOAL = "monthly_goal_euros"
         private const val K_BRIEF = "brief_enabled"
+        private const val K_THEME = "theme_mode"
+        private const val K_DYNAMIC = "dynamic_color"
     }
 }

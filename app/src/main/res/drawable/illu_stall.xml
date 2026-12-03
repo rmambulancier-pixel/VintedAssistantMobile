@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Illustration originale Étal : l'étal du logo, avec trois bijoux posés sur le comptoir. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp" android:height="160dp" android:viewportWidth="200" android:viewportHeight="160">
+    <path android:fillColor="#1A145250" android:pathData="M100,152 m-84,0 a84,8 0 1,0 168,0 a84,8 0 1,0 -168,0" />
+    <path android:fillColor="#145250" android:pathData="M38,52h6v96h-6z M156,52h6v96h-6z" />
+    <path android:fillColor="#FFF4E0" android:pathData="M42,20 L158,20 L170,48 L30,48 Z" />
+    <path android:fillColor="#E76F51" android:pathData="M42,20 L70,20 L65,48 L30,48 Z M100,20 L128,20 L135,48 L100,48 Z" />
+    <path android:fillColor="#E76F51" android:pathData="M30,48 a8.75,8.75 0 0,0 17.5,0 Z M100,48 a8.75,8.75 0 0,0 17.5,0 Z M65,48 a8.75,8.75 0 0,0 17.5,0 Z M135,48 a8.75,8.75 0 0,0 17.5,0 Z" />
+    <path android:fillColor="#FFF4E0" android:pathData="M47.5,48 a8.75,8.75 0 0,0 17.5,0 Z M82.5,48 a8.75,8.75 0 0,0 17.5,0 Z M117.5,48 a8.75,8.75 0 0,0 17.5,0 Z M152.5,48 a8.75,8.75 0 0,0 17.5,0 Z" />
+    <path android:fillColor="#F4A261" android:pathData="M28,112h144v28h-144z" />
+    <path android:fillColor="#D9823F" android:pathData="M28,122h144v4h-144z" />
+    <path android:strokeColor="#145250" android:strokeWidth="3" android:fillColor="#00000000" android:pathData="M62,100 a12,10 0 1,0 24,0 a12,10 0 1,0 -24,0" />
+    <path android:fillColor="#E76F51" android:pathData="M74,112 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+    <path android:strokeColor="#145250" android:strokeWidth="2.5" android:fillColor="#00000000" android:pathData="M98,92 Q110,112 122,92" />
+    <path android:fillColor="#F4A261" android:pathData="M110,104 l4,5 l-4,5 l-4,-5 Z" />
+    <path android:fillColor="#FFF4E0" android:strokeColor="#145250" android:strokeWidth="2" android:pathData="M134,108 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0" />
+    <path android:fillColor="#E76F51" android:pathData="M142,96 l3,4 l-3,4 l-3,-4 Z" />
+</vector>

@@ -159,9 +159,10 @@ fun ActivityScreen(
         }
         if (notices.isEmpty()) {
             item {
-                Text(
-                    if (enabled) "Aucune notification de vente reçue depuis l'activation." else "Rien pour l'instant.",
-                    modifier = Modifier.padding(vertical = 16.dp),
+                fr.vintedassistant.mobile.ui.EmptyState(
+                    fr.vintedassistant.mobile.R.drawable.illu_bell,
+                    if (enabled) "Calme plat" else "Rien pour l'instant",
+                    if (enabled) "Aucune notification de vente reçue depuis l'activation." else "Autorise la lecture des notifications dans les Réglages.",
                 )
             }
         }
