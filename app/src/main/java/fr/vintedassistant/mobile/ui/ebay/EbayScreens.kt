@@ -210,7 +210,10 @@ fun EbayLoginDialog(url: String, onCode: (String) -> Unit, onDismiss: () -> Unit
                         private fun grab(u: Uri): Boolean {
                             val host = u.host.orEmpty()
                             val code = runCatching { u.getQueryParameter("code") }.getOrNull()
-                            if (!done && code != null && !host.contains("ebay.")) { done = true; onCode(code); return true }
+                            // Retour vers l'adresse « Auth accepted URL » choisie, ou vers la page de réussite d'eBay
+                            // (« Authorization successfully completed ») quand l'adresse par défaut d'eBay est restée.
+                            val ebaySuccess = host.contains("ebay.") && u.getQueryParameter("isAuthSuccessful") == "true"
+                            if (!done && code != null && (!host.contains("ebay.") || ebaySuccess)) { done = true; onCode(code); return true }
                             return false
                         }
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = grab(request.url)

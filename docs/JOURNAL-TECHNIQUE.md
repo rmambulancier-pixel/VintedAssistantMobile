@@ -841,3 +841,7 @@ eBay par son API officielle (Sell APIs), compte personnel de l'utilisateur pour 
 - Passage à l'annonce suivante dès la sortie de l'ancienne page, sans pause ajoutée. Vibration légère à chaque étape.
 - Barre de progression de la série, bouton « Passer » (annonce sautée sans publier), bilan de fin avec la durée et les annonces passées.
 - Refusé et documenté : la proposition de clic automatique sur « Ajouter », de suppression automatique et de pauses aléatoires « humaines » (fichiers reçus le 3 décembre). Ce serait une boucle de republication robotisée destinée à ne pas être repérée par Vinted, sur un compte déjà restreint ; la suppression automatique pouvait en plus effacer l'ancienne annonce avant que la nouvelle soit acceptée.
+
+## 1.30.2 (4 décembre 2026) : connexion eBay
+
+- Relevé du 4 décembre : connexion eBay arrivée sur la page de réussite d'eBay (« Authorization successfully completed ») sans être reprise par Étal, l'adresse « Auth accepted URL » étant restée celle d'eBay par défaut. Le code d'autorisation est désormais aussi repris sur cette page (paramètre `isAuthSuccessful=true`).
