@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -286,7 +287,7 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
                     Button(
                         onClick = { publishAll() },
                         enabled = !running && ready > 0,
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Text(if (running) "Publication en cours…" else "Publier $ready annonce(s) prête(s) ($pieces pièce(s))")
                     }

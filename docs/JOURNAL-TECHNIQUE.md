@@ -916,3 +916,11 @@ Trois options dans Réglages › eBay › Automatismes eBay, désactivées par d
   - Boutons : `QuickActionReceiver` (non exporté) → `QuickActionWorker` (réseau requis pour eBay), résultat affiché dans une notification.
 - Contrôle des photos dans la fiche (`PhotoQuality`, `PhotoChecks`) : « trop petite pour eBay » (< 500 px), « petite » (< 800 px), « floue » (variance du laplacien, 90e centile sur 8 × 8 zones, seuil 30, pour ne pas confondre un fond uni avec du flou), « sombre » (luminance moyenne < 60). Rien d'affiché si tout va bien. Seuils réglés sur des images de synthèse : à ajuster sur de vraies photos si des alertes tombent à tort.
 - Tests : `PhotoQualityAndPicksTest`.
+
+## 1.36.0 (4 décembre 2026) : refactoring, première étape ; accessibilité
+
+- `ArticleRepository` : 1 093 → 630 lignes. Import des annonces Vinted (page d'annonce, dressing complet avec fusion des doublons, export de données, nettoyage, photos d'annonce) sorti dans `data/VintedImports.kt`, exposé par `articleRepository.vintedImports`. Les deux règles qui restent à `ArticleRepository` (déplacer une vente, supprimer une fiche sans vente) lui sont passées en fonctions : une seule implémentation de chaque. Ventes et liens de vente regroupés dans la section Ventes.
+- `VintedWebScreen.kt` : 1 170 → 984 lignes. Lecture et contrôle du dressing (`runImport`, `readActive`, `readGrid`, `VintedCheckDialog`…) dans `ui/vinted/VintedDressing.kt`.
+- Aucune règle changée : mêmes tests unitaires et instrumentés, appels mis à jour.
+- Accessibilité : titres de section annoncés comme titres (navigation par titres de TalkBack) ; lignes à interrupteur (`SwitchRow`) touchables en entier et lues d'un seul tenant (libellé, explication, état) ; boutons à hauteur minimale plutôt que fixe (texte agrandi) ; pastille de l'onglet Stock décrite (« N point(s) à vérifier ») ; défauts de photo lus par TalkBack.
+- Étapes suivantes du refactoring, au fil des versions : annonces multiplateformes et eBay hors d'`ArticleRepository`, série de republication hors de `VintedWebScreen`.

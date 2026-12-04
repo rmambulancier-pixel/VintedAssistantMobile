@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -78,13 +79,10 @@ fun CatalogSection(onMessage: (String) -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Catalog.Sort.entries.forEach { s -> FilterChip(selected = sort == s, onClick = { sort = s }, label = { Text(s.label) }) }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Afficher les prix", Modifier.weight(1f))
-                Switch(checked = prices, onCheckedChange = { prices = it })
-            }
+            fr.vintedassistant.mobile.ui.SwitchRow("Afficher les prix", prices, { prices = it })
             Button(
                 enabled = !busy && chosen.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 onClick = {
                     prefs.edit().putString("title", title).putString("footer", footer).putBoolean("prices", prices).putInt("sort", sort.ordinal).apply()
                     busy = true

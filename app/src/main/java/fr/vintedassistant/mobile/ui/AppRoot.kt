@@ -260,7 +260,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                             },
                             icon = {
                                 if (t == Tab.STOCK && issues.isNotEmpty()) {
-                                    BadgedBox(badge = { Badge { Text(issues.size.toString()) } }) { Icon(t.icon, contentDescription = null) }
+                                    BadgedBox(badge = { Badge { Text(issues.size.toString()) } }) { Icon(t.icon, contentDescription = "${issues.size} point(s) à vérifier") }
                                 } else Icon(t.icon, contentDescription = null)
                             },
                             label = { Text(t.label) },

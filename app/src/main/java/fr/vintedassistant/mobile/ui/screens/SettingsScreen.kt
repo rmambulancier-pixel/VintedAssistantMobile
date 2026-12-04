@@ -243,10 +243,7 @@ fun SettingsScreen(
         ) { Text("Enregistrer les réglages") }
 
         SectionTitle("Intelligence artificielle")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Utiliser l'IA sur le téléphone", Modifier.weight(1f))
-            Switch(checked = settings.aiEnabled, onCheckedChange = { v -> onUpdate { it.copy(aiEnabled = v) } })
-        }
+        fr.vintedassistant.mobile.ui.SwitchRow("Utiliser l'IA sur le téléphone", settings.aiEnabled, { v -> onUpdate { it.copy(aiEnabled = v) } })
         Text(aiStatus?.label ?: "Vérification…", style = MaterialTheme.typography.bodyMedium)
         Text(
             "Gemini Nano tourne sur le téléphone : gratuit, hors ligne, rien n'est envoyé sur Internet. " +
@@ -319,10 +316,8 @@ fun SettingsScreen(
             { v -> onUpdate { it.copy(monthlyGoalEuros = v.filter(Char::isDigit).take(6).toIntOrNull() ?: 0) } },
             number = true,
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Switch(checked = settings.briefEnabled, onCheckedChange = { on -> onUpdate { it.copy(briefEnabled = on) } })
-            Text("Point du matin vers 9 h et bilan le dimanche", style = MaterialTheme.typography.bodyMedium)
-        }
+        fr.vintedassistant.mobile.ui.SwitchRow("Point du matin vers 9 h et bilan le dimanche", settings.briefEnabled, { on -> onUpdate { it.copy(briefEnabled = on) } },
+            hint = "Avec, si besoin, les notifications à boutons : annonces qui stagnent et réassort.")
         Text(
             "Une seule notification le matin : colis à déposer, annonces à republier, stock à mettre en vente, favoris à relancer, bijoux à racheter. " +
                 "Désactivé, seul le rappel des colis urgents reste.",
@@ -425,15 +420,9 @@ private fun AppearanceSection(settings: AppSettings, onUpdate: ((AppSettings) ->
         }
     }
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Couleurs du fond d'écran")
-                Text(
-                    "Remplace le vert sapin et le corail d'Étal par les teintes de ton téléphone.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Switch(checked = settings.dynamicColor, onCheckedChange = { on -> onUpdate { it.copy(dynamicColor = on) } })
-        }
+        fr.vintedassistant.mobile.ui.SwitchRow(
+            "Couleurs du fond d'écran", settings.dynamicColor, { on -> onUpdate { it.copy(dynamicColor = on) } },
+            hint = "Remplace le vert sapin et le corail d'Étal par les teintes de ton téléphone.",
+        )
     }
 }

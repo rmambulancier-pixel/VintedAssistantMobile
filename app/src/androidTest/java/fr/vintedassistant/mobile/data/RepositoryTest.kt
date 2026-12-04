@@ -186,7 +186,7 @@ class RepositoryTest {
     @Test
     fun exportImportSkipsExistingArticles() = runBlocking {
         repo.create(fields(price = 2500))
-        val added = repo.importFromExport(
+        val added = repo.vintedImports.importFromExport(
             listOf(
                 ExportCandidate("pull", 2500), // même nom (casse ignorée) et même prix : ignoré
                 ExportCandidate("Robe", 1999, brand = "Zara"),
@@ -210,7 +210,7 @@ class RepositoryTest {
     @Test
     fun importedListingsAreMergedNotDuplicated() = runBlocking {
         val url = "https://www.vinted.fr/items/222-bracelet-dore"
-        val first = repo.upsertImported(ImportedListing(222, url, "Bracelet doré", 600, favorites = 4, views = 22), sold = false)
+        val first = repo.vintedImports.upsertImported(ImportedListing(222, url, "Bracelet doré", 600, favorites = 4, views = 22), sold = false)
         assertTrue(first.created)
         var article = repo.getArticle(first.articleId)!!
         assertEquals(ArticleStatus.ONLINE, article.status)
@@ -219,7 +219,7 @@ class RepositoryTest {
 
         // L'utilisateur complète sa fiche, puis réimporte la page détaillée.
         repo.update(first.articleId, fields(price = 600).copy(title = "Mon bracelet", description = "Ma description", brand = "", vintedUrl = url))
-        val again = repo.upsertImported(
+        val again = repo.vintedImports.upsertImported(
             ImportedListing(222, url, "Bracelet doré", 500, description = "Texte Vinted", brand = "Sans marque", favorites = 5, detailed = true),
             sold = false,
         )
@@ -234,7 +234,7 @@ class RepositoryTest {
         assertEquals(1, repo.articles.first().size)
 
         // Vue ensuite dans « Vendus ».
-        repo.upsertImported(ImportedListing(222, url, "Bracelet doré", 500), sold = true)
+        repo.vintedImports.upsertImported(ImportedListing(222, url, "Bracelet doré", 500), sold = true)
         assertEquals(ArticleStatus.SOLD, repo.getArticle(first.articleId)!!.status)
     }
 
@@ -245,8 +245,8 @@ class RepositoryTest {
             description = "Joli collier doré.\n\ncollier chapelet dore acier medaille",
             category = "Colliers", detailed = true,
         )
-        val r = repo.upsertImported(listing, sold = true)
-        repo.upsertImported(listing, sold = true) // deuxième import : pas de deuxième vente
+        val r = repo.vintedImports.upsertImported(listing, sold = true)
+        repo.vintedImports.upsertImported(listing, sold = true) // deuxième import : pas de deuxième vente
         val sales = repo.sales.first()
         assertEquals(1, sales.size)
         assertEquals(1100L, sales.single().salePriceCents)
@@ -267,10 +267,10 @@ class RepositoryTest {
         val id = repo.create(fields().copy(vintedUrl = "https://www.vinted.fr/items/444-pull"))
         repo.setStatus(id, ArticleStatus.SOLD)
         repo.recordNotification("n1", now, "grognack", "grognack: Merci")
-        val report = repo.cleanUpImportedData()
+        val report = repo.vintedImports.cleanUpImportedData()
         assertEquals(1, report.salesCreated)
         assertEquals(VintedEventKind.MESSAGE, repo.notices.first().single().kind)
-        assertEquals(0, repo.cleanUpImportedData().salesCreated) // idempotent
+        assertEquals(0, repo.vintedImports.cleanUpImportedData().salesCreated) // idempotent
     }
 
     @Test
@@ -291,7 +291,7 @@ class RepositoryTest {
 
         // Fiche Vinted existante, vendue sans date : le coût se reporte sur la vente importée.
         val listing = ImportedListing(9, "https://www.vinted.fr/items/9-bracelet", "Bracelet", 600)
-        val articleId = repo.upsertImported(listing, sold = true).articleId
+        val articleId = repo.vintedImports.upsertImported(listing, sold = true).articleId
         purchases.link(articleId, bracelet.id)
         assertEquals(216L, repo.getArticle(articleId)!!.costCents)
         assertEquals(216L, repo.sales.first().single().costCents)
@@ -338,7 +338,7 @@ class RepositoryTest {
         val lotA = orders.first { it.orderRef == "A" }.items.single()
         val lotB = orders.first { it.orderRef == "B" }.items.single()
 
-        val sold = repo.upsertImported(ImportedListing(5, "https://www.vinted.fr/items/5-cordon", "Bracelet cordon rouge", 800, description = "Joli cordon"), sold = true).articleId
+        val sold = repo.vintedImports.upsertImported(ImportedListing(5, "https://www.vinted.fr/items/5-cordon", "Bracelet cordon rouge", 800, description = "Joli cordon"), sold = true).articleId
         purchases.link(sold, lotA.id)
 
         val stock = StockLedger.build(purchases.orders.first(), repo.getAllArticles())
@@ -359,7 +359,7 @@ class RepositoryTest {
         assertEquals(1, repo.sales.first().size)
 
         // La copie publiée puis relue dans le dressing n'est pas dupliquée (même titre, sans lien).
-        val merged = repo.upsertImported(ImportedListing(6, "https://www.vinted.fr/items/6-cordon", "Bracelet cordon rouge", 800), sold = false)
+        val merged = repo.vintedImports.upsertImported(ImportedListing(6, "https://www.vinted.fr/items/6-cordon", "Bracelet cordon rouge", 800), sold = false)
         assertEquals(copyId, merged.articleId)
         assertTrue(!merged.created)
 
@@ -425,7 +425,7 @@ class RepositoryTest {
     @Test
     fun htmlExportMergesByItemIdDatesSalesAndAddsMissing() = runBlocking {
         // Fiche déjà importée par le navigateur : vendue, sans date.
-        val sold = repo.upsertImported(ImportedListing(201, "https://www.vinted.fr/items/201-croix", "Croix dorée", 500), sold = true).articleId
+        val sold = repo.vintedImports.upsertImported(ImportedListing(201, "https://www.vinted.fr/items/201-croix", "Croix dorée", 500), sold = true).articleId
         // Fiche en ligne liée à une ancienne annonce supprimée (republication).
         val republished = repo.create(fields().copy(title = "Bracelet trèfle noir", vintedUrl = "https://www.vinted.fr/items/150"))
         repo.markPublished(republished)
@@ -442,7 +442,7 @@ class RepositoryTest {
             ExportOrder(6_000L, "Commande envoyée", 800, listOf(ExportOrderItem("Cordon rouge", 800))),
         )
         val report = ExportReport(emptyList(), emptyList(), listings, orders, listOf(ExportListing(150, "Bracelet trèfle noir", "", "", "", "", "", 0, 0, 500L, 500, emptyList())))
-        val r = repo.importVintedExport(report) { emptyMap() }
+        val r = repo.vintedImports.importVintedExport(report) { emptyMap() }
 
         assertEquals(2, r.updated)
         assertEquals(2, r.created) // collier en ligne, cordon vendu
@@ -467,7 +467,7 @@ class RepositoryTest {
         assertEquals(ArticleStatus.ONLINE, repo.articles.first().first { it.title == "Collier tennis" }.status)
 
         // Deuxième import : rien de nouveau.
-        val again = repo.importVintedExport(report) { emptyMap() }
+        val again = repo.vintedImports.importVintedExport(report) { emptyMap() }
         assertEquals(0, again.created)
         assertEquals(0, again.salesDated + again.salesAdded)
         assertEquals(before + 2, repo.articles.first().size)
@@ -582,8 +582,8 @@ class RepositoryTest {
     @Test
     fun dressingImportOfAnOnlineListingNowSoldCreatesASaleToShip() = runBlocking {
         val url = "https://www.vinted.fr/items/555-collier"
-        val created = repo.upsertImported(ImportedListing(555, url, "Collier", 900), sold = false).articleId
-        repo.upsertImported(ImportedListing(555, url, "Collier", 900), sold = true)
+        val created = repo.vintedImports.upsertImported(ImportedListing(555, url, "Collier", 900), sold = false).articleId
+        repo.vintedImports.upsertImported(ImportedListing(555, url, "Collier", 900), sold = true)
         val sale = repo.sales.first().single { it.articleId == created }
         assertEquals(ShippingStatus.TO_SHIP, sale.shippingStatus)
         assertTrue(sale.dateKnown)
@@ -725,13 +725,13 @@ class RepositoryTest {
     fun importMovesMisattributedSaleInsteadOfDuplicating() = runBlocking {
         val t = "Bracelet Ange Gardien Argenté"
         val scanBoth = setOf(100L, 200L)
-        val a = repo.upsertImported(ImportedListing(100, "https://www.vinted.fr/items/100-ange", t, 600), sold = false, scan = scanBoth).articleId
-        val b = repo.upsertImported(ImportedListing(200, "https://www.vinted.fr/items/200-ange", t, 600), sold = false, scan = scanBoth).articleId
+        val a = repo.vintedImports.upsertImported(ImportedListing(100, "https://www.vinted.fr/items/100-ange", t, 600), sold = false, scan = scanBoth).articleId
+        val b = repo.vintedImports.upsertImported(ImportedListing(200, "https://www.vinted.fr/items/200-ange", t, 600), sold = false, scan = scanBoth).articleId
         assertTrue(a != b)
         repo.recordSale(a, SaleValidation.Valid(500, 0, ""))
         now += 6 * 24 * 3600 * 1000L
         // Import suivant : l'annonce 200 est vendue, l'annonce 100 n'existe plus.
-        repo.upsertImported(ImportedListing(200, "https://www.vinted.fr/items/200-ange", t, 600), sold = true,
+        repo.vintedImports.upsertImported(ImportedListing(200, "https://www.vinted.fr/items/200-ange", t, 600), sold = true,
             scan = setOf(200L), taken = HashSet(), createSold = false, soldScan = setOf(200L))
         val sales = repo.sales.first()
         assertEquals(1, sales.size)
@@ -745,11 +745,11 @@ class RepositoryTest {
     fun reconcileMergesRepublishedDuplicate() = runBlocking {
         val t = "Bracelet trèfle argenté et noir 18 cm"
         val k = repo.create(fields().copy(title = t))
-        repo.upsertImported(ImportedListing(300, "https://www.vinted.fr/items/300-trefle", t, 500), sold = false)
-        val d = repo.upsertImported(ImportedListing(400, "https://www.vinted.fr/items/400-trefle", t, 500, favorites = 6, views = 73),
+        repo.vintedImports.upsertImported(ImportedListing(300, "https://www.vinted.fr/items/300-trefle", t, 500), sold = false)
+        val d = repo.vintedImports.upsertImported(ImportedListing(400, "https://www.vinted.fr/items/400-trefle", t, 500, favorites = 6, views = 73),
             sold = false, scan = setOf(300L, 400L)).articleId
         assertTrue(d != k)
-        val fix = repo.reconcileImport(active = setOf(400L), sold = emptySet(), reliable = true)
+        val fix = repo.vintedImports.reconcileImport(active = setOf(400L), sold = emptySet(), reliable = true)
         assertEquals(1, fix.merged)
         assertEquals(null, repo.getArticle(d))
         val kept = repo.getArticle(k)!!

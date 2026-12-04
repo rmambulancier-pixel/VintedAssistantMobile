@@ -221,20 +221,15 @@ private fun EbayAutopilotSection(enabled: Boolean, run: (String, suspend () -> U
             "Les fiches avec photos et prix partent sur eBay (ou rejoignent l'annonce de leur modèle). Celles dont eBay demande une précision restent à compléter dans « Tout sur eBay »."),
     )
     options.forEach { (key, title, hint) ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium)
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(
-                checked = fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.isOn(context, key),
-                onCheckedChange = { on ->
-                    fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.set(context, key, on)
-                    if (on) fr.vintedassistant.mobile.data.ebay.EbayAutopilotWorker.schedule(context)
-                    tick++
-                },
-            )
-        }
+        fr.vintedassistant.mobile.ui.SwitchRow(
+            title, fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.isOn(context, key),
+            { on ->
+                fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.set(context, key, on)
+                if (on) fr.vintedassistant.mobile.data.ebay.EbayAutopilotWorker.schedule(context)
+                tick++
+            },
+            hint = hint,
+        )
     }
     fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.lastReport(context)?.let { (at, text) ->
         Text("Dernier passage, ${format.format(java.util.Date(at))} :\n$text", style = MaterialTheme.typography.bodySmall)

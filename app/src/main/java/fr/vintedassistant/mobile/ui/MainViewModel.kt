@@ -124,7 +124,7 @@ class MainViewModel(
             }
             // Remise en ordre des imports des versions précédentes (sans effet si déjà fait).
             try {
-                val r = repository.cleanUpImportedData()
+                val r = repository.vintedImports.cleanUpImportedData()
                 val parts = buildList {
                     if (r.salesCreated > 0) add("${r.salesCreated} vente(s) passée(s) ajoutée(s) au tableau de bord")
                     if (r.keywordsMoved > 0) add("mots-clés séparés de la description sur ${r.keywordsMoved} fiche(s)")
@@ -230,7 +230,7 @@ class MainViewModel(
         if (report.isHtml) {
             val uri = exportUri
             _message.value = "Import de l'export Vinted en cours…"
-            val r = repository.importVintedExport(report) { wanted ->
+            val r = repository.vintedImports.importVintedExport(report) { wanted ->
                 val found = HashMap<String, ByteArray>()
                 if (uri != null) withContext(Dispatchers.IO) {
                     appContext.contentResolver.openInputStream(uri)?.use { VintedExportParser.readEntries(it, wanted) { name, bytes -> found[name] = bytes } }
@@ -247,7 +247,7 @@ class MainViewModel(
             }
             return@launchSafely
         }
-        val added = repository.importFromExport(report.candidates)
+        val added = repository.vintedImports.importFromExport(report.candidates)
         _message.value = "$added article(s) ajouté(s) en brouillon depuis l'export Vinted. Complète leur coût d'achat."
     }
 
