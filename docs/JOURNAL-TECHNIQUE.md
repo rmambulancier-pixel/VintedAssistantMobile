@@ -945,3 +945,8 @@ Trois options dans Réglages › eBay › Automatismes eBay, désactivées par d
 - Bilan « Chez moi » : lignes « À mettre en vente », « En préparation », « En vente », « Réservées » touchables (ouvrent la liste) ; sous « En vente », pastilles par plateforme et pièces en double plateforme.
 - Fiche stock : « En vente sur » par plateforme dans le bilan, plateformes de chaque pièce en ligne.
 - Tests : `StockWhereTest`. Affichage non vérifié sur téléphone.
+
+## 1.37.1 (4 décembre 2026) : lignes du bilan qui « n'ouvrent rien »
+
+- Retour : toucher « En vente » ou « En préparation » dans « Chez moi » ne semblait rien faire. La liste changeait bien, mais plus bas, hors de l'écran (sous les boutons, le registre et la recherche).
+- Correction : après le choix, l'écran défile jusqu'aux onglets de liste (`animateScrollToItem`), et la rangée d'onglets se décale pour montrer l'onglet choisi.

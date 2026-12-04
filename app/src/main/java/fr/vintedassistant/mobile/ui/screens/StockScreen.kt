@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -255,7 +256,15 @@ fun StockScreen(
         )
     }
 
-    LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Une ligne du bilan touchée change la liste affichée, puis fait défiler jusqu'aux onglets de liste,
+    // sans quoi le changement se fait hors de l'écran et rien ne semble se passer.
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val chipsState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var jump by remember { mutableStateOf(0) }
+    val chipsIndex = (if (message != null) 1 else 0) + (if (issues.isNotEmpty()) 1 else 0) + 4
+    LaunchedEffect(jump) { if (jump > 0) listState.animateScrollToItem(chipsIndex) }
+    LaunchedEffect(view) { chipsState.animateScrollToItem(StockView.entries.indexOf(view)) }
+    LazyColumn(modifier.padding(horizontal = 16.dp), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         message?.let { msg -> item { Column(Modifier.padding(top = 8.dp)) { MessageCard(msg, onDismissMessage) } } }
         if (issues.isNotEmpty()) {
             item {
@@ -291,7 +300,7 @@ fun StockScreen(
             item { CircularProgressIndicator() }
             return@LazyColumn
         }
-        item { StockSummary(stock, articles, sales, onPick = { view = it }) }
+        item { StockSummary(stock, articles, sales, onPick = { view = it; jump++ }) }
         item {
             val sheets = remember(stock, sales) { fr.vintedassistant.mobile.domain.StockRegister.build(stock, sales) }
             val toFix = sheets.count { it.issues.isNotEmpty() || !it.balanced }
@@ -319,7 +328,7 @@ fun StockScreen(
             )
         }
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(state = chipsState, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(StockView.entries) { v ->
                     val count = if (v == StockView.NOT_LISTED) stock.notListed else articles.count { v.accepts(it, stock) }
                     FilterChip(selected = view == v, onClick = { view = v }, label = { Text("${v.label} ($count)") })
