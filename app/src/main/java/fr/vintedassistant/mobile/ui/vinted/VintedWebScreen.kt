@@ -125,6 +125,8 @@ fun VintedWebScreen(
     var photosReady by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     var importJob by remember { mutableStateOf<Job?>(null) }
+    // Contrôle du dressing : fiches qu'Étal croit sur Vinted et absentes des annonces actives.
+    var check by remember { mutableStateOf<fr.vintedassistant.mobile.domain.ListingCheck.VintedGap?>(null) }
     var importProgress by remember { mutableStateOf<String?>(null) }
 
     val candidates = articles.orEmpty().filter { it.status.inStock }
@@ -470,7 +472,10 @@ fun VintedWebScreen(
         when (phase) {
             SeriesPhase.WAIT_PUBLISH -> {
                 val id = VintedLinks.itemId(currentUrl)
-                if (id != null && !currentUrl.contains("/edit") && id != VintedLinks.itemId(oldUrl)) onNewListing(currentUrl.substringBefore('?'))
+                // Annonce déjà reliée à une autre fiche : ce n'est pas la nouvelle (relevé du 4 décembre : une annonce
+                // existante, ouverte pendant la série, avait été reliée à la fiche en cours).
+                val knownIds = articles.orEmpty().filter { it.id != article?.id }.mapNotNull { VintedLinks.itemId(it.vintedUrl) }.toSet()
+                if (id != null && !currentUrl.contains("/edit") && id != VintedLinks.itemId(oldUrl) && id !in knownIds) onNewListing(currentUrl.substringBefore('?'))
                 else if (currentUrl.contains("/member/")) {
                     // Après « Ajouter », Vinted peut revenir au dressing au lieu d'ouvrir la nouvelle annonce :
                     // on y cherche l'annonce la plus récente au même titre, inconnue de l'application.
@@ -673,6 +678,13 @@ fun VintedWebScreen(
                     }
                 }
             }
+            check?.let { gap -> VintedCheckDialog(gap, onDismiss = { check = null }) { ids ->
+                scope.launch {
+                    context.container().articleRepository.forgetVinted(ids)
+                    status = "${ids.size} fiche(s) retirée(s) de Vinted dans Étal. Elles restent en vente sur leurs autres plateformes."
+                    check = null
+                }
+            } }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(
                     enabled = importJob == null,
@@ -693,6 +705,32 @@ fun VintedWebScreen(
                         }
                     },
                 ) { Text(if (currentUrl.contains("/items/")) "Importer cette annonce" else "Importer tout mon dressing") }
+                if (currentUrl.contains("/member/")) Button(
+                    enabled = importJob == null,
+                    onClick = {
+                        val web = session.webView ?: return@Button
+                        importJob = scope.launch {
+                            try {
+                                importProgress = "Lecture des annonces actives…"
+                                val read = readActive(web)
+                                if (read == null) {
+                                    status = "Liste « Actifs » du dressing non lue : ouvre ton profil Vinted (onglet Actifs) et réessaie."
+                                } else {
+                                    val repo = context.container().articleRepository
+                                    check = fr.vintedassistant.mobile.domain.ListingCheck.vintedGap(
+                                        repo.articles.first(), repo.platformListings.first(),
+                                        read.map { it.itemId }.toSet(), read.map { it.title },
+                                    )
+                                }
+                            } catch (e: Exception) {
+                                status = "Contrôle interrompu : ${e.message ?: "erreur"}"
+                            } finally {
+                                importProgress = null
+                                importJob = null
+                            }
+                        }
+                    },
+                ) { Text("Contrôler mes annonces") }
                 OutlinedButton(onClick = { session.webView?.loadUrl(SELL) }) { Text("Vendre") }
                 Button(
                     enabled = article != null && !filling,
@@ -962,6 +1000,56 @@ private suspend fun scrollToEnd(web: WebView) {
         if (stable >= 2) return
         delay(1_500)
     }
+}
+
+/**
+ * Annonces actives du dressing affiché : onglet « Actifs » choisi, page déroulée jusqu'au bout, cartes « Vendu »
+ * écartées. Null si l'onglet n'a pas pu être choisi ou si rien n'a été lu (on ne conclut rien d'une page vide).
+ */
+private suspend fun readActive(web: WebView): List<ImportedListing>? {
+    if (web.evalJs(VintedPageScripts.clickFilter("actifs")) != "true") return null
+    delay(2_500)
+    scrollToEnd(web)
+    return readGrid(web).filter { !it.soldBadge }.takeIf { it.isNotEmpty() }
+}
+
+@Composable
+private fun VintedCheckDialog(
+    gap: fr.vintedassistant.mobile.domain.ListingCheck.VintedGap,
+    onDismiss: () -> Unit,
+    onApply: (List<Long>) -> Unit,
+) {
+    val chosen = remember(gap) { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>().apply { gap.missing.forEach { put(it.id, true) } } }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Contrôle de tes annonces Vinted") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Actives sur Vinted et connues d'Étal : ${gap.matched}." + (if (gap.unknown > 0) " Inconnues d'Étal : ${gap.unknown} (« Importer » les relie)." else ""))
+                if (gap.missing.isEmpty()) {
+                    Text("Tout concorde : chaque fiche qu'Étal croit sur Vinted y est bien en ligne.")
+                } else {
+                    Text(
+                        "${gap.missing.size} fiche(s) qu'Étal croit sur Vinted ne sont pas dans tes annonces actives. " +
+                            "Vérifie l'onglet « Vendus » de Vinted : une vente non enregistrée se saisit dans la fiche. " +
+                            "Les autres sont retirées de Vinted dans Étal (lien effacé) et restent en vente ailleurs.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    gap.missing.forEach { a ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(checked = chosen[a.id] == true, onCheckedChange = { chosen[a.id] = it })
+                            Text("#${a.id} ${a.title.take(60)} (${fr.vintedassistant.mobile.domain.Money.formatEuros(a.priceCents)})", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            val ids = chosen.filterValues { it }.keys.toList()
+            TextButton(enabled = ids.isNotEmpty(), onClick = { onApply(ids) }) { Text("Retirer de Vinted (${ids.size})") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Fermer") } },
+    )
 }
 
 private suspend fun readGrid(web: WebView): List<ImportedListing> =

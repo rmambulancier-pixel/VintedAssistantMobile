@@ -12,6 +12,7 @@ object DataAudit {
     data class Finding(val title: String, val lines: List<String>)
 
     /** Fiches en ligne dont on ne sait pas où est l'annonce (aucun lien, aucune plateforme enregistrée). */
+    const val SHARED_VINTED = "Vrais doublons : plusieurs fiches pour la même annonce Vinted"
     const val ONLINE_UNKNOWN = "Fiches « En ligne » sans annonce reliée : où sont-elles en vente ?"
 
     fun findings(articles: List<Article>, sales: List<Sale>, stock: StockOverview?, listings: List<PlatformListing> = emptyList()): List<Finding> {
@@ -19,7 +20,7 @@ object DataAudit {
         val byItem = articles.filter { VintedLinks.itemId(it.vintedUrl) != null }.groupBy { VintedLinks.itemId(it.vintedUrl)!! }
         byItem.filter { it.value.size > 1 }.takeIf { it.isNotEmpty() }?.let { dup ->
             out += Finding(
-                "Vrais doublons : plusieurs fiches pour la même annonce Vinted",
+                SHARED_VINTED,
                 dup.map { (id, list) -> "annonce $id : fiches ${list.joinToString { "#${it.id} « ${it.title.take(50)} » (${it.status.label})" }}" },
             )
         }

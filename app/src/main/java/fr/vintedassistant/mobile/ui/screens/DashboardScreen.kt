@@ -113,6 +113,17 @@ fun DashboardScreen(
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Toutes en vente sur Leboncoin") }
                                 Text("Sinon, ouvrez chaque fiche : « Mise en vente » → plateforme → « C'est publié ».", style = MaterialTheme.typography.labelSmall)
                             }
+                            if (f.title == DataAudit.SHARED_VINTED) {
+                                val ctx = androidx.compose.ui.platform.LocalContext.current
+                                val sc = androidx.compose.runtime.rememberCoroutineScope()
+                                OutlinedButton(onClick = {
+                                    sc.launch { runCatching { ctx.container().articleRepository.fixSharedVintedLinks() } }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Corriger : une seule fiche par annonce") }
+                                Text(
+                                    "La fiche vendue garde l'annonce (la vente vient d'elle). L'autre perd le lien Vinted et reste en vente sur ses autres plateformes.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
                             if (f.title.startsWith("Ventes sans fiche")) {
                                 OutlinedButton(onClick = onOpenSales, modifier = Modifier.fillMaxWidth()) { Text("Corriger dans Ventes : « Rattacher à un achat »") }
                             }

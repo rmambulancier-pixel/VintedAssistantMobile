@@ -859,4 +859,32 @@ class RepositoryTest {
         assertEquals("eBay", repo.sales.first().single().platform)
         assertEquals(1, repo.ebayRows().count { it.live })
     }
+
+    /** Même annonce Vinted sur deux fiches (relevé du 4 décembre) : la vendue la garde, l'autre reste sur eBay seulement. */
+    @Test
+    fun sharedVintedLinkIsRepairedWithoutLosingOtherListings() = runBlocking {
+        val url = "https://www.vinted.fr/items/11078206804-collier-tennis"
+        val live = repo.add(fr.vintedassistant.mobile.domain.NewArticle("Collier tennis", 81, 1000))
+        val sold = repo.add(fr.vintedassistant.mobile.domain.NewArticle("Collier tennis", 81, 1000))
+        repo.markPublished(live)
+        repo.setVintedUrl(live, url)
+        repo.setVintedUrl(sold, url)
+        repo.ebayPublished(listOf(live), "ETAL-$live", "offer1", "https://www.ebay.fr/itm/123456789012", 1000)
+        repo.recordSale(sold, fr.vintedassistant.mobile.domain.SaleValidation.Valid(800, 0, "", platform = "Vinted"))
+        assertEquals(1, repo.fixSharedVintedLinks())
+        val after = repo.getArticle(live)!!
+        assertEquals("", after.vintedUrl)
+        assertEquals(fr.vintedassistant.mobile.domain.ArticleStatus.ONLINE, after.status)
+        assertEquals(listOf("eBay"), fr.vintedassistant.mobile.domain.MultiListing.liveOn(
+            fr.vintedassistant.mobile.domain.MultiListing.withVinted(repo.platformListings.first(), repo.getAllArticles()), live))
+        assertEquals(url, repo.getArticle(sold)!!.vintedUrl)
+        // Plus rien sur aucune plateforme : la fiche redevient brouillon, jamais supprimée.
+        repo.forgetVinted(listOf(sold))
+        val only = repo.add(fr.vintedassistant.mobile.domain.NewArticle("Bague", 50, 500))
+        repo.markPublished(only)
+        repo.setVintedUrl(only, "https://www.vinted.fr/items/42-bague")
+        repo.forgetVinted(listOf(only))
+        assertEquals(fr.vintedassistant.mobile.domain.ArticleStatus.DRAFT, repo.getArticle(only)!!.status)
+        assertEquals(fr.vintedassistant.mobile.domain.ArticleStatus.SOLD, repo.getArticle(sold)!!.status)
+    }
 }

@@ -182,6 +182,30 @@ class ArticleRepository(
         }
     }
 
+    /**
+     * L'annonce Vinted de ces fiches n'existe plus (absente du dressing, ou reliée par erreur à une autre fiche) :
+     * annonce Vinted marquée retirée et lien effacé. La fiche reste en vente ailleurs ; sans autre annonce, elle
+     * redevient brouillon (prête à remettre en vente). Jamais supprimée, jamais vendue.
+     */
+    suspend fun forgetVinted(ids: Collection<Long>) = db.withTransaction {
+        val now = clock()
+        for (id in ids) {
+            val current = articleDao.getById(id) ?: continue
+            persistVintedIfNeeded(current)
+            listingDao.markRemoved(id, "Vinted", now)
+            val stillLive = listingDao.forArticle(id).any { it.removedAt == null }
+            val status = if (!stillLive && current.status != ArticleStatus.SOLD.label) ArticleStatus.DRAFT.label else current.status
+            articleDao.update(current.copy(vintedUrl = "", status = status, updatedAt = now))
+        }
+    }
+
+    /** Même annonce Vinted reliée à plusieurs fiches : une seule la garde (voir [fr.vintedassistant.mobile.domain.ListingCheck]). */
+    suspend fun fixSharedVintedLinks(): Int {
+        val ids = fr.vintedassistant.mobile.domain.ListingCheck.sharedVintedToClear(getAllArticles())
+        forgetVinted(ids)
+        return ids.size
+    }
+
     val republishedTimestamps: Flow<List<Long>> = eventDao.observeTimestamps(ListingEventEntity.REPUBLISHED)
 
     suspend fun importLegacyIfNeeded(): LegacyInventoryImporter.Outcome = importer.importIfNeeded()

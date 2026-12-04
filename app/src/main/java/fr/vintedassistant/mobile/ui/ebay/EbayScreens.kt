@@ -254,6 +254,42 @@ fun EbayPublishDialog(article: Article, body: String, onDismiss: () -> Unit, pri
     var publishing by remember { mutableStateOf(false) }
     val onEbay = remember(rows) { rows.filter { it.live && it.platform == "eBay" }.map { it.articleId }.toSet() }
     val twins = remember(all, onEbay) { Ebay.twins(article, all, onEbay) }
+    // Modèle déjà en vente sur eBay : cette pièce (et ses jumelles) rejoint l'annonce existante, pas de doublon.
+    val existing = remember(all, rows) {
+        if (all.isEmpty()) null
+        else fr.vintedassistant.mobile.domain.EbayBulk.plan(all, rows, only = (listOf(article) + twins).map { it.id }.toSet())
+            .firstOrNull { it.existingSku != null }
+    }
+    if (existing != null) {
+        var adding by remember { mutableStateOf(false) }
+        var failure by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { if (!adding) onDismiss() },
+            title = { Text("Déjà en vente sur eBay") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Ce modèle a déjà une annonce eBay (quantité ${existing.existingQuantity}, ${existing.priceCents.let { Money.formatEuros(it) }}).")
+                    Text(
+                        "Les ${existing.quantity} pièce(s) de cette fiche et de ses jumelles s'y ajoutent : quantité ${existing.existingQuantity + existing.quantity}. " +
+                            "eBay interdit deux annonces pour le même objet.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    failure?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !adding, onClick = {
+                    adding = true
+                    scope.launch {
+                        try { onDone(service.addPieces(existing.existingSku!!, existing.pieces)) }
+                        catch (e: Exception) { failure = Ebay.explain(e.message) ?: e.message; adding = false }
+                    }
+                }) { Text(if (adding) "Ajout…" else "Ajouter à l'annonce") }
+            },
+            dismissButton = { TextButton(onClick = onDismiss, enabled = !adding) { Text("Annuler") } },
+        )
+        return
+    }
     // Prix commun du modèle (le plus répandu parmi ses fiches), proposé une fois les jumelles connues.
     var pricedFromTwins by remember { mutableStateOf(priceCents != null) }
     LaunchedEffect(twins) {

@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -105,6 +106,11 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
         val aspectCache = mutableMapOf<String, List<Ebay.Aspect>>()
         for (g in groups) {
             val lead = g.lead
+            // Modèle déjà en vente sur eBay : ses nouvelles pièces rejoignent l'annonce existante.
+            if (g.existingSku != null) {
+                update(lead.id) { it.copy(step = Step.READY) }
+                continue
+            }
             try {
                 val query = lead.title.split(Regex("\\s+")).take(6).joinToString(" ")
                 val category = service.client.categories(query).firstOrNull()
@@ -130,6 +136,17 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
     /** Publie l'annonce prévue [id] ; renvoie vrai si eBay signale une limite de vente. */
     suspend fun publishLine(id: Long, label: String): Boolean {
         val line = lines.firstOrNull { it.group.lead.id == id } ?: return false
+        line.group.existingSku?.let { sku ->
+            update(id) { it.copy(step = Step.PUBLISHING, message = label) }
+            return try {
+                val url = service.addPieces(sku, line.group.pieces)
+                update(id) { it.copy(step = Step.DONE, message = url, selected = false) }
+                false
+            } catch (e: Exception) {
+                update(id) { it.copy(step = Step.ERROR, message = Ebay.explain(e.message) ?: e.message) }
+                false
+            }
+        }
         val category = line.category ?: run {
             update(id) { it.copy(step = Step.MISSING, message = "Catégorie à choisir.") }
             return false
@@ -218,6 +235,9 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
         )
     }
 
+    val allArticles by repo.articles.collectAsState(initial = emptyList())
+    val allRows by repo.platformListings.collectAsState(initial = emptyList())
+    val duplicates = remember(allArticles, allRows) { EbayBulk.duplicates(allArticles, allRows) }
     val ready = lines.count { it.selected && it.step == Step.READY }
     val pieces = lines.filter { it.selected && it.step == Step.READY }.sumOf { it.group.quantity }
     val preparing = lines.count { it.step == Step.PREPARING }
@@ -245,6 +265,26 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
                         )
                     }
                     report?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
+                    if (duplicates.isNotEmpty()) {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${duplicates.size} modèle(s) en double sur eBay", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Des pièces ajoutées plus tard ont créé une deuxième annonce au lieu de rejoindre la première. " +
+                                        "eBay interdit les annonces en double : « Fusionner » retire les annonces en trop et relève la quantité de la principale.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                Button(onClick = {
+                                    running = true
+                                    scope.launch {
+                                        report = try { "${service.mergeDuplicates()} modèle(s) fusionné(s) : une seule annonce eBay par modèle." }
+                                        catch (e: Exception) { "Fusion interrompue : ${Ebay.explain(e.message) ?: e.message}" }
+                                        running = false
+                                    }
+                                }, enabled = !running, modifier = Modifier.fillMaxWidth()) { Text("Fusionner") }
+                            }
+                        }
+                    }
                     Button(
                         onClick = { publishAll() },
                         enabled = !running && ready > 0,
@@ -297,9 +337,15 @@ private fun BulkRow(line: Line, enabled: Boolean, onToggle: (Boolean) -> Unit, o
                         Money.formatEuros(line.priceCents) + (if (line.group.quantity > 1) " • quantité ${line.group.quantity}" else ""),
                         style = MaterialTheme.typography.titleSmall,
                     )
-                    if (enabled && line.step != Step.DONE && line.step != Step.PUBLISHING) {
+                    if (enabled && line.group.existingSku == null && line.step != Step.DONE && line.step != Step.PUBLISHING) {
                         TextButton(onClick = onPrice) { Text("Changer le prix") }
                     }
+                }
+                if (line.group.existingSku != null) {
+                    Text(
+                        "Déjà en vente sur eBay : quantité ${line.group.existingQuantity} → ${line.group.existingQuantity + line.group.quantity}",
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                    )
                 }
                 val range = line.group.priceRange
                 if (range.first != range.last) {
@@ -322,7 +368,7 @@ private fun BulkRow(line: Line, enabled: Boolean, onToggle: (Boolean) -> Unit, o
                 )
                 if (line.step == Step.MISSING || line.step == Step.ERROR) {
                     Row {
-                        if (line.step == Step.ERROR && line.category != null) TextButton(onClick = onRetry, enabled = enabled) { Text("Réessayer") }
+                        if (line.step == Step.ERROR && (line.category != null || line.group.existingSku != null)) TextButton(onClick = onRetry, enabled = enabled) { Text("Réessayer") }
                         TextButton(onClick = onComplete, enabled = enabled) { Text("Compléter") }
                         TextButton(onClick = onOpenArticle) { Text("Fiche") }
                     }

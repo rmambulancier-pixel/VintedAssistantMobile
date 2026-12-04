@@ -871,3 +871,17 @@ eBay par son API officielle (Sell APIs), compte personnel de l'utilisateur pour 
 
 - Export (`DataExport`, format version 2) : ventes avec plateforme, mode d'encaissement et emballage ; nouvelle liste `listings` (annonces par plateforme, Vinted compris, sans adresse). Le rapport reçoit les annonces : une fiche en vente sur eBay ou Leboncoin ne figure plus dans « En ligne sans annonce reliée » (fausse alerte du rapport du 4/12 : 18 fiches, dont celles publiées sur eBay le matin même). Nouvelles sections : ventes par plateforme, emballages comptés, annonces en ligne par plateforme, pièces en ligne sur plusieurs plateformes.
 - Prix dans Vinted intégré : 38 remplissages, prix bon 11 fois sur 31. Les deux seules réussites après un « NaN € » (27/11 et 28/11) ont suivi un essai qui laissait le champ vide, la réussite venant de l'essai suivant (méthode 3 ou 2). Depuis la 1.12, la méthode 3 laisse le champ vide mais l'essai suivant était la méthode 0, qui échoue toujours. Nouvel ordre : 5, 2, 3, 3, 2, 3, 0, 4, 1, sans vider le champ quand l'essai précédent l'a laissé vide. Hypothèse tirée du journal, à confirmer par les prochains remplissages.
+
+## 1.32.0 (4 décembre 2026) : remise d'aplomb du stock multiplateforme
+
+Relevé du 4 décembre à 15 h 38 (export 1.31.3 et captures Vinted, Leboncoin) :
+- Leboncoin : 9 annonces dans Étal, 9 sur le site. Concorde (prix de la fiche #69 noté 20 € au lieu de 10 €).
+- eBay : 31 pièces en 15 annonces, mais deux modèles en double (cordon rouge ETAL-73 + ETAL-103, chapelet doré ETAL-84 + ETAL-104) : les pièces préparées à 12 h 47 ont créé une nouvelle annonce au lieu de rejoindre celle du modèle.
+- Vinted : 14 pièces en vente d'après Étal, 7 sur le site. Deux causes. (1) Pendant une série, une annonce existante ouverte a été reliée à la fiche en cours (#97 et #101 reliées aux annonces de #95 et #96) ; les ventes Vinted de 11 h 29 et 11 h 31 ont été enregistrées sur #97 et #101, et #95, #96 sont restées « sur Vinted ». (2) Cinq fiches (#3, #50, #64, #84, #87) reliées à des annonces Vinted qui n'existent plus ; Étal n'a aucun moyen de le savoir sans contrôle.
+
+Corrections :
+- Série Vinted : une annonce déjà reliée à une autre fiche n'est plus prise pour la nouvelle.
+- « Vrais doublons » (Accueil, À vérifier) : bouton « Corriger » (`ListingCheck.sharedVintedToClear`, `ArticleRepository.fixSharedVintedLinks`) ; la fiche vendue garde l'annonce, l'autre perd le lien Vinted.
+- Vinted intégré, sur le dressing : « Contrôler mes annonces » lit l'onglet « Actifs » (défilé jusqu'au bout, cartes « Vendu » écartées) et liste les fiches qu'Étal croit sur Vinted sans y être (`ListingCheck.vintedGap`). « Retirer de Vinted » (`forgetVinted`) : annonce Vinted marquée retirée, lien effacé, fiche gardée (brouillon s'il ne reste aucune annonce). Rien n'est conclu d'une page vide.
+- eBay : un modèle déjà en vente reçoit les nouvelles pièces dans son annonce (`EbayBulk.plan` → `existingSku`, `EbayService.addPieces` : quantité relevée) ; idem depuis la fiche. Doublons existants : carte « Fusionner » (`EbayBulk.duplicates`, `EbayService.mergeDuplicates` : annonces en trop retirées d'abord, puis quantité de la principale relevée).
+- Tests : `ListingCheckTest`, `EbayBulkTest` ; instrumenté `sharedVintedLinkIsRepairedWithoutLosingOtherListings`.

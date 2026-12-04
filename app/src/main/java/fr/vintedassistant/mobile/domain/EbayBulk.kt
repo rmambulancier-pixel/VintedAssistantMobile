@@ -9,7 +9,15 @@ object EbayBulk {
      * Une annonce eBay à créer : la fiche de tête et ses jumelles (même modèle), vendues au même prix [priceCents].
      * Sur eBay, un même objet ne doit pas figurer dans plusieurs annonces à prix fixe : un modèle = une annonce.
      */
-    data class Group(val lead: Article, val members: List<Article>, val priceCents: Long = lead.priceCents) {
+    data class Group(
+        val lead: Article,
+        val members: List<Article>,
+        val priceCents: Long = lead.priceCents,
+        /** Annonce eBay déjà en ligne pour ce modèle : les pièces s'y ajoutent (quantité relevée), pas de doublon. */
+        val existingSku: String? = null,
+        /** Pièces déjà dans cette annonce. */
+        val existingQuantity: Int = 0,
+    ) {
         val quantity: Int get() = members.size + 1
         val ids: List<Long> get() = listOf(lead.id) + members.map { it.id }
         val pieces: List<Article> get() = listOf(lead) + members
@@ -22,6 +30,9 @@ object EbayBulk {
         pieces.groupingBy { it.priceCents }.eachCount()
             .entries.sortedWith(compareByDescending<Map.Entry<Long, Int>> { it.value }.thenByDescending { it.key })
             .first().key
+
+    /** Clé de modèle : titre sans accents, casse ni espaces en trop. */
+    fun modelKey(title: String): String = norm(title)
 
     private fun norm(s: String) = java.text.Normalizer.normalize(s.lowercase().trim(), java.text.Normalizer.Form.NFD)
         .replace(Regex("\\p{M}+"), "").replace(Regex("\\s+"), " ")
@@ -43,18 +54,47 @@ object EbayBulk {
      * fiche qui a le plus de photos ; prix commun proposé par [defaultPrice], modifiable avant publication.
      */
     fun plan(articles: List<Article>, listings: List<PlatformListing>, only: Set<Long>? = null): List<Group> =
-        eligible(articles, listings, only)
-            .groupBy { norm(it.title) }
-            .values
-            .map { same ->
-                val sorted = same.sortedWith(compareByDescending<Article> { it.photos.size }.thenBy { it.id })
-                Group(sorted.first(), sorted.drop(1), defaultPrice(same))
-            }
-            .sortedBy { norm(it.lead.title) }
+        run {
+            val byId = articles.associateBy { it.id }
+            // Annonces eBay en ligne par modèle : la plus fournie si le modèle en a plusieurs.
+            val onEbay = listings.filter { it.live && SalePlatform.of(it.platform) == SalePlatform.EBAY && it.sku.isNotBlank() }
+                .groupBy { byId[it.articleId]?.title?.let(::norm) }
+                .filterKeys { it != null }
+                .mapValues { (_, rows) -> rows.groupBy { it.sku }.maxBy { it.value.size } }
+            eligible(articles, listings, only)
+                .groupBy { norm(it.title) }
+                .map { (key, same) ->
+                    val sorted = same.sortedWith(compareByDescending<Article> { it.photos.size }.thenBy { it.id })
+                    val existing = onEbay[key]
+                    val price = existing?.value?.firstNotNullOfOrNull { it.priceCents } ?: defaultPrice(same)
+                    Group(sorted.first(), sorted.drop(1), price, existing?.key, existing?.value?.size ?: 0)
+                }
+                .sortedBy { norm(it.lead.title) }
+        }
 
     /** Plateformes où la pièce de tête est déjà en ligne (affichées à côté de l'annonce eBay prévue). */
     fun elsewhere(group: Group, listings: List<PlatformListing>): List<String> =
         MultiListing.liveOn(listings, group.lead.id).filter { SalePlatform.of(it) != SalePlatform.EBAY }
+
+    /**
+     * Modèles présents dans plusieurs annonces eBay (pièces ajoutées avant la 1.32 dans une nouvelle annonce au lieu
+     * de l'annonce existante) : clé de modèle → SKU à garder (le plus fourni) et SKU à fondre dedans.
+     */
+    data class Merge(val keep: String, val drop: List<String>, val pieces: Int)
+
+    fun duplicates(articles: List<Article>, listings: List<PlatformListing>): List<Merge> {
+        val byId = articles.associateBy { it.id }
+        return listings.filter { it.live && SalePlatform.of(it.platform) == SalePlatform.EBAY && it.sku.isNotBlank() }
+            .groupBy { byId[it.articleId]?.title?.let(::norm) }
+            .filterKeys { it != null }
+            .values
+            .mapNotNull { rows ->
+                val bySku = rows.groupBy { it.sku }
+                if (bySku.size < 2) return@mapNotNull null
+                val keep = bySku.entries.sortedWith(compareByDescending<Map.Entry<String, List<PlatformListing>>> { it.value.size }.thenBy { it.key }).first().key
+                Merge(keep, bySku.keys.filter { it != keep }.sorted(), rows.size)
+            }
+    }
 
     /** Message d'erreur d'eBay qui signale une limite de vente atteinte : inutile de continuer la série. */
     fun isLimit(message: String?): Boolean =

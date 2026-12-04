@@ -83,6 +83,39 @@ class EbayService(
         return url
     }
 
+    /**
+     * Ajoute [articles] (même modèle) à l'annonce eBay [sku] déjà en ligne : quantité relevée chez eBay, pièces
+     * enregistrées dans cette annonce. Un modèle = une annonce : eBay refuse les annonces en double.
+     */
+    suspend fun addPieces(sku: String, articles: List<Article>): String {
+        val live = repository.ebayRows().filter { it.live && it.sku == sku }
+        val head = live.firstOrNull { it.externalId.isNotBlank() } ?: throw EbayException("Annonce eBay $sku introuvable dans Étal.")
+        val newIds = articles.map { it.id }.filter { id -> live.none { it.articleId == id } }
+        if (newIds.isEmpty()) return head.url
+        retrying { client.setQuantity(sku, head.externalId, live.size + newIds.size) }
+        repository.ebayPublished(newIds, sku, head.externalId, head.url, head.priceCents ?: articles.first().priceCents)
+        return head.url
+    }
+
+    /**
+     * Fond les annonces en double d'un même modèle dans la plus fournie : les autres sont d'abord retirées d'eBay
+     * (jamais deux annonces pour les mêmes pièces), puis la quantité de celle gardée est relevée. Renvoie le nombre
+     * de modèles fusionnés.
+     */
+    suspend fun mergeDuplicates(): Int {
+        val merges = fr.vintedassistant.mobile.domain.EbayBulk.duplicates(repository.articles.first(), repository.ebayRows())
+        for (m in merges) {
+            val rows = repository.ebayRows().filter { it.live }
+            val head = rows.firstOrNull { it.sku == m.keep && it.externalId.isNotBlank() } ?: continue
+            val moved = rows.filter { it.sku in m.drop }
+            moved.map { it.externalId }.filter { it.isNotBlank() }.distinct().forEach { retrying { client.withdraw(it) } }
+            val total = rows.count { it.sku == m.keep } + moved.size
+            retrying { client.setQuantity(m.keep, head.externalId, total) }
+            repository.ebayPublished(moved.map { it.articleId }, m.keep, head.externalId, head.url, head.priceCents ?: 0)
+        }
+        return merges.size
+    }
+
     /** Erreur passagère d'eBay (500, erreur système 25001) : deux nouveaux essais, après 2 puis 6 secondes. */
     private suspend fun <T> retrying(block: suspend () -> T): T {
         var wait = 2_000L
