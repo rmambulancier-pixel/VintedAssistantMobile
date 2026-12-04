@@ -202,7 +202,7 @@ class ArticleRepository(
             listingDao.markRemoved(id, "Vinted", now)
             val stillLive = listingDao.forArticle(id).any { it.removedAt == null }
             val status = if (!stillLive && current.status != ArticleStatus.SOLD.label) ArticleStatus.DRAFT.label else current.status
-            articleDao.update(current.copy(vintedUrl = "", status = status, updatedAt = now))
+            articleDao.update(current.copy(vintedUrl = "", status = status, favoritesCount = null, viewsCount = null, updatedAt = now))
         }
     }
 

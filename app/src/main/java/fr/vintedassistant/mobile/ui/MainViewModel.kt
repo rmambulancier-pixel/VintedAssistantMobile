@@ -29,6 +29,7 @@ import fr.vintedassistant.mobile.data.importer.VintedExportParser
 import kotlinx.coroutines.withContext
 import fr.vintedassistant.mobile.domain.computeDashboard
 import fr.vintedassistant.mobile.reminders.RepublishReminder
+import fr.vintedassistant.mobile.domain.SalePlatform
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,8 +100,8 @@ class MainViewModel(
             .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val republishPlan: StateFlow<RepublishPlan?> =
-        combine(repository.articles, repository.republishedTimestamps, settingsStore.settings, clock) { a, t, st, now ->
-            RepublishPlanner.plan(a, t, st.republish, now)
+        combine(repository.articles, repository.republishedTimestamps, settingsStore.settings, clock, repository.platformListings) { a, t, st, now, l ->
+            RepublishPlanner.plan(a, t, st.republish, now, listings = l)
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
@@ -157,11 +158,7 @@ class MainViewModel(
         refreshClock()
     }
 
-    fun applyPrice(id: Long, cents: Long) = launchSafely("Impossible de changer le prix.") {
-        repository.applyPrice(id, cents)
-        refreshClock()
-        _message.value = "Prix mis à jour ici. Pense à le modifier aussi dans l'annonce Vinted."
-    }
+    fun applyPrice(id: Long, cents: Long) = applyPrices(listOf(id to cents))
 
     val orders: StateFlow<List<fr.vintedassistant.mobile.domain.PurchaseOrder>> =
         purchases.orders.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -172,10 +169,33 @@ class MainViewModel(
     }
 
     /** Pilote des prix : toutes les baisses conseillées appliquées d'un geste. */
+    /**
+     * Baisses de prix : la fiche prend le nouveau prix ; une annonce eBay en ligne le prend aussi (toute l'annonce,
+     * donc toutes ses pièces). Vinted et Leboncoin n'ont pas d'accès autorisé : le message dit où le changer à la main.
+     */
     fun applyPrices(prices: List<Pair<Long, Long>>) = launchSafely("Impossible de changer les prix.") {
         prices.forEach { (id, cents) -> repository.applyPrice(id, cents) }
         refreshClock()
-        _message.value = "${prices.size} prix mis à jour ici. La prochaine republication en série les appliquera dans Vinted."
+        val live = repository.platformListings.first().filter { it.live && it.articleId in prices.map { p -> p.first }.toSet() }
+        val ebayIds = live.filter { SalePlatform.of(it.platform) == SalePlatform.EBAY }.map { it.articleId }.toSet()
+        var ebayDone = 0
+        var ebayError: String? = null
+        val ebay = appContext.container().ebay
+        // Une seule fois par annonce eBay (plusieurs fiches peuvent partager la même).
+        val seenSku = mutableSetOf<String>()
+        for ((id, cents) in prices.filter { it.first in ebayIds }) {
+            val sku = live.firstOrNull { it.articleId == id && SalePlatform.of(it.platform) == SalePlatform.EBAY }?.sku.orEmpty()
+            if (sku.isNotBlank() && !seenSku.add(sku)) continue
+            try { ebay.changePrice(id, cents); ebayDone++ } catch (e: CancellationException) { throw e } catch (e: Exception) { ebayError = e.message }
+        }
+        val manual = live.filter { SalePlatform.of(it.platform) != SalePlatform.EBAY }
+            .groupBy({ SalePlatform.of(it.platform).label }, { it.articleId }).mapValues { it.value.distinct().size }
+        _message.value = buildString {
+            append("${prices.size} prix mis à jour dans Étal.")
+            if (ebayDone > 0) append(" eBay : $ebayDone annonce(s) changée(s) aussi.")
+            ebayError?.let { append(" eBay a refusé un changement : $it.") }
+            if (manual.isNotEmpty()) append(" À changer toi-même : " + manual.entries.joinToString(", ") { "${it.value} sur ${it.key}" } + ".")
+        }
     }
 
     fun setShippingStatus(saleId: Long, status: ShippingStatus) =

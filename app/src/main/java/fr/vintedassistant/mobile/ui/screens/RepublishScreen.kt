@@ -48,6 +48,7 @@ fun RepublishScreen(
     onApplyAllPrices: (List<Pair<Long, Long>>) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val livePlatforms = LocalLivePlatforms.current
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (plan == null) {
             item { CircularProgressIndicator(Modifier.padding(16.dp)) }
@@ -129,7 +130,20 @@ fun RepublishScreen(
         }
 
         item { SectionTitle("Baisses de prix suggérées") }
-        val drops = stagnant.filter { it.suggestedPriceCents != null }
+        // Seules les fiches vraiment en ligne quelque part : une fiche « en ligne » sans annonce n'a pas de prix à baisser.
+        val candidates = stagnant.filter { it.suggestedPriceCents != null }
+        val drops = candidates.filter { !livePlatforms[it.article.id].isNullOrEmpty() }
+        val nowhere = candidates.filter { livePlatforms[it.article.id].isNullOrEmpty() }
+        if (nowhere.isNotEmpty()) {
+            item {
+                Text(
+                    "${nowhere.size} fiche(s) marquée(s) « En ligne » sans annonce sur aucune plateforme : pas de baisse proposée. " +
+                        "Ouvre-la pour la publier ou la repasser en brouillon : " + nowhere.joinToString(", ") { "n° ${it.article.id}" } + ".",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
         if (drops.isEmpty()) {
             item { Text("Aucune baisse suggérée pour le moment.", style = MaterialTheme.typography.bodySmall) }
         } else {
@@ -137,7 +151,7 @@ fun RepublishScreen(
                 Text(
                     "Articles en ligne depuis plus de ${daysLabel(settings.stagnantDays)}. Prix conseillé : celui auquel tes modèles " +
                         "proches se sont vendus s'il est plus bas, sinon une baisse de ${settings.priceDropPercent} %, jamais sous ton prix plancher. " +
-                        "Applique ici, puis modifie le prix dans Vinted, ou republie l'annonce à ce prix.",
+                        "Appliquer change le prix dans Étal et sur l'annonce eBay ; sur Vinted et Leboncoin, change-le toi-même dans l'annonce.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -154,6 +168,15 @@ fun RepublishScreen(
                         Text("→ ${Money.formatEuros(s.suggestedPriceCents!!)}")
                     }
                 }) { onOpenArticle(s.article.id) }
+                val elsewhere = livePlatforms[s.article.id].orEmpty().map { fr.vintedassistant.mobile.domain.SalePlatform.of(it) }
+                    .filter { it != fr.vintedassistant.mobile.domain.SalePlatform.EBAY }.distinct()
+                if (elsewhere.isNotEmpty()) {
+                    Text(
+                        "À changer aussi toi-même sur " + elsewhere.joinToString(" et ") { it.label } + ".",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 s.marketPriceCents?.let {
                     Text(
                         "Modèles proches vendus ${Money.formatEuros(it)} (prix médian, ${s.marketSales} ventes).",

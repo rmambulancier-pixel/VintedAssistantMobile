@@ -991,11 +991,13 @@ fun ArticleRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (article.marginCents >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
-                val stats = listOfNotNull(
-                    article.favoritesCount?.let { "$it favori(s)" },
+                val on = LocalLivePlatforms.current[article.id].orEmpty()
+                // Vues et favoris viennent de Vinted : affichés seulement si la fiche y est encore en ligne.
+                val onVinted = on.any { fr.vintedassistant.mobile.domain.SalePlatform.of(it) == fr.vintedassistant.mobile.domain.SalePlatform.VINTED }
+                val stats = if (!onVinted) "" else listOfNotNull(
+                    article.favoritesCount?.let { "$it favori(s) Vinted" },
                     article.viewsCount?.let { "$it vue(s)" },
                 ).joinToString(" • ")
-                val on = LocalLivePlatforms.current[article.id].orEmpty()
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(article.status.label + if (stats.isNotEmpty()) " • $stats" else "", style = MaterialTheme.typography.labelSmall)
                     on.forEach { fr.vintedassistant.mobile.ui.PlatformBadge(it) }

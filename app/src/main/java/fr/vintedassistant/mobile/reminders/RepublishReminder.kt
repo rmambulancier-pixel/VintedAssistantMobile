@@ -98,6 +98,7 @@ class RepublishReminderWorker(context: Context, params: WorkerParameters) : Coro
                 republishedTimestamps = repository.republishedTimestamps.first(),
                 settings = settings.republish,
                 now = System.currentTimeMillis(),
+                listings = repository.platformListings.first(),
             )
             if (plan.today.isNotEmpty()) RepublishReminder.notify(applicationContext, plan.today.size)
             Result.success()

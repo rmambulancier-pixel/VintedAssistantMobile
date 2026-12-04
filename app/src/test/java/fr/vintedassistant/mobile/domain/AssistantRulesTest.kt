@@ -42,6 +42,21 @@ class AssistantRulesTest {
     }
 
     @Test
+    fun planOnlyRepublishesFichesOnVinted() {
+        val now = at(20)
+        val articles = listOf(online(1, at(1)), online(2, at(1)), online(3, at(1)))
+        val listings = listOf(
+            PlatformListing(0, 1, "Vinted", "", null, 0),
+            PlatformListing(0, 2, "eBay", "", 600, 0, sku = "ETAL-2"),
+            PlatformListing(0, 3, "Vinted", "", null, 0, removedAt = at(2)), // retirée de Vinted
+            PlatformListing(0, 3, "eBay", "", 600, 0, sku = "ETAL-3"),
+        )
+        val plan = RepublishPlanner.plan(articles, emptyList(), RepublishSettings(7, 5), now, zone, listings = listings)
+        assertEquals(listOf(1L), plan.today.map { it.id })
+        assertEquals(0, plan.waiting)
+    }
+
+    @Test
     fun planIgnoresNonOnlineArticles() {
         val reserved = online(1, at(1)).copy(status = ArticleStatus.RESERVED)
         val plan = RepublishPlanner.plan(listOf(reserved), emptyList(), RepublishSettings(7, 10), at(20), zone)

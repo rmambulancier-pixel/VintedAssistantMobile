@@ -950,3 +950,11 @@ Trois options dans Réglages › eBay › Automatismes eBay, désactivées par d
 
 - Retour : toucher « En vente » ou « En préparation » dans « Chez moi » ne semblait rien faire. La liste changeait bien, mais plus bas, hors de l'écran (sous les boutons, le registre et la recherche).
 - Correction : après le choix, l'écran défile jusqu'aux onglets de liste (`animateScrollToItem`), et la rangée d'onglets se décale pour montrer l'onglet choisi.
+
+## 1.37.2 (4 décembre 2026) : Vinted ne concerne que les pièces sur Vinted
+
+- Retour : dans Republier, « Bracelet Ange Gardien … Argenté » proposé à la baisse avec « 0 favori(s) • 7 vue(s) », comme s'il était sur Vinted ; sur Vinted, c'est le doré qui est en ligne. Dans l'export de 19 h 50, la fiche n° 3 (argenté) a son annonce Vinted retirée, mais gardait les vues et favoris lus sur Vinted ; le n° 65 (doré) est bien en ligne sur Vinted.
+- Vues et favoris affichés seulement quand la fiche est en ligne sur Vinted (libellé « favori(s) Vinted ») ; effacés quand Étal oublie l'annonce Vinted d'une fiche (`forgetVinted`).
+- Plan de republication Vinted (écran, rappel quotidien, point du matin) : seulement les fiches en ligne sur Vinted (`RepublishPlanner.plan(listings = …)`). Avant, toute fiche « En ligne » y entrait, y compris celles seulement sur eBay ou Leboncoin.
+- Baisses de prix suggérées : seulement les fiches en ligne sur au moins une plateforme ; les fiches « En ligne » sans aucune annonce sont listées à part (numéros). Appliquer une baisse change aussi le prix de l'annonce eBay (`EbayService.changePrice`, une fois par annonce groupée, donc pour toutes ses pièces) ; le message dit sur quelles autres plateformes changer le prix à la main.
+- Test : `planOnlyRepublishesFichesOnVinted`.
