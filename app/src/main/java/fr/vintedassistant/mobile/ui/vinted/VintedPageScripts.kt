@@ -596,13 +596,19 @@ object VintedPageScripts {
     val grid: String = """
         (function(){
           const out={items:[]};const seen={};
-          Array.from(document.querySelectorAll('a[href*="/items/"]')).forEach(a=>{
-            const m=a.href.match(/\/items\/(\d+)/);if(!m||seen[m[1]])return;seen[m[1]]=1;
+          // Cartes repérées par leur lien vers l'annonce, ou à défaut par leur marqueur « product-item-id-… ».
+          const cards=Array.from(document.querySelectorAll('a[href*="/items/"]')).map(a=>({a,id:(a.href.match(/\/items\/(\d+)/)||[])[1],href:a.href}));
+          Array.from(document.querySelectorAll('[data-testid*="product-item-id-"]')).forEach(e=>{
+            const m=(e.getAttribute('data-testid')||'').match(/product-item-id-(\d+)/);
+            if(m)cards.push({a:e,id:m[1],href:location.origin+'/items/'+m[1]});
+          });
+          cards.forEach(c=>{
+            const a=c.a;if(!c.id||seen[c.id])return;seen[c.id]=1;
             let card=a;
             for(let i=0;i<6&&card.parentElement;i++){if(/\d+[,.]\d{2}\s?€/.test(card.innerText||''))break;card=card.parentElement;}
             const text=card.innerText||'';
             const img=card.querySelector('img');
-            out.items.push({url:a.href,
+            out.items.push({url:c.href,
               title:a.getAttribute('title')||a.getAttribute('aria-label')||(img&&img.alt)||'',
               price:(text.match(/\d+[,.]\d{2}\s?€/)||[''])[0],
               favorites:(text.match(/(\d+)\s*favori/i)||['',''])[1],
@@ -684,8 +690,47 @@ object VintedPageScripts {
     val scrollAndCount: String = """
         (function(){
           window.scrollTo(0,document.body.scrollHeight);
+          return $ITEM_COUNT;
+        })();
+    """.trimIndent()
+
+    /** Nombre d'annonces affichées (liens d'annonce et marqueurs « product-item-id-… », sans doublon). */
+    private const val ITEM_COUNT = """(function(){
           const ids=new Set(Array.from(document.querySelectorAll('a[href*="/items/"]')).map(a=>(a.href.match(/\/items\/(\d+)/)||[])[1]).filter(Boolean));
-          return String(ids.size);
+          Array.from(document.querySelectorAll('[data-testid*="product-item-id-"]')).forEach(e=>{const m=(e.getAttribute('data-testid')||'').match(/product-item-id-(\d+)/);if(m)ids.add(m[1]);});
+          return String(ids.size);})()"""
+
+    val itemCount: String = "$ITEM_COUNT;"
+
+    /**
+     * État du filtre du dressing dont le texte est exactement [label] : « selected » (déjà choisi : ne pas
+     * rappuyer, certains filtres se décochent), « unselected » ou « absent ».
+     */
+    fun filterState(label: String): String = """
+        (function(l){
+          const els=Array.from(document.querySelectorAll('button,[role="button"],[role="tab"],a,label,span'));
+          const e=els.find(x=>(x.innerText||'').trim().toLowerCase()===l);
+          if(!e)return 'absent';
+          const b=e.closest('button,[role="button"],[role="tab"],a,label')||e;
+          const on=[b,e].some(x=>x.getAttribute('aria-pressed')==='true'||x.getAttribute('aria-selected')==='true'||x.getAttribute('aria-checked')==='true'||
+            /(^|[\s_-])(selected|active|is-active|checked)([\s_-]|$)|--selected|--active/i.test(String(x.className||'')));
+          return on?'selected':'unselected';
+        })(${JSONObject.quote(label.lowercase())});
+    """.trimIndent()
+
+    /**
+     * Relevé de structure d'une page de dressing quand aucune annonce n'est lue : chemin, nombre de liens et de
+     * marqueurs d'annonce, libellés courts des boutons (filtres), préfixes des marqueurs de test. Aucun titre,
+     * prix ni nom n'est relevé.
+     */
+    val dressingProbe: String = """
+        (function(){
+          const short=Array.from(document.querySelectorAll('button,[role="button"],[role="tab"]')).map(b=>(b.innerText||'').trim()).filter(t=>t&&t.length<=14&&!/\d{3,}/.test(t));
+          const testids={};Array.from(document.querySelectorAll('[data-testid]')).forEach(e=>{const t=(e.getAttribute('data-testid')||'').replace(/\d+/g,'#').slice(0,40);testids[t]=(testids[t]||0)+1;});
+          return JSON.stringify({path:location.pathname.replace(/\d+/g,'#'),itemLinks:document.querySelectorAll('a[href*="/items/"]').length,
+            productIds:document.querySelectorAll('[data-testid*="product-item-id-"]').length,
+            buttons:Array.from(new Set(short)).slice(0,25),testids:Object.entries(testids).sort((a,b)=>b[1]-a[1]).slice(0,25),
+            height:document.body.scrollHeight,ready:document.readyState});
         })();
     """.trimIndent()
 

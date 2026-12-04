@@ -885,3 +885,10 @@ Corrections :
 - Vinted intégré, sur le dressing : « Contrôler mes annonces » lit l'onglet « Actifs » (défilé jusqu'au bout, cartes « Vendu » écartées) et liste les fiches qu'Étal croit sur Vinted sans y être (`ListingCheck.vintedGap`). « Retirer de Vinted » (`forgetVinted`) : annonce Vinted marquée retirée, lien effacé, fiche gardée (brouillon s'il ne reste aucune annonce). Rien n'est conclu d'une page vide.
 - eBay : un modèle déjà en vente reçoit les nouvelles pièces dans son annonce (`EbayBulk.plan` → `existingSku`, `EbayService.addPieces` : quantité relevée) ; idem depuis la fiche. Doublons existants : carte « Fusionner » (`EbayBulk.duplicates`, `EbayService.mergeDuplicates` : annonces en trop retirées d'abord, puis quantité de la principale relevée).
 - Tests : `ListingCheckTest`, `EbayBulkTest` ; instrumenté `sharedVintedLinkIsRepairedWithoutLosingOtherListings`.
+
+## 1.32.1 (4 décembre 2026) : lecture du dressing
+
+- Relevé du 4 décembre à 18 h 26 : « Contrôler mes annonces » sur le profil (onglet Actifs affiché, 7 articles, connexion 4G) a répondu « Liste Actifs non lue ». Cause exacte non établie (pas d'accès à la page). Causes plausibles, toutes traitées : un appui sur le filtre « Actifs » déjà choisi, qui peut le décocher et recharger la grille ; une attente fixe de 2,5 s trop courte en 4G ; des cartes sans lien `/items/`.
+- `VintedPageScripts.filterState` : le filtre déjà choisi n'est plus touché. `waitForItems` : attente des annonces jusqu'à 20 s. Grille : cartes lues aussi par leur marqueur `product-item-id-…`. Mêmes changements pour l'import du dressing.
+- Échec de lecture : relevé de structure de la page (`dressingProbe` : chemin, nombre de liens et de marqueurs d'annonce, libellés courts des boutons, préfixes des marqueurs, sans titre, prix ni nom) noté dans le journal de Vinted intégré (exporté avec les données).
+- Scripts vérifiés : syntaxe (node --check) et comportement sur deux pages simulées (jsdom : liens classiques ; marqueurs seuls avec carte « Vendu »).

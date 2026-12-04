@@ -712,9 +712,12 @@ fun VintedWebScreen(
                         importJob = scope.launch {
                             try {
                                 importProgress = "Lecture des annonces actives…"
-                                val read = readActive(web)
+                                val trace = org.json.JSONObject()
+                                val read = readActive(web, trace)
+                                log(IncidentLog.Kind.PAGE, read != null, "Contrôle des annonces : ${read?.size ?: 0} annonce(s) active(s) lue(s)", trace)
                                 if (read == null) {
-                                    status = "Liste « Actifs » du dressing non lue : ouvre ton profil Vinted (onglet Actifs) et réessaie."
+                                    status = "Aucune annonce lue sur cette page. Un relevé de la page est noté dans le journal de Vinted intégré : " +
+                                        "exporte tes données (Réglages) et envoie-moi le ZIP."
                                 } else {
                                     val repo = context.container().articleRepository
                                     check = fr.vintedassistant.mobile.domain.ListingCheck.vintedGap(
@@ -1006,11 +1009,32 @@ private suspend fun scrollToEnd(web: WebView) {
  * Annonces actives du dressing affiché : onglet « Actifs » choisi, page déroulée jusqu'au bout, cartes « Vendu »
  * écartées. Null si l'onglet n'a pas pu être choisi ou si rien n'a été lu (on ne conclut rien d'une page vide).
  */
-private suspend fun readActive(web: WebView): List<ImportedListing>? {
-    if (web.evalJs(VintedPageScripts.clickFilter("actifs")) != "true") return null
-    delay(2_500)
-    scrollToEnd(web)
-    return readGrid(web).filter { !it.soldBadge }.takeIf { it.isNotEmpty() }
+private suspend fun readActive(web: WebView, trace: org.json.JSONObject): List<ImportedListing>? {
+    // Filtre « Actifs » déjà choisi : on n'y touche pas (un second appui peut le décocher et recharger la grille).
+    val state = web.evalJs(VintedPageScripts.filterState("actifs")) ?: "absent"
+    trace.put("filter", state)
+    if (state == "unselected") web.evalJs(VintedPageScripts.clickFilter("actifs"))
+    val shown = waitForItems(web)
+    trace.put("shown", shown)
+    if (shown > 0) scrollToEnd(web)
+    val grid = readGrid(web)
+    trace.put("read", grid.size).put("soldBadges", grid.count { it.soldBadge })
+    val active = grid.filter { !it.soldBadge }
+    if (active.isEmpty()) {
+        web.evalJs(VintedPageScripts.dressingProbe)?.let { runCatching { trace.put("probe", org.json.JSONObject(it)) } }
+        return null
+    }
+    return active
+}
+
+/** Attend que des annonces s'affichent (connexion lente : jusqu'à 20 secondes). Renvoie leur nombre. */
+private suspend fun waitForItems(web: WebView): Int {
+    repeat(40) {
+        val n = web.evalJs(VintedPageScripts.itemCount)?.toIntOrNull() ?: 0
+        if (n > 0) return n
+        delay(500)
+    }
+    return 0
 }
 
 @Composable
@@ -1082,8 +1106,9 @@ private suspend fun runImport(
 
     // 1. Annonces en vente.
     progress("Chargement des annonces en vente…")
-    val activeFilter = web.evalJs(VintedPageScripts.clickFilter("actifs")) == "true"
-    if (activeFilter) delay(2_500)
+    val activeState = web.evalJs(VintedPageScripts.filterState("actifs"))
+    if (activeState == "unselected") web.evalJs(VintedPageScripts.clickFilter("actifs"))
+    waitForItems(web)
     scrollToEnd(web)
     val activeGrid = readGrid(web)
 
@@ -1092,6 +1117,7 @@ private suspend fun runImport(
     val soldFilter = web.evalJs(VintedPageScripts.clickFilter("vendus")) == "true"
     val soldGrid = if (soldFilter) {
         delay(2_500)
+        waitForItems(web)
         scrollToEnd(web)
         readGrid(web)
     } else emptyList()
@@ -1111,6 +1137,7 @@ private suspend fun runImport(
 
     // 3. Doublons d'avant : annonces republiées, annonces vendues lues comme en ligne.
     progress("Vérification des doublons…")
+    val activeFilter = activeState == "selected" || activeState == "unselected"
     val fix = repository.reconcileImport(activeIds, soldIds, reliable = activeFilter && soldTabOk)
 
     // 4. Fiches de base. Une annonce vendue inconnue ne crée une vente que lors du tout premier import :
