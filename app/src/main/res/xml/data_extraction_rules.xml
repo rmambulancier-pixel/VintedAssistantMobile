@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sauvegarde Android (Android 12 et plus).
+  Vers le compte Google (limite de 25 Mo par appli) : la base (fiches, ventes, achats, registres) et les réglages.
+  Jamais les clés eBay (chiffrées par une clé du téléphone, illisibles ailleurs) ni l'état interne des tâches.
+  Les photos restent dans la sauvegarde ZIP (Téléchargements/VintedAssistant), trop lourdes pour cette copie.
+  Transfert d'un téléphone à l'autre : tout, sauf les clés eBay.
+-->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="false">
+        <include domain="database" path="vinted_boost.db" />
+        <include domain="database" path="vinted_boost.db-wal" />
+        <include domain="sharedpref" path="." />
+        <exclude domain="sharedpref" path="ebay.xml" />
+        <exclude domain="sharedpref" path="backup.xml" />
+        <exclude domain="sharedpref" path="androidx.work.util.preferences.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="vinted_boost.db" />
+        <include domain="database" path="vinted_boost.db-wal" />
+        <include domain="sharedpref" path="." />
+        <exclude domain="sharedpref" path="ebay.xml" />
+        <exclude domain="sharedpref" path="androidx.work.util.preferences.xml" />
+        <include domain="file" path="photos" />
+        <include domain="file" path="labels" />
+    </device-transfer>
+</data-extraction-rules>

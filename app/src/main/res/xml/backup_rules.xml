@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sauvegarde Android jusqu'à Android 11 : mêmes règles que data_extraction_rules.xml (copie vers le compte Google). -->
+<full-backup-content>
+    <include domain="database" path="vinted_boost.db" />
+    <include domain="database" path="vinted_boost.db-wal" />
+    <include domain="sharedpref" path="." />
+    <exclude domain="sharedpref" path="ebay.xml" />
+    <exclude domain="sharedpref" path="backup.xml" />
+    <exclude domain="sharedpref" path="androidx.work.util.preferences.xml" />
+</full-backup-content>

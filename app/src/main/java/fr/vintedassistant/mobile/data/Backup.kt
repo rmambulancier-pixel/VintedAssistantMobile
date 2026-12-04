@@ -113,6 +113,20 @@ class Backup(
             "Téléchargements/$FOLDER/$name"
         }
 
+    /**
+     * Empreinte de l'état des données : taille et date de la base (et de son journal), nombre et poids des photos et
+     * bordereaux, réglages. Deux empreintes égales : rien n'a changé, la sauvegarde du jour peut être sautée.
+     */
+    fun fingerprint(): String {
+        val dbFile = context.getDatabasePath(VintedBoostDatabase.FILE_NAME)
+        val db = listOf(dbFile, File(dbFile.path + "-wal")).joinToString(";") { "${it.length()}:${it.lastModified()}" }
+        val files = FILE_DIRS.joinToString(";") { dir ->
+            val list = File(context.filesDir, dir).listFiles()?.filter { it.isFile }.orEmpty()
+            "${list.size}:${list.sumOf { it.length() }}"
+        }
+        return "$db|$files|${prefsToJson(settingsPrefs).toString().hashCode()}"
+    }
+
     /** Fichier temporaire à partager (Drive, e-mail…). */
     suspend fun saveToCache(appVersion: String, now: Long = System.currentTimeMillis()): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "backups").apply { deleteRecursively(); mkdirs() }

@@ -68,15 +68,17 @@ fun BackupSection(onMessage: (String) -> Unit) {
     SectionTitle("Sauvegarde")
     Text(
         last?.let { (at, name) -> "Dernière sauvegarde : ${format.format(Date(at))}, dans $name." }
-            ?: "Aucune sauvegarde pour l'instant. Une sauvegarde automatique est faite chaque semaine.",
+            ?: "Aucune sauvegarde pour l'instant. Une sauvegarde automatique est faite chaque jour où quelque chose change.",
         style = MaterialTheme.typography.bodySmall,
     )
     Button(
         enabled = busy == null,
         onClick = {
             task("Sauvegarde…") {
-                val name = context.container().backup.saveToDownloads(appVersion(context))
-                AutoBackup.remember(context, name)
+                val backup = context.container().backup
+                val fingerprint = backup.fingerprint()
+                val name = backup.saveToDownloads(appVersion(context), keep = AutoBackup.KEEP)
+                AutoBackup.remember(context, name, fingerprint = fingerprint)
                 last = AutoBackup.last(context)
                 onMessage("Sauvegarde enregistrée dans $name.")
             }
@@ -99,9 +101,11 @@ fun BackupSection(onMessage: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
     ) { Text("Restaurer une sauvegarde") }
     Text(
-        "La sauvegarde contient tout : fiches, photos, achats, ventes, bordereaux et réglages. " +
-            "Le dossier Téléchargements/VintedAssistant reste sur le téléphone même si l'application est désinstallée ; " +
-            "pour changer de téléphone, envoie une sauvegarde sur ton Drive.",
+        "La sauvegarde contient tout : fiches, photos, achats, ventes, bordereaux et réglages. Elle est refaite chaque jour " +
+            "où quelque chose change ; les ${AutoBackup.KEEP} plus récentes restent dans Téléchargements/VintedAssistant, même si l'application est désinstallée.\n\n" +
+            "Copie sur ton compte Google : fiches, ventes, achats et réglages partent aussi avec la sauvegarde Android du téléphone " +
+            "(Paramètres › Système › Sauvegarde, « Sauvegarde Google One » activée). Elle revient seule en réinstallant Étal ou sur un nouveau téléphone. " +
+            "Sans les photos (trop lourdes pour cette copie : garde une sauvegarde ZIP pour elles) ni les clés eBay, à ressaisir.",
         style = MaterialTheme.typography.bodySmall,
     )
 

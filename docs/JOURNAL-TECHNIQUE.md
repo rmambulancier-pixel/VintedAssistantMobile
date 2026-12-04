@@ -892,3 +892,10 @@ Corrections :
 - `VintedPageScripts.filterState` : le filtre déjà choisi n'est plus touché. `waitForItems` : attente des annonces jusqu'à 20 s. Grille : cartes lues aussi par leur marqueur `product-item-id-…`. Mêmes changements pour l'import du dressing.
 - Échec de lecture : relevé de structure de la page (`dressingProbe` : chemin, nombre de liens et de marqueurs d'annonce, libellés courts des boutons, préfixes des marqueurs, sans titre, prix ni nom) noté dans le journal de Vinted intégré (exporté avec les données).
 - Scripts vérifiés : syntaxe (node --check) et comportement sur deux pages simulées (jsdom : liens classiques ; marqueurs seuls avec carte « Vendu »).
+
+## 1.33.0 (4 décembre 2026) : sauvegarde quotidienne et copie Google
+
+- Sauvegarde ZIP automatique chaque jour (et non plus chaque semaine), sautée si rien n'a changé depuis la dernière (`Backup.fingerprint` : base et journal, photos, bordereaux, réglages ; `AutoBackup.due`), refaite au moins une fois par semaine ; les 7 plus récentes gardées dans Téléchargements/VintedAssistant. Planification remplacée (`ExistingPeriodicWorkPolicy.UPDATE`).
+- Sauvegarde Android vers le compte Google (`data_extraction_rules.xml`, `backup_rules.xml`) : base (fiches, ventes, achats, registres) et réglages, sous la limite de 25 Mo. Exclus : clés eBay (`ebay.xml`, chiffrées par une clé du téléphone, illisibles ailleurs), état des tâches WorkManager, date de la dernière sauvegarde ZIP. Les photos restent dans la sauvegarde ZIP. Transfert d'appareil à appareil : tout sauf les clés eBay.
+- Caractères BOM littéraux remplacés par `﻿` (même résultat, lint propre sur ce point).
+- Test : `AutoBackupTest`.

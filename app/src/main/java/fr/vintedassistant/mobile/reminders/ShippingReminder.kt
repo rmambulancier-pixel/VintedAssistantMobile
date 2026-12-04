@@ -138,26 +138,38 @@ class ShippingReminderWorker(context: Context, params: WorkerParameters) : Corou
 }
 
 /**
- * Sauvegarde complète automatique, une fois par semaine, dans Téléchargements/VintedAssistant.
- * Rien n'est écrit tant que l'application est vide : une réinstallation ne remplace pas les bonnes sauvegardes.
+ * Sauvegarde complète automatique, chaque jour où quelque chose a changé (et au moins une fois par semaine), dans
+ * Téléchargements/VintedAssistant ; les [KEEP] plus récentes sont gardées. Rien n'est écrit tant que l'application est
+ * vide : une réinstallation ne remplace pas les bonnes sauvegardes.
  */
 object AutoBackup {
     private const val WORK_NAME = "auto_backup"
     private const val PREFS = "backup"
     private const val K_LAST = "last_at"
     private const val K_LAST_NAME = "last_name"
+    private const val K_FINGERPRINT = "fingerprint"
+    const val KEEP = 7
+    private const val WEEK_MS = 7 * 24 * 60 * 60 * 1000L
 
     fun schedule(context: Context) {
-        val request = PeriodicWorkRequestBuilder<AutoBackupWorker>(7, TimeUnit.DAYS)
+        val request = PeriodicWorkRequestBuilder<AutoBackupWorker>(1, TimeUnit.DAYS)
             .setInitialDelay(1, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build())
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        // UPDATE : remplace l'ancien rythme hebdomadaire des versions précédentes.
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
-    fun remember(context: Context, name: String, at: Long = System.currentTimeMillis()) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(K_LAST, at).putString(K_LAST_NAME, name).apply()
+    /** Sauvegarde à faire : les données ont changé depuis la dernière, ou elle date d'une semaine ou plus. */
+    fun due(lastFingerprint: String?, current: String, lastAt: Long, now: Long): Boolean =
+        lastFingerprint != current || lastAt == 0L || now - lastAt >= WEEK_MS
+
+    fun remember(context: Context, name: String, at: Long = System.currentTimeMillis(), fingerprint: String? = null) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(K_LAST, at).putString(K_LAST_NAME, name)
+            .apply { if (fingerprint != null) putString(K_FINGERPRINT, fingerprint) }.apply()
     }
+
+    fun lastFingerprint(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_FINGERPRINT, null)
 
     /** Date et emplacement de la dernière sauvegarde, null si aucune. */
     fun last(context: Context): Pair<Long, String>? {
@@ -171,11 +183,15 @@ class AutoBackupWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result = try {
         val container = (applicationContext as VintedBoostApp).container
         val repo = container.articleRepository
+        val fingerprint = container.backup.fingerprint()
+        val lastAt = AutoBackup.last(applicationContext)?.first ?: 0L
         if (repo.articles.first().isEmpty() && repo.sales.first().isEmpty()) {
             Result.success()
+        } else if (!AutoBackup.due(AutoBackup.lastFingerprint(applicationContext), fingerprint, lastAt, System.currentTimeMillis())) {
+            Result.success()
         } else {
-            val name = container.backup.saveToDownloads(appVersion(applicationContext))
-            AutoBackup.remember(applicationContext, name)
+            val name = container.backup.saveToDownloads(appVersion(applicationContext), keep = AutoBackup.KEEP)
+            AutoBackup.remember(applicationContext, name, fingerprint = fingerprint)
             Result.success()
         }
     } catch (e: Exception) {

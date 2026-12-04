@@ -54,7 +54,7 @@ object Fiscal {
      * Montant = prix de vente enregistré (offre acceptée comprise quand elle a été saisie).
      */
     fun receiptsCsv(sales: List<Sale>, year: Int): String = buildString {
-        append('﻿')
+        append('\uFEFF')
         appendLine("Date;Référence;Plateforme;Nature de la vente;Montant (€);Mode d'encaissement;Remarque")
         sales.filter { it.counted && yearOf(it.soldAt) == year }.sortedBy { it.soldAt }.forEach { s ->
             val date = Instant.ofEpochMilli(s.soldAt).atZone(ZONE).toLocalDate().format(DATE)

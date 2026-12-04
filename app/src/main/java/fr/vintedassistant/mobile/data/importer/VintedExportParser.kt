@@ -163,7 +163,7 @@ object VintedExportParser {
         val lines = text.lineSequence().filter { it.isNotBlank() }.toList()
         if (lines.size < 2) return emptyList()
         val separator = if (lines[0].count { it == ';' } > lines[0].count { it == ',' }) ';' else ','
-        val header = splitCsv(lines[0].removePrefix("﻿"), separator).map { it.trim().lowercase() }
+        val header = splitCsv(lines[0].removePrefix("\uFEFF"), separator).map { it.trim().lowercase() }
         return lines.drop(1).map { line ->
             val cells = splitCsv(line, separator)
             header.indices.associate { i -> header[i] to (cells.getOrNull(i)?.trim() ?: "") }
