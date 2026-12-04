@@ -22,6 +22,8 @@ data class PurchaseItem(
     val sku: String = "",
     /** Pièces jamais reçues : elles ne comptent pas dans le stock. */
     val missing: Int = 0,
+    /** Page du produit chez le fournisseur (pour le racheter). */
+    val productUrl: String = "",
 ) {
     /** Pièces réellement reçues (ou attendues tant que la commande est en livraison). */
     val delivered: Int get() = (quantity - missing).coerceAtLeast(0)

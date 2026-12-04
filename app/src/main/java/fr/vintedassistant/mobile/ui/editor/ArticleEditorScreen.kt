@@ -42,6 +42,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -158,6 +160,7 @@ fun ArticleEditorScreen(articleId: Long, sessionKey: String, aiEnabled: Boolean,
                     items(current.photos, key = { it }) { name ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             PhotoThumb(name, size = 96.dp)
+                            PhotoCheck(name)
                             TextButton(onClick = { vm.removePhoto(name) }) { Text("Retirer") }
                             TextButton(onClick = { vm.enhancePhoto(name) }, enabled = !busy) { Text("Améliorer") }
                         }
@@ -285,4 +288,22 @@ private fun SaleDialog(defaultPrice: String, onDismiss: () -> Unit, onConfirm: (
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
+}
+
+/** Contrôle de la photo (taille, netteté, luminosité), calculé sur le téléphone ; rien n'est affiché si tout va bien. */
+@Composable
+private fun PhotoCheck(name: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val verdict by androidx.compose.runtime.produceState<fr.vintedassistant.mobile.domain.PhotoQuality.Verdict?>(null, name) {
+        value = fr.vintedassistant.mobile.ui.editor.PhotoChecks.verdict(context, name)
+    }
+    val labels = verdict?.labels().orEmpty()
+    if (labels.isNotEmpty()) {
+        Text(
+            labels.joinToString(", "),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { contentDescription = "Photo : " + labels.joinToString(", ") },
+        )
+    }
 }

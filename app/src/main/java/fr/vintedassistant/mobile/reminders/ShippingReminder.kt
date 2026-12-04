@@ -109,6 +109,18 @@ class ShippingReminderWorker(context: Context, params: WorkerParameters) : Corou
             ShippingReminder.message(dues.count { it.urgent }, dues.count { it.late })?.let { ShippingReminder.notify(applicationContext, it) }
         } else {
             val stock = fr.vintedassistant.mobile.domain.StockLedger.build(orders, articles)
+            // Notifications à actions rapides : annonces qui stagnent, réassort.
+            val c = applicationContext
+            val listings = repo.platformListings.first()
+            val ebayAuto = container.ebay.vault.ready &&
+                fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.isOn(c, fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.DROPS)
+            val stale = fr.vintedassistant.mobile.domain.QuickPicks.stale(
+                fr.vintedassistant.mobile.domain.StaleListings.find(articles, listings, now) { fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.staleSince(c, it) },
+                ebayAuto,
+            )
+            if (stale.isNotEmpty()) fr.vintedassistant.mobile.notifications.QuickActions.stale(c, stale, now)
+            val restockAdvice = fr.vintedassistant.mobile.domain.Restock.advise(stock, sales)
+            val restockPosted = fr.vintedassistant.mobile.notifications.QuickActions.restock(c, restockAdvice, now)
             val plan = fr.vintedassistant.mobile.domain.RepublishPlanner.plan(articles, repo.republishedTimestamps.first(), settings.republish, now)
             val dashboard = fr.vintedassistant.mobile.domain.computeDashboard(articles, sales, settings.dashboard, now, supplies = container.supplies.items.first())
             val favorites = repo.notices.first().count {
@@ -119,7 +131,7 @@ class ShippingReminderWorker(context: Context, params: WorkerParameters) : Corou
                     urgentParcels = dues.count { it.urgent }, lateParcels = dues.count { it.late },
                     toShip = sales.count { it.shippingStatus == fr.vintedassistant.mobile.domain.ShippingStatus.TO_SHIP },
                     toRepublish = plan.today.size, priceDrops = dashboard.stagnant.count { it.suggestedPriceCents != null },
-                    notListed = stock.notListed, restock = fr.vintedassistant.mobile.domain.Restock.advise(stock, sales).size,
+                    notListed = stock.notListed, restock = if (restockPosted) 0 else restockAdvice.size,
                     favorites = favorites,
                     arrivingOrders = orders.count { !it.received && fr.vintedassistant.mobile.domain.MorningBrief.etaReached(it.deliveryEta, java.time.LocalDate.now()) },
                 ),

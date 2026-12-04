@@ -23,6 +23,9 @@ data class StockLot(
     val missing: Int = 0,
     /** Code produit du fournisseur (« NH53003570 »), imprimé sur l'étiquette du sachet. */
     val sku: String = "",
+    /** Page du produit chez le fournisseur. */
+    val productUrl: String = "",
+    val imageUrl: String = "",
 ) {
     /** Pièces de ce lot qui n'ont encore aucune fiche. */
     val remaining: Int get() = (quantity - linkedCount).coerceAtLeast(0)
@@ -138,6 +141,7 @@ object StockLedger {
                     unitPriceCents = i.unitPriceCents, landedUnitCents = i.landedUnitCents,
                     quantity = i.delivered, linkedCount = byItem[i.id]?.size ?: 0,
                     received = o.received, deliveryEta = o.deliveryEta, missing = i.missing, sku = i.sku,
+                    productUrl = i.productUrl, imageUrl = i.imageUrl,
                 )
             }
             val linked = entries.flatMap { (_, i) -> byItem[i.id].orEmpty() }

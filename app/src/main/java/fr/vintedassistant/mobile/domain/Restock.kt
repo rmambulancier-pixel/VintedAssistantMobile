@@ -20,6 +20,10 @@ object Restock {
         val averageCostCents: Long,
         /** Délai moyen entre la mise en ligne et la vente, null si inconnu. */
         val averageDays: Double?,
+        /** Dernière page connue du produit chez le fournisseur, pour le racheter ; vide si inconnue. */
+        val productUrl: String = "",
+        val supplierImageUrl: String = "",
+        val lastUnitCents: Long = 0,
     ) {
         val marginCents: Long get() = averagePriceCents - averageCostCents
         /** Combien de fois la mise est récupérée : 7 € vendu pour 1 € d'achat donne 7. */
@@ -45,6 +49,9 @@ object Restock {
                 averagePriceCents = own.sumOf { it.salePriceCents } / own.size,
                 averageCostCents = own.sumOf { it.costCents } / own.size,
                 averageDays = if (delays.isEmpty()) null else delays.average(),
+                productUrl = p.lots.lastOrNull { it.productUrl.isNotBlank() }?.productUrl.orEmpty(),
+                supplierImageUrl = p.lots.lastOrNull { it.imageUrl.isNotBlank() }?.imageUrl.orEmpty(),
+                lastUnitCents = p.lots.lastOrNull()?.landedUnitCents ?: 0,
             )
         }.sortedWith(compareByDescending<Advice> { it.totalProfitCents }.thenBy { it.averageDays ?: Double.MAX_VALUE })
     }

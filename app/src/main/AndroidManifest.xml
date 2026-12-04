@@ -83,5 +83,6 @@
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="subject_segment,ocr" />
+        <receiver android:name=".notifications.QuickActionReceiver" android:exported="false" />
     </application>
 </manifest>

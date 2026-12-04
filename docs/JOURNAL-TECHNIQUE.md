@@ -907,3 +907,12 @@ Trois options dans Réglages › eBay › Automatismes eBay, désactivées par d
 - Baisse des prix qui stagnent : mêmes règles que la carte de l'Accueil (21 jours, −10 %, plancher, coût + 1 €), date de baisse partagée par toutes les pièces d'une annonce groupée (`StaleListings.markKey` : « eBay:SKU »).
 - Publication des fiches complètes : `EbayBulk.plan`, ajout à l'annonce du modèle s'il en a une, sinon catégorie et caractéristiques préparées (`EbayService.prepare`, partagé avec l'écran « Tout sur eBay ») ; fiches à préciser comptées « à compléter » ; arrêt sur limite de vente.
 - Tests : `EbayAutopilotTest`. Les appels à l'API Negotiation n'ont pas encore tourné sur le vrai compte : premier passage à surveiller.
+
+## 1.35.0 (4 décembre 2026) : notifications à actions rapides, contrôle des photos
+
+- Point du matin (`ShippingReminderWorker`, si activé) : deux notifications à boutons (`notifications/QuickActions.kt`).
+  - Annonces qui stagnent (`QuickPicks.stale`, mêmes règles que la carte de l'Accueil ; eBay laissé à la baisse automatique quand elle est active) : « Baisser sur eBay (N) » (prix appliqués par l'API, date de baisse notée), « Ouvrir Leboncoin », « Plus tard » (une semaine). Signalées si la liste change ou tous les 3 jours au plus.
+  - Réassort (`Restock.advise`, qui existait ; lien produit du fournisseur désormais porté par le lot : `PurchaseItem.productUrl`, `StockLot.productUrl`) : « À racheter » (ajout à « À acheter plus tard »), « Fournisseur » (page du produit), « Plus tard » (deux semaines). Un modèle à la fois, une fois par semaine au plus. La ligne « réassort » du point du matin disparaît quand la notification est postée.
+  - Boutons : `QuickActionReceiver` (non exporté) → `QuickActionWorker` (réseau requis pour eBay), résultat affiché dans une notification.
+- Contrôle des photos dans la fiche (`PhotoQuality`, `PhotoChecks`) : « trop petite pour eBay » (< 500 px), « petite » (< 800 px), « floue » (variance du laplacien, 90e centile sur 8 × 8 zones, seuil 30, pour ne pas confondre un fond uni avec du flou), « sombre » (luminance moyenne < 60). Rien d'affiché si tout va bien. Seuils réglés sur des images de synthèse : à ajuster sur de vraies photos si des alertes tombent à tort.
+- Tests : `PhotoQualityAndPicksTest`.

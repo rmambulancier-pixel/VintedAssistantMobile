@@ -41,7 +41,7 @@ class PurchaseRepository(
                     id = o.id, supplier = o.supplier, orderRef = o.orderRef, orderedAt = o.orderedAt,
                     itemsTotalCents = o.itemsTotalCents, shippingCents = o.shippingCents, feesCents = o.feesCents,
                     items = byOrder[o.id].orEmpty().map {
-                        PurchaseItem(it.id, it.orderId, it.name, it.imageFile, it.unitPriceCents, it.quantity, it.landedUnitCents, linked[it.id] ?: 0, it.imageUrl, it.sku, it.missing)
+                        PurchaseItem(it.id, it.orderId, it.name, it.imageFile, it.unitPriceCents, it.quantity, it.landedUnitCents, linked[it.id] ?: 0, it.imageUrl, it.sku, it.missing, it.productUrl)
                     },
                     received = o.received,
                     deliveryEta = o.deliveryEta,
