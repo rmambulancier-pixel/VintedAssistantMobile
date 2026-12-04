@@ -127,39 +127,59 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
         }
     }
 
+    /** Publie l'annonce prévue [id] ; renvoie vrai si eBay signale une limite de vente. */
+    suspend fun publishLine(id: Long, label: String): Boolean {
+        val line = lines.firstOrNull { it.group.lead.id == id } ?: return false
+        val category = line.category ?: run {
+            update(id) { it.copy(step = Step.MISSING, message = "Catégorie à choisir.") }
+            return false
+        }
+        update(id) { it.copy(step = Step.PUBLISHING, message = label) }
+        return try {
+            val lead = line.group.lead
+            val url = service.publish(
+                EbayService.Draft(
+                    lead = lead, group = line.group.members, title = Ebay.title(lead),
+                    descriptionHtml = Ebay.description(lead, lead.description.trim()),
+                    categoryId = category.id, aspects = line.values, priceCents = line.priceCents,
+                ),
+            ) { p -> update(id) { it.copy(message = "$label : $p") } }
+            update(id) { it.copy(step = Step.DONE, message = url, selected = false) }
+            false
+        } catch (e: Exception) {
+            val limit = EbayBulk.isLimit(e.message)
+            update(id) { it.copy(step = if (limit) Step.WAITING else Step.ERROR, message = Ebay.explain(e.message) ?: e.message) }
+            limit
+        }
+    }
+
     fun publishAll() {
         running = true
         report = null
         scope.launch {
-            var done = 0
-            var failed = 0
             var limit = false
             val todo = lines.filter { it.selected && it.step == Step.READY }.map { it.group.lead.id }
             for ((n, id) in todo.withIndex()) {
-                val line = lines.firstOrNull { it.group.lead.id == id } ?: continue
                 if (limit) { update(id) { it.copy(step = Step.WAITING) }; continue }
-                update(id) { it.copy(step = Step.PUBLISHING, message = "Annonce ${n + 1} sur ${todo.size}") }
-                try {
-                    val lead = line.group.lead
-                    val url = service.publish(
-                        EbayService.Draft(
-                            lead = lead, group = line.group.members, title = Ebay.title(lead),
-                            descriptionHtml = Ebay.description(lead, lead.description.trim()),
-                            categoryId = line.category!!.id, aspects = line.values, priceCents = line.priceCents,
-                        ),
-                    ) { p -> update(id) { it.copy(message = "Annonce ${n + 1} sur ${todo.size} : $p") } }
-                    update(id) { it.copy(step = Step.DONE, message = url, selected = false) }
-                    done++
-                } catch (e: Exception) {
-                    failed++
-                    limit = EbayBulk.isLimit(e.message)
-                    update(id) { it.copy(step = if (limit) Step.WAITING else Step.ERROR, message = e.message) }
-                }
+                limit = publishLine(id, "Annonce ${n + 1} sur ${todo.size}")
             }
             running = false
-            report = "$done annonce(s) publiée(s) sur eBay" +
-                (if (failed > 0 && !limit) ", $failed en erreur" else "") +
+            val done = lines.count { it.step == Step.DONE }
+            val failed = lines.count { it.step == Step.ERROR }
+            report = "$done annonce(s) en ligne sur eBay" +
+                (if (failed > 0) ", $failed en erreur (bouton « Réessayer »)" else "") +
                 (if (limit) ". eBay a signalé une limite de vente : les autres annonces attendent. Les nouveaux comptes sont plafonnés au début ; la limite se relève avec les ventes ou sur demande à eBay." else ".")
+        }
+    }
+
+    fun retry(id: Long) {
+        running = true
+        scope.launch {
+            publishLine(id, "Nouvel essai")
+            running = false
+            val done = lines.count { it.step == Step.DONE }
+            val failed = lines.count { it.step == Step.ERROR }
+            report = "$done annonce(s) en ligne sur eBay" + (if (failed > 0) ", $failed en erreur." else ".")
         }
     }
 
@@ -250,6 +270,7 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
                 onToggle = { checked -> update(line.group.lead.id) { it.copy(selected = checked) } },
                 onComplete = { complete = line },
                 onPrice = { pricing = line },
+                onRetry = { retry(line.group.lead.id) },
                 onOpenArticle = { onOpenArticle(line.group.lead.id) },
             )
         }
@@ -258,7 +279,7 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
 }
 
 @Composable
-private fun BulkRow(line: Line, enabled: Boolean, onToggle: (Boolean) -> Unit, onComplete: () -> Unit, onPrice: () -> Unit, onOpenArticle: () -> Unit) {
+private fun BulkRow(line: Line, enabled: Boolean, onToggle: (Boolean) -> Unit, onComplete: () -> Unit, onPrice: () -> Unit, onRetry: () -> Unit, onOpenArticle: () -> Unit) {
     val lead = line.group.lead
     val color = when (line.step) {
         Step.READY, Step.DONE -> MaterialTheme.colorScheme.primary
@@ -297,12 +318,13 @@ private fun BulkRow(line: Line, enabled: Boolean, onToggle: (Boolean) -> Unit, o
                         line.message != null && line.step != Step.DONE -> " : " + line.message
                         else -> ""
                     },
-                    style = MaterialTheme.typography.labelMedium, color = color, maxLines = 3,
+                    style = MaterialTheme.typography.labelMedium, color = color, maxLines = 5,
                 )
                 if (line.step == Step.MISSING || line.step == Step.ERROR) {
                     Row {
+                        if (line.step == Step.ERROR && line.category != null) TextButton(onClick = onRetry, enabled = enabled) { Text("Réessayer") }
                         TextButton(onClick = onComplete, enabled = enabled) { Text("Compléter") }
-                        TextButton(onClick = onOpenArticle) { Text("Ouvrir la fiche") }
+                        TextButton(onClick = onOpenArticle) { Text("Fiche") }
                     }
                 }
                 if (line.step == Step.DONE && line.message != null) {

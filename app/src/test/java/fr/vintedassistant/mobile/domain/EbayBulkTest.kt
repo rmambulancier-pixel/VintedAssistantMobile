@@ -67,4 +67,17 @@ class EbayBulkTest {
         assertEquals(listOf("Leboncoin"), EbayBulk.removals(listOf(sold, live), rows, ebayAutomatic = true).map { it.listing.platform })
         assertEquals(listOf("Leboncoin", "eBay"), EbayBulk.removals(listOf(sold, live), rows, ebayAutomatic = false).map { it.listing.platform })
     }
+
+    @Test fun `texte nettoye, photos agrandies, erreurs expliquees`() {
+        assertEquals("Bracelet ange gardien protection", Ebay.clean("Bracelet 👼 ange  gardien\u200D ✨ protection\uFE0F"))
+        assertEquals("Ligne 1\nLigne 2 à l'œil", Ebay.clean("Ligne 1\nLigne 2 à l'œil"))
+        assertEquals(65, Ebay.aspectValue("x".repeat(80)).length)
+        assertEquals(800 to 600, Ebay.upscaleTo(400, 300))
+        assertEquals(null, Ebay.upscaleTo(1200, 900))
+        assertTrue(Ebay.transient(500, null))
+        assertTrue(Ebay.transient(400, "Erreur interne (25001)"))
+        assertFalse(Ebay.transient(400, "Prix invalide"))
+        assertTrue(Ebay.explain("La résolution des photos fournies ne respecte pas les exigences")!!.contains("500 pixels"))
+        assertEquals(null, Ebay.explain("Autre chose"))
+    }
 }

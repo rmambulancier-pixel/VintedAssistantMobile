@@ -40,42 +40,62 @@ class EbayService(
         val sku = Ebay.sku(d.lead.id)
         val images = d.lead.photos.take(12).mapIndexed { i, name ->
             progress("Photo ${i + 1}/${d.lead.photos.size.coerceAtMost(12)} envoyée à eBay…")
-            val bmp = photoStore.thumbnail(name, 1600) ?: return@mapIndexed null
+            val original = photoStore.thumbnail(name, 1600) ?: return@mapIndexed null
+            // Petite photo (souvent celle du fournisseur) : agrandie, sinon eBay refuse l'annonce à la publication.
+            val bmp = Ebay.upscaleTo(original.width, original.height)?.let { (w, h) -> Bitmap.createScaledBitmap(original, w, h, true) } ?: original
             val out = java.io.ByteArrayOutputStream()
             bmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
-            client.uploadImage(out.toByteArray(), "photo-${i + 1}.jpg")
+            retrying { client.uploadImage(out.toByteArray(), "photo-${i + 1}.jpg") }
         }.filterNotNull()
         if (images.isEmpty()) throw EbayException("Aucune photo lisible sur la fiche : eBay en demande au moins une.")
         val qty = d.group.size + 1
         progress("Fiche produit…")
-        val aspects = JSONObject().apply { d.aspects.filterValues { it.isNotBlank() }.forEach { (k, v) -> put(k, JSONArray().put(v)) } }
-        client.putItem(sku, JSONObject()
+        val aspects = JSONObject().apply {
+            d.aspects.mapValues { Ebay.aspectValue(it.value) }.filterValues { it.isNotBlank() }.forEach { (k, v) -> put(k, JSONArray().put(v)) }
+        }
+        val description = Ebay.clean(d.descriptionHtml)
+        retrying { client.putItem(sku, JSONObject()
             .put("availability", JSONObject().put("shipToLocationAvailability", JSONObject().put("quantity", qty)))
             .put("condition", Ebay.condition(d.lead.condition))
             .put("product", JSONObject()
-                .put("title", d.title.take(Ebay.TITLE_MAX))
-                .put("description", d.descriptionHtml)
+                .put("title", Ebay.clean(d.title).take(Ebay.TITLE_MAX))
+                .put("description", description)
                 .put("aspects", aspects)
-                .put("imageUrls", JSONArray(images))))
+                .put("imageUrls", JSONArray(images)))) }
         progress("Offre…")
-        val offerId = client.upsertOffer(sku, JSONObject()
+        val offerId = retrying { client.upsertOffer(sku, JSONObject()
             .put("sku", sku)
             .put("marketplaceId", Ebay.MARKETPLACE)
             .put("format", "FIXED_PRICE")
             .put("availableQuantity", qty)
             .put("categoryId", d.categoryId)
-            .put("listingDescription", d.descriptionHtml)
+            .put("listingDescription", description)
             .put("merchantLocationKey", EbayClient.LOCATION)
             .put("listingPolicies", JSONObject()
                 .put("fulfillmentPolicyId", vault.fulfillmentPolicy)
                 .put("paymentPolicyId", vault.paymentPolicy)
                 .put("returnPolicyId", vault.returnPolicy))
-            .put("pricingSummary", JSONObject().put("price", JSONObject().put("value", Ebay.price(d.priceCents)).put("currency", "EUR"))))
+            .put("pricingSummary", JSONObject().put("price", JSONObject().put("value", Ebay.price(d.priceCents)).put("currency", "EUR")))) }
         progress("Mise en ligne…")
-        val listingId = client.publish(offerId)
+        val listingId = retrying { client.publish(offerId) }
         val url = Ebay.listingUrl(listingId)
         repository.ebayPublished(listOf(d.lead.id) + d.group.map { it.id }, sku, offerId, url, d.priceCents)
         return url
+    }
+
+    /** Erreur passagère d'eBay (500, erreur système 25001) : deux nouveaux essais, après 2 puis 6 secondes. */
+    private suspend fun <T> retrying(block: suspend () -> T): T {
+        var wait = 2_000L
+        repeat(2) {
+            try {
+                return block()
+            } catch (e: EbayException) {
+                if (!Ebay.transient(e.code, e.message)) throw e
+                kotlinx.coroutines.delay(wait)
+                wait *= 3
+            }
+        }
+        return block()
     }
 
     /** Retire l'annonce eBay de cette fiche (et de son groupe : toute l'annonce se termine). */

@@ -43,6 +43,57 @@ object Ebay {
         }
     }
 
+    /**
+     * Texte accepté sans risque par l'API : émojis et pictogrammes (hors plan de base Unicode), sélecteurs de
+     * variante, liants invisibles et caractères de contrôle retirés ; espaces en trop réduits.
+     */
+    fun clean(text: String): String {
+        val out = StringBuilder()
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            i += Character.charCount(cp)
+            val keep = when {
+                cp == '\n'.code -> true
+                cp > 0xFFFF -> false
+                cp in 0xFE00..0xFE0F || cp == 0x200D || cp == 0x200B || cp == 0x2060 -> false
+                cp in 0x2600..0x27BF -> false
+                Character.isISOControl(cp) -> false
+                else -> true
+            }
+            if (keep) out.appendCodePoint(cp)
+        }
+        return out.toString().replace(Regex("[ \t]{2,}"), " ").trim()
+    }
+
+    /** Valeur de caractéristique : 65 caractères au plus (limite d'eBay), nettoyée. */
+    fun aspectValue(v: String): String = clean(v).take(65).trim()
+
+    /**
+     * Taille d'envoi d'une photo : eBay refuse un côté le plus long sous 500 pixels. Une petite photo est agrandie à
+     * 800 pixels (proportions gardées) ; null si elle est déjà assez grande.
+     */
+    fun upscaleTo(width: Int, height: Int, min: Int = 800): Pair<Int, Int>? {
+        val longest = maxOf(width, height)
+        if (longest <= 0 || longest >= min) return null
+        val f = min.toDouble() / longest
+        return (width * f).toInt().coerceAtLeast(1) to (height * f).toInt().coerceAtLeast(1)
+    }
+
+    /** Erreur passagère d'eBay (5xx, « erreur système ») : un nouvel essai a des chances de passer. */
+    fun transient(code: Int, message: String?): Boolean =
+        code >= 500 || (message != null && message.contains("25001"))
+
+    /** Explication en clair d'une erreur d'eBay courante, ou null. */
+    fun explain(message: String?): String? = when {
+        message == null -> null
+        Regex("r[ée]solution", RegexOption.IGNORE_CASE).containsMatchIn(message) ->
+            "Photo trop petite pour eBay (500 pixels au moins sur le grand côté). Étal agrandit maintenant les petites photos ; une photo plus nette reste préférable."
+        message.contains("25001") ->
+            "Erreur passagère du côté d'eBay. Touche « Réessayer » ; si elle revient, envoie le message."
+        else -> null
+    }
+
     fun price(cents: Long): String = (cents / 100).toString() + "." + (cents % 100).toString().padStart(2, '0')
 
     /** Titre eBay (80 caractères au plus, coupé au mot). */

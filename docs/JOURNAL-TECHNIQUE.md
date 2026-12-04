@@ -859,3 +859,10 @@ eBay par son API officielle (Sell APIs), compte personnel de l'utilisateur pour 
 
 - Relevé du 4 décembre : le même modèle apparaissait en plusieurs annonces eBay prévues (ex. collier tennis à 10 € × 5 et à 9 € × 2), parce que le regroupement exigeait le même prix. Les fiches d'un modèle ont souvent des prix différents (baisses sur Vinted, euros ronds sur Leboncoin), et eBay n'accepte pas le même objet dans plusieurs annonces à prix fixe.
 - Regroupement par titre seul (`EbayBulk.plan`, `Ebay.twins`) ; prix commun proposé = celui que portent le plus de pièces, le plus haut à égalité (`EbayBulk.defaultPrice`) ; écart des prix actuels affiché ; « Changer le prix » sur chaque annonce prévue. Les jumelles excluent désormais les fiches réservées et celles déjà sur eBay.
+
+## 1.31.2 (4 décembre 2026) : premières publications groupées sur eBay
+
+- Relevé du 4 décembre (vrai compte) : 10 annonces publiées, 3 en erreur.
+  - Deux fois « Fiche produit eBay : 500, erreur interne du service d'inventaire (25001) ». Erreur système générique d'eBay, souvent passagère, cause exacte non donnée par eBay. Désormais : deux nouveaux essais automatiques (2 s puis 6 s) sur toute erreur 5xx ou 25001 (photos, fiche produit, offre, mise en ligne), et textes nettoyés avant envoi (émojis, liants invisibles, caractères de contrôle retirés ; caractéristiques limitées à 65 caractères), au cas où un caractère soit en cause.
+  - Une fois « La résolution des photos fournies ne respecte pas les exigences » : photo du fournisseur trop petite (eBay demande 500 pixels au moins sur le grand côté). Les photos sous 800 pixels sont maintenant agrandies avant envoi (`Ebay.upscaleTo`).
+- Écran de mise en vente groupée : bouton « Réessayer » sur une annonce en erreur, messages d'erreur courants expliqués en clair (`Ebay.explain`).
