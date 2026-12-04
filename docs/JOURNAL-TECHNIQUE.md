@@ -924,3 +924,12 @@ Trois options dans Réglages › eBay › Automatismes eBay, désactivées par d
 - Aucune règle changée : mêmes tests unitaires et instrumentés, appels mis à jour.
 - Accessibilité : titres de section annoncés comme titres (navigation par titres de TalkBack) ; lignes à interrupteur (`SwitchRow`) touchables en entier et lues d'un seul tenant (libellé, explication, état) ; boutons à hauteur minimale plutôt que fixe (texte agrandi) ; pastille de l'onglet Stock décrite (« N point(s) à vérifier ») ; défauts de photo lus par TalkBack.
 - Étapes suivantes du refactoring, au fil des versions : annonces multiplateformes et eBay hors d'`ArticleRepository`, série de republication hors de `VintedWebScreen`.
+
+## 1.36.1 (4 décembre 2026) : lecture du dressing, cartes sans lien
+
+- Journal du 4 décembre, 19 h 22 : « Contrôler mes annonces » sur le vrai dressing, filtre « Actifs » déjà choisi, 7 cartes affichées (`grid-item` ×7, `product-item-id-#--overlay-link` ×7), 0 lue. Le comptage voyait les cartes par leur marqueur ; la lecture les écartait toutes. Cause la plus probable : une carte trouvée par son seul marqueur recevait une adresse sans titre (`/items/<n>`) et, sans titre lisible sur la carte, `parseGrid` l'ignorait.
+- Script `grid` réécrit : tous les éléments d'une même annonce (liens, marqueurs) regroupés par numéro avant lecture ; titre pris sur le lien, puis sur n'importe quel élément de la carte, puis sur la photo ; le numéro est renvoyé à part (`id`) ; erreur éventuelle renvoyée (`error`) au lieu d'un résultat vide.
+- `parseGrid` : numéro pris dans le lien, sinon dans `id` ; adresse reconstruite si le lien est illisible ; carte sans titre gardée avec « Annonce Vinted n° … » (le contrôle n'a besoin que du numéro ; le titre provisoire n'est posé que sur une fiche créée par l'import).
+- Si rien n'est lu malgré tout, le journal note la forme de la lecture (nombre de cartes, erreur, adresse masquée, longueur du titre et du texte de photo des deux premières cartes), sans titre ni prix.
+- Vérifié sur des pages de synthèse (jsdom) : avec lien et titre, sans lien, sans lien ni texte, lien sans titre. Pas encore sur la vraie page.
+- Test : `gridKeepsCardsWithoutLinkOrTitle`.

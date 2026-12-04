@@ -49,10 +49,13 @@ object PageImport {
         val result = LinkedHashMap<Long, ImportedListing>()
         for (i in 0 until items.length()) {
             val o = items.optJSONObject(i) ?: continue
-            val url = o.optString("url").substringBefore('?')
-            val id = VintedLinks.itemId(url) ?: continue
+            val raw = o.optString("url").substringBefore('?')
+            // Numéro pris dans le lien ; à défaut, celui du marqueur de la carte (lien absent ou illisible).
+            val id = VintedLinks.itemId(raw) ?: o.optString("id").takeIf { it.matches(Regex("""\d{1,15}""")) }?.toLongOrNull() ?: continue
             if (result.containsKey(id)) continue
-            val title = cleanTitle(o.optString("title")) ?: VintedLinks.titleFromUrl(url) ?: continue
+            val url = if (VintedLinks.itemId(raw) == id) raw else "https://www.vinted.fr/items/$id"
+            // Une carte sans titre lisible reste comptée (contrôle des annonces) avec un titre provisoire.
+            val title = cleanTitle(o.optString("title")) ?: VintedLinks.titleFromUrl(url) ?: "Annonce Vinted n° $id"
             result[id] = ImportedListing(
                 itemId = id,
                 url = url,

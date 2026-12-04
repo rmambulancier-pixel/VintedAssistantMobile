@@ -114,10 +114,19 @@ internal suspend fun readActive(web: WebView, trace: org.json.JSONObject): List<
     val shown = waitForItems(web)
     trace.put("shown", shown)
     if (shown > 0) scrollToEnd(web)
-    val grid = readGrid(web)
+    val raw = web.evalJs(VintedPageScripts.grid)
+    val grid = raw?.let { runCatching { PageImport.parseGrid(it) }.getOrNull() }.orEmpty()
     trace.put("read", grid.size).put("soldBadges", grid.count { it.soldBadge })
     val active = grid.filter { !it.soldBadge }
     if (active.isEmpty()) {
+        // Forme de la lecture (cartes trouvées, erreur du script, adresses masquées) : aucun titre ni prix.
+        trace.put("grid", raw?.let { r ->
+            runCatching {
+                val o = org.json.JSONObject(r)
+                org.json.JSONObject().put("cards", o.optJSONArray("items")?.length() ?: 0)
+                    .put("error", o.optString("error")).put("sample", o.optJSONArray("sample"))
+            }.getOrNull()
+        } ?: "aucune réponse du script")
         web.evalJs(VintedPageScripts.dressingProbe)?.let { runCatching { trace.put("probe", org.json.JSONObject(it)) } }
         return null
     }

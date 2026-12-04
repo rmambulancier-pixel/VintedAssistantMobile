@@ -592,31 +592,45 @@ object VintedPageScripts {
         })();
     """.trimIndent()
 
-    /** Dressing : relève chaque annonce affichée (lien, titre, prix, favoris, vues, première photo). */
+    /**
+     * Dressing : relève chaque annonce affichée (lien, titre, prix, favoris, vues, première photo). Chaque carte est
+     * repérée par son numéro d'annonce, pris dans un lien « /items/… » ou dans un marqueur « product-item-id-… » ;
+     * tous les éléments d'une même annonce sont regroupés avant lecture. En cas d'erreur, « error » la décrit, et
+     * « sample » donne la forme des deux premières cartes (adresse masquée, longueurs) sans aucun texte.
+     */
     val grid: String = """
         (function(){
-          const out={items:[]};const seen={};
-          // Cartes repérées par leur lien vers l'annonce, ou à défaut par leur marqueur « product-item-id-… ».
-          const cards=Array.from(document.querySelectorAll('a[href*="/items/"]')).map(a=>({a,id:(a.href.match(/\/items\/(\d+)/)||[])[1],href:a.href}));
-          Array.from(document.querySelectorAll('[data-testid*="product-item-id-"]')).forEach(e=>{
-            const m=(e.getAttribute('data-testid')||'').match(/product-item-id-(\d+)/);
-            if(m)cards.push({a:e,id:m[1],href:location.origin+'/items/'+m[1]});
-          });
-          cards.forEach(c=>{
-            const a=c.a;if(!c.id||seen[c.id])return;seen[c.id]=1;
-            let card=a;
-            for(let i=0;i<6&&card.parentElement;i++){if(/\d+[,.]\d{2}\s?€/.test(card.innerText||''))break;card=card.parentElement;}
-            const text=card.innerText||'';
-            const img=card.querySelector('img');
-            out.items.push({url:c.href,
-              title:a.getAttribute('title')||a.getAttribute('aria-label')||(img&&img.alt)||'',
-              price:(text.match(/\d+[,.]\d{2}\s?€/)||[''])[0],
-              favorites:(text.match(/(\d+)\s*favori/i)||['',''])[1],
-              views:(text.match(/(\d+)\s*vue/i)||['',''])[1],
-              // Badge « Vendu » sur la carte (élément dont le texte est exactement « Vendu »).
-              sold:Array.from(card.querySelectorAll('*')).some(e=>e.children.length===0&&/^vendu$/i.test((e.textContent||'').trim())),
-              image:img?(img.currentSrc||img.src||''):''});
-          });
+          const out={items:[],sample:[],error:''};
+          try{
+            const idOf=s=>(String(s||'').match(/\/items\/(\d+)/)||[])[1];
+            const by={};const order=[];
+            const add=(id,el)=>{if(!id)return;if(!by[id]){by[id]=[];order.push(id);}by[id].push(el);};
+            document.querySelectorAll('a[href*="/items/"]').forEach(a=>add(idOf(a.getAttribute('href'))||idOf(a.href),a));
+            document.querySelectorAll('[data-testid*="product-item-id-"]').forEach(e=>{
+              const m=(e.getAttribute('data-testid')||'').match(/product-item-id-(\d+)/);if(m)add(m[1],e);
+            });
+            const priced=e=>/\d+[,.]\d{2}\s?€/.test(e.innerText||e.textContent||'');
+            order.forEach(id=>{
+              const els=by[id];
+              let card=els.find(e=>e.getAttribute('data-testid')==='product-item-id-'+id)||els[0];
+              for(let i=0;i<6&&card.parentElement&&!priced(card);i++)card=card.parentElement;
+              const link=els.find(e=>e.tagName==='A'&&(idOf(e.getAttribute('href'))||idOf(e.href))===id)||card.querySelector('a[href*="/items/'+id+'"]');
+              const img=card.querySelector('img');
+              const named=[link].concat(els).filter(Boolean).map(e=>e.getAttribute('title')||e.getAttribute('aria-label')||'').find(t=>t.trim().length>1)||'';
+              const text=card.innerText||card.textContent||'';
+              const item={id:id,url:link?link.href:(location.origin+'/items/'+id),
+                title:named||(img&&img.alt)||'',
+                price:(text.match(/\d+[,.]\d{2}\s?€/)||[''])[0],
+                favorites:(text.match(/(\d+)\s*favori/i)||['',''])[1],
+                views:(text.match(/(\d+)\s*vue/i)||['',''])[1],
+                // Badge « Vendu » sur la carte (élément dont le texte est exactement « Vendu »).
+                sold:Array.from(card.querySelectorAll('*')).some(e=>e.children.length===0&&/^vendu$/i.test((e.textContent||'').trim())),
+                image:img?(img.currentSrc||img.src||''):''};
+              out.items.push(item);
+              if(out.sample.length<2)out.sample.push({url:String(item.url).split('?')[0].replace(/\d+/g,'#').replace(/#-[^/#]+/,'#-slug'),
+                link:link?link.tagName:'',titleLen:named.length,altLen:img?(img.alt||'').length:-1,price:!!item.price});
+            });
+          }catch(e){out.error=String(e&&e.message||e).slice(0,200);}
           return JSON.stringify(out);
         })();
     """.trimIndent()

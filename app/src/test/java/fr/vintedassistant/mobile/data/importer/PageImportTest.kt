@@ -40,6 +40,24 @@ class PageImportTest {
     }
 
     @Test
+    fun gridKeepsCardsWithoutLinkOrTitle() {
+        val json = gridJson(
+            // Carte repérée par son seul marqueur : adresse sans titre, aucun texte lisible.
+            JSONObject().put("id", "10879315585").put("url", "https://www.vinted.fr/items/10879315585").put("title", "").put("price", "6,00 €"),
+            // Adresse illisible : le numéro du marqueur sert, l'adresse est reconstruite.
+            JSONObject().put("id", "333").put("url", "javascript:void(0)").put("title", "Collier perlé, marque: X"),
+            // Numéro invalide : ignoré.
+            JSONObject().put("id", "abc").put("url", ""),
+        )
+        val items = PageImport.parseGrid(json)
+        assertEquals(listOf(10879315585L, 333L), items.map { it.itemId })
+        assertEquals("Annonce Vinted n° 10879315585", items[0].title)
+        assertEquals(600L, items[0].priceCents)
+        assertEquals("https://www.vinted.fr/items/333", items[1].url)
+        assertEquals("Collier perlé", items[1].title)
+    }
+
+    @Test
     fun itemPageReadsDetailsAndFiltersImages() {
         val json = JSONObject()
             .put("url", "https://www.vinted.fr/items/222-bracelet-dore")
