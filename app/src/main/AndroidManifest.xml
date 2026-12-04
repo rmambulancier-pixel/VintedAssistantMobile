@@ -10,6 +10,9 @@
         <package android:name="fr.vinted" />
         <package android:name="fr.leboncoin" />
         <package android:name="com.ebay.mobile" />
+        <!-- MoneyPilot (comptes du foyer) : échange local, voir docs/echange-moneypilot.md. -->
+        <package android:name="app.moneypilot" />
+        <provider android:authorities="app.moneypilot.echange" />
     </queries>
 
     <application
@@ -69,6 +72,12 @@
         <receiver
             android:name=".notifications.CopyReplyReceiver"
             android:exported="false" />
+
+        <!-- Échange avec MoneyPilot : lisible par MoneyPilot seul (paquet et certificat vérifiés dans le code), lecture seule. -->
+        <provider
+            android:name=".exchange.EchangeProvider"
+            android:authorities="fr.vintedassistant.mobile.echange"
+            android:exported="true" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

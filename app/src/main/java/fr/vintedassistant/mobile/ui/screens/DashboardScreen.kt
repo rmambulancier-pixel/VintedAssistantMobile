@@ -137,6 +137,7 @@ fun DashboardScreen(
         }
         item { fr.vintedassistant.mobile.ui.GreetingHeader(now, toShip = sales.count { it.shippingStatus == fr.vintedassistant.mobile.domain.ShippingStatus.TO_SHIP }) }
         item { HeroCard(stats, monthlyGoalEuros, sales, now) }
+        item { MoneyPilotCard(sales) }
         item { RemovalsCard(onOpenArticle) }
         item { StaleListingsCard(onOpenArticle) }
         // Gagner plus : l'argent qui dort hors vitrine, en une ligne, et l'accès aux quatre leviers.

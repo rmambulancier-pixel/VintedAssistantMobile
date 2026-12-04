@@ -958,3 +958,16 @@ Trois options dans Réglages › eBay › Automatismes eBay, désactivées par d
 - Plan de republication Vinted (écran, rappel quotidien, point du matin) : seulement les fiches en ligne sur Vinted (`RepublishPlanner.plan(listings = …)`). Avant, toute fiche « En ligne » y entrait, y compris celles seulement sur eBay ou Leboncoin.
 - Baisses de prix suggérées : seulement les fiches en ligne sur au moins une plateforme ; les fiches « En ligne » sans aucune annonce sont listées à part (numéros). Appliquer une baisse change aussi le prix de l'annonce eBay (`EbayService.changePrice`, une fois par annonce groupée, donc pour toutes ses pièces) ; le message dit sur quelles autres plateformes changer le prix à la main.
 - Test : `planOnlyRepublishesFichesOnVinted`.
+
+## Échange avec MoneyPilot (branche dev/echange-moneypilot, 5 décembre 2026)
+
+- Contrat : `docs/echange-moneypilot.md`, identique dans le dépôt MoneyPilot. Deux fournisseurs de contenu en lecture
+  seule, sur le téléphone : Étal publie `activite` (ventes non annulées, commandes, fournitures, stock ; ni titres ni
+  acheteurs), MoneyPilot publie `banque` (virements des plateformes, achats pour la revente) une fois l'échange
+  accepté dans MoneyPilot. Chaque côté vérifie le paquet et le certificat SHA-256 de l'appelant.
+- `exchange/MoneyPilotExchange.kt` : document, lecture, bilan (virements du mois, ventes pas encore virées, achats de
+  stock payés mais absents d'Étal, écarts de change sur les commandes). Carte « Banque (MoneyPilot) » sur le tableau
+  de bord, masquée si MoneyPilot n'est pas installé.
+- Tests JVM : `MoneyPilotExchangeTest` (3).
+- Point d'attention : la clé de signature est dans ce dépôt public ; MoneyPilot fait confiance à son empreinte.
+  À remplacer par une clé privée (rotation `apksigner --lineage`) quand ce sera possible.
