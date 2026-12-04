@@ -39,6 +39,13 @@ object StaleListings {
         else -> "Changez le prix sur la plateforme, puis notez-le ici."
     }
 
+    /**
+     * Clé de suivi d'une annonce (« Plus tard », dernière baisse) : une annonce eBay groupée se suit par son SKU, pour
+     * que toutes ses pièces partagent la même date ; les autres, par plateforme et fiche.
+     */
+    fun markKey(l: PlatformListing): String =
+        if (SalePlatform.of(l.platform) == SalePlatform.EBAY && l.sku.isNotBlank()) "eBay:${l.sku}" else "${l.platform}:${l.articleId}"
+
     /** [since] : date de départ par annonce (publication, ou dernière action notée), par identifiant de ligne. */
     fun find(articles: List<Article>, listings: List<PlatformListing>, now: Long, since: (PlatformListing) -> Long = { it.publishedAt }): List<Item> {
         val byId = articles.associateBy { it.id }

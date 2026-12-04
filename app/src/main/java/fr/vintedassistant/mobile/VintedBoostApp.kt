@@ -25,7 +25,10 @@ class VintedBoostApp : Application() {
         watchWidget()
         // eBay : synchronisation régulière, et immédiate après une vente enregistrée ailleurs.
         container.articleRepository.onSaleRecorded = { fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.now(this) }
-        if (container.ebay.vault.connected) fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.schedule(this)
+        if (container.ebay.vault.connected) {
+            fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.schedule(this)
+            fr.vintedassistant.mobile.data.ebay.EbayAutopilotWorker.schedule(this)
+        }
     }
 
     /** Le widget suit les données : une vente, un colis déposé, une fiche publiée le mettent à jour (2 s après). */

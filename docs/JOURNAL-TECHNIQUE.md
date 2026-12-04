@@ -899,3 +899,11 @@ Corrections :
 - Sauvegarde Android vers le compte Google (`data_extraction_rules.xml`, `backup_rules.xml`) : base (fiches, ventes, achats, registres) et réglages, sous la limite de 25 Mo. Exclus : clés eBay (`ebay.xml`, chiffrées par une clé du téléphone, illisibles ailleurs), état des tâches WorkManager, date de la dernière sauvegarde ZIP. Les photos restent dans la sauvegarde ZIP. Transfert d'appareil à appareil : tout sauf les clés eBay.
 - Caractères BOM littéraux remplacés par `﻿` (même résultat, lint propre sur ce point).
 - Test : `AutoBackupTest`.
+
+## 1.34.0 (4 décembre 2026) : automatismes eBay
+
+Trois options dans Réglages › eBay › Automatismes eBay, désactivées par défaut ; activées, elles agissent seules une fois par jour (`EbayAutopilotWorker`, réseau requis) ou sur « Lancer maintenant », et une notification résume le passage. Uniquement des fonctions officielles d'eBay.
+- Offres aux acheteurs intéressés (API Negotiation, marché EBAY_FR pris en charge) : `find_eligible_items` (favoris, panier abandonné), puis `send_offer_to_interested_buyers` par annonce, prix à virgule décimale, offre de 2 jours (durée imposée en France), message court sans HTML. Prix : la baisse habituelle (`StaleListings.suggest`, environ −10 %), jamais sous le plancher ni sous le coût le plus élevé du groupe + 1 €, au moins 5 % sous le prix (minimum eBay). Une fois par semaine au plus par annonce ; refus attendus d'eBay (150011 à 150023 : plus d'acheteur intéressé, négociation en cours…) notés sans alerte.
+- Baisse des prix qui stagnent : mêmes règles que la carte de l'Accueil (21 jours, −10 %, plancher, coût + 1 €), date de baisse partagée par toutes les pièces d'une annonce groupée (`StaleListings.markKey` : « eBay:SKU »).
+- Publication des fiches complètes : `EbayBulk.plan`, ajout à l'annonce du modèle s'il en a une, sinon catégorie et caractéristiques préparées (`EbayService.prepare`, partagé avec l'écran « Tout sur eBay ») ; fiches à préciser comptées « à compléter » ; arrêt sur limite de vente.
+- Tests : `EbayAutopilotTest`. Les appels à l'API Negotiation n'ont pas encore tourné sur le vrai compte : premier passage à surveiller.

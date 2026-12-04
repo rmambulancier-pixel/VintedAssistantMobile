@@ -96,6 +96,9 @@ object Ebay {
 
     fun price(cents: Long): String = (cents / 100).toString() + "." + (cents % 100).toString().padStart(2, '0')
 
+    /** Prix pour l'API Negotiation : virgule décimale exigée en France. */
+    fun priceComma(cents: Long): String = price(cents).replace('.', ',')
+
     /** Titre eBay (80 caractères au plus, coupé au mot). */
     fun title(a: Article): String = LeboncoinAd.shorten(a.title, TITLE_MAX)
 

@@ -1,0 +1,72 @@
+package fr.vintedassistant.mobile.domain
+
+/**
+ * Automatismes eBay, tous facultatifs et désactivés tant que l'utilisateur ne les active pas : offres aux acheteurs
+ * intéressés, baisse des prix qui stagnent, publication des fiches complètes. Rien que des fonctions officielles
+ * d'eBay (Negotiation API, Inventory API). Ici, les décisions sans réseau, testées à part.
+ */
+object EbayAutopilot {
+    /** Une offre par annonce au plus une fois par semaine (l'offre eBay dure 2 jours en France). */
+    const val OFFER_EVERY_DAYS = 7
+
+    /** Identifiant d'annonce eBay tiré du lien (« …/itm/123456789012 » ou « …/itm/titre/123456789012 »). */
+    fun listingIdOf(url: String): String? = Regex("""/itm/(?:[^/?#]+/)?(\d{9,})""").find(url)?.groupValues?.get(1)
+
+    data class OfferPlan(val listingId: String, val sku: String, val articleId: Long, val title: String, val priceCents: Long, val offerCents: Long)
+
+    /**
+     * Offres à envoyer : annonces signalées par eBay comme ayant des acheteurs intéressés (favoris, panier
+     * abandonné), connues d'Étal, sans offre depuis [OFFER_EVERY_DAYS] jours. Prix de l'offre : la baisse habituelle
+     * (environ 10 %), jamais sous le plancher ni sous le coût le plus élevé du groupe plus 1 €, et au moins 5 % sous le
+     * prix affiché (minimum exigé par eBay).
+     */
+    fun offers(eligible: List<String>, articles: List<Article>, rows: List<PlatformListing>, lastOffer: (String) -> Long, now: Long): List<OfferPlan> {
+        val byId = articles.associateBy { it.id }
+        val live = rows.filter { it.live && SalePlatform.of(it.platform) == SalePlatform.EBAY }
+        return eligible.distinct().mapNotNull { lid ->
+            val group = live.filter { listingIdOf(it.url) == lid }
+            if (group.isEmpty() || now - lastOffer(lid) < OFFER_EVERY_DAYS * DAY_MS) return@mapNotNull null
+            val pieces = group.mapNotNull { byId[it.articleId] }.filter { it.status != ArticleStatus.SOLD }
+            if (pieces.isEmpty()) return@mapNotNull null
+            val price = group.firstNotNullOfOrNull { it.priceCents } ?: pieces.first().priceCents
+            val offer = StaleListings.suggest(price, pieces.maxOf { it.costCents }, pieces.mapNotNull { it.floorPriceCents }.maxOrNull())
+                ?: return@mapNotNull null
+            if (offer * 100 > price * 95) return@mapNotNull null
+            OfferPlan(lid, group.first().sku, pieces.first().id, pieces.first().title, price, offer)
+        }
+    }
+
+    /** Message joint à l'offre (texte simple, sans HTML, 2 000 caractères au plus). */
+    fun message(offerCents: Long): String =
+        "Bonjour, ce bijou vous intéresse : je vous le propose à ${Money.formatEuros(offerCents)} pendant 2 jours. " +
+            "Envoi soigné sous pochette à bulles."
+
+    /** Annonces eBay qui stagnent et peuvent baisser (même règle que la carte de l'Accueil). */
+    fun drops(articles: List<Article>, rows: List<PlatformListing>, now: Long, since: (PlatformListing) -> Long): List<StaleListings.Item> =
+        StaleListings.find(articles, rows.filter { SalePlatform.of(it.platform) == SalePlatform.EBAY }, now, since)
+            .filter { it.suggestedCents != null }
+
+    /** Compte rendu d'un passage, en phrases courtes ; vide si rien ne s'est passé. */
+    data class Report(
+        val offers: Int = 0,
+        val offerBuyers: Int = 0,
+        val drops: List<String> = emptyList(),
+        val published: Int = 0,
+        val added: Int = 0,
+        val toComplete: Int = 0,
+        val errors: List<String> = emptyList(),
+        val limitReached: Boolean = false,
+    ) {
+        val isEmpty: Boolean get() = offers == 0 && drops.isEmpty() && published == 0 && added == 0 && toComplete == 0 && errors.isEmpty()
+
+        fun lines(): List<String> = buildList {
+            if (offers > 0) add("$offers offre(s) envoyée(s)" + (if (offerBuyers > 0) " à $offerBuyers acheteur(s) intéressé(s)" else "") + ".")
+            if (drops.isNotEmpty()) add("${drops.size} prix baissé(s) : " + drops.joinToString(" ; ") + ".")
+            if (published > 0) add("$published annonce(s) publiée(s).")
+            if (added > 0) add("$added pièce(s) ajoutée(s) à des annonces existantes.")
+            if (toComplete > 0) add("$toComplete fiche(s) à compléter avant publication (Stock › Tout sur eBay).")
+            if (limitReached) add("Limite de vente eBay atteinte : la suite attend.")
+            errors.take(3).forEach { add(it) }
+        }
+    }
+}

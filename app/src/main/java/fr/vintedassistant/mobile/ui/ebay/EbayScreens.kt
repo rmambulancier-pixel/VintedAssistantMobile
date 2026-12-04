@@ -30,6 +30,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -190,7 +191,74 @@ fun EbaySettingsSection(onMessage: (String) -> Unit) {
         OutlinedButton(onClick = { run("Synchronisation…") { onMessage(service.sync()) } }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) {
             Text("Synchroniser maintenant")
         }
+        if (vault.ready) EbayAutopilotSection(busy == null) { label, block -> run(label, block) }
     }
+}
+
+/**
+ * Automatismes eBay : trois interrupteurs, désactivés par défaut. Activés, ils agissent seuls une fois par jour et
+ * une notification résume ce qui a été fait ; « Lancer maintenant » fait le passage tout de suite.
+ */
+@Composable
+private fun EbayAutopilotSection(enabled: Boolean, run: (String, suspend () -> Unit) -> Unit) {
+    val context = LocalContext.current
+    val service = remember { context.container().ebay }
+    var tick by remember { mutableStateOf(0) }
+    @Suppress("UNUSED_EXPRESSION") tick
+    val format = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, java.util.Locale.FRANCE) }
+    SectionTitle("Automatismes eBay")
+    Text(
+        "Désactivés par défaut. Activés, ils agissent seuls une fois par jour avec les fonctions officielles d'eBay ; " +
+            "une notification résume ce qui a été fait.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    val options = listOf(
+        Triple(fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.OFFERS, "Offres aux acheteurs intéressés",
+            "Une offre à environ −10 % (2 jours) aux personnes qui ont mis l'annonce en favori ou au panier ; une fois par semaine au plus par annonce, jamais sous ton coût + 1 €."),
+        Triple(fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.DROPS, "Baisse des prix qui stagnent",
+            "Après 21 jours sans vente, environ −10 % ; puis de nouveau 21 jours plus tard s'il le faut. Jamais sous le prix plancher de la fiche ni sous le coût + 1 €."),
+        Triple(fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.PUBLISH, "Publication des fiches complètes",
+            "Les fiches avec photos et prix partent sur eBay (ou rejoignent l'annonce de leur modèle). Celles dont eBay demande une précision restent à compléter dans « Tout sur eBay »."),
+    )
+    options.forEach { (key, title, hint) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(
+                checked = fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.isOn(context, key),
+                onCheckedChange = { on ->
+                    fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.set(context, key, on)
+                    if (on) fr.vintedassistant.mobile.data.ebay.EbayAutopilotWorker.schedule(context)
+                    tick++
+                },
+            )
+        }
+    }
+    fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.lastReport(context)?.let { (at, text) ->
+        Text("Dernier passage, ${format.format(java.util.Date(at))} :\n$text", style = MaterialTheme.typography.bodySmall)
+    }
+    OutlinedButton(
+        onClick = {
+            run("Passage des automatismes…") {
+                val c = context
+                val report = service.autopilot(
+                    offers = fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.isOn(c, fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.OFFERS),
+                    drops = fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.isOn(c, fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.DROPS),
+                    publish = fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.isOn(c, fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.PUBLISH),
+                    lastOffer = { fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.lastOffer(c, it) },
+                    markOffer = { id, at -> fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.markOffer(c, id, at) },
+                    staleSince = { fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.staleSince(c, it) },
+                    markDrop = { l, at -> fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.markDrop(c, l, at) },
+                )
+                fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.saveReport(c, report.lines().joinToString("\n").ifBlank { "Rien à faire pour l'instant." })
+                tick++
+            }
+        },
+        enabled = enabled && fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.anyOn(context),
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("Lancer maintenant") }
 }
 
 /** Page de consentement eBay : l'utilisateur s'y connecte lui-même ; le code d'autorisation est récupéré au retour. */

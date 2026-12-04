@@ -103,7 +103,6 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
         lines.clear()
         lines.addAll(groups.map { Line(it, EbayBulk.elsewhere(it, listings)) })
         loaded = true
-        val aspectCache = mutableMapOf<String, List<Ebay.Aspect>>()
         for (g in groups) {
             val lead = g.lead
             // Modèle déjà en vente sur eBay : ses nouvelles pièces rejoignent l'annonce existante.
@@ -112,15 +111,14 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
                 continue
             }
             try {
-                val query = lead.title.split(Regex("\\s+")).take(6).joinToString(" ")
-                val category = service.client.categories(query).firstOrNull()
+                val prepared = service.prepare(lead)
+                val category = prepared.category
                 if (category == null) {
                     update(lead.id) { it.copy(step = Step.MISSING, message = "Aucune catégorie proposée par eBay pour ce titre.", selected = false) }
                     continue
                 }
-                val aspects = aspectCache.getOrPut(category.id) { service.client.aspects(category.id) }
-                val values = aspects.mapNotNull { a -> Ebay.guess(a, lead)?.let { a.name to it } }.toMap()
-                val missing = EbayBulk.missing(aspects, values)
+                val values = prepared.values
+                val missing = prepared.missing
                 update(lead.id) {
                     it.copy(
                         step = if (missing.isEmpty()) Step.READY else Step.MISSING, category = category, values = values,

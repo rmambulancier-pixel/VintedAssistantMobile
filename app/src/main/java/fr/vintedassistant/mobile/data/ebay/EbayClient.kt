@@ -245,6 +245,35 @@ class EbayClient(private val vault: EbayVault, private val clock: () -> Long = S
         if (r.code !in 200..299) fail(r, "Changement de prix")
     }
 
+    // ---------- Offres aux acheteurs intéressés (Negotiation API) ----------
+
+    /** Annonces qui ont des acheteurs intéressés (favoris, panier abandonné) : identifiants d'annonce eBay. */
+    suspend fun eligibleListings(): List<String> {
+        val out = mutableListOf<String>()
+        var offset = 0
+        while (offset < 2_000) {
+            val r = call("GET", "${Ebay.API}/sell/negotiation/v1/find_eligible_items?limit=200&offset=$offset", userToken())
+            if (r.code == 204 || r.body.isBlank()) break
+            if (r.code !in 200..299) fail(r, "Acheteurs intéressés")
+            val o = JSONObject(r.body)
+            val arr = o.optJSONArray("eligibleItems") ?: break
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.optString("listingId")?.takeIf { it.isNotBlank() }?.let(out::add)
+            offset += 200
+            if (arr.length() == 0 || offset >= o.optInt("total", 0)) break
+        }
+        return out
+    }
+
+    /** Offre à prix réduit envoyée aux acheteurs intéressés par l'annonce ; renvoie le nombre d'offres créées. */
+    suspend fun sendOffer(listingId: String, priceCents: Long, message: String): Int {
+        val body = JSONObject().put("allowCounterOffer", false).put("message", message.take(2_000))
+            .put("offeredItems", JSONArray().put(JSONObject().put("listingId", listingId).put("quantity", 1)
+                .put("price", JSONObject().put("value", Ebay.priceComma(priceCents)).put("currency", "EUR"))))
+        val r = call("POST", "${Ebay.API}/sell/negotiation/v1/send_offer_to_interested_buyers", userToken(), body.toString())
+        if (r.code !in 200..299) fail(r, "Offre aux acheteurs intéressés")
+        return runCatching { JSONObject(r.body).optJSONArray("offers")?.length() ?: 0 }.getOrDefault(0)
+    }
+
     // ---------- Commandes ----------
 
     suspend fun orders(sinceMs: Long): List<Ebay.OrderLine> {

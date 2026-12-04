@@ -116,6 +116,107 @@ class EbayService(
         return merges.size
     }
 
+    /** Catégorie et caractéristiques trouvées pour une annonce à créer ; [missing] vide : publiable telle quelle. */
+    data class Prepared(val category: Ebay.Category?, val values: Map<String, String>, val missing: List<String>)
+
+    private val aspectCache = mutableMapOf<String, List<Ebay.Aspect>>()
+
+    /** Catégorie proposée par eBay pour le titre, caractéristiques devinées d'après la fiche. */
+    suspend fun prepare(lead: Article): Prepared {
+        val query = lead.title.split(Regex("\\s+")).take(6).joinToString(" ")
+        val category = retrying { client.categories(query) }.firstOrNull() ?: return Prepared(null, emptyMap(), listOf("catégorie"))
+        val aspects = aspectCache[category.id] ?: retrying { client.aspects(category.id) }.also { aspectCache[category.id] = it }
+        val values = aspects.mapNotNull { a -> Ebay.guess(a, lead)?.let { a.name to it } }.toMap()
+        return Prepared(category, values, fr.vintedassistant.mobile.domain.EbayBulk.missing(aspects, values))
+    }
+
+    /** Publie une annonce prévue : ajout à l'annonce existante du modèle, ou nouvelle annonce préparée. */
+    suspend fun publishGroup(group: fr.vintedassistant.mobile.domain.EbayBulk.Group, prepared: Prepared?, priceCents: Long = group.priceCents): String {
+        group.existingSku?.let { return addPieces(it, group.pieces) }
+        val p = prepared ?: prepare(group.lead)
+        val category = p.category ?: throw EbayException("Aucune catégorie proposée par eBay pour ce titre.")
+        if (p.missing.isNotEmpty()) throw EbayException("Caractéristiques à compléter : ${p.missing.joinToString(", ")}.")
+        val lead = group.lead
+        return publish(Draft(
+            lead = lead, group = group.members, title = Ebay.title(lead),
+            descriptionHtml = Ebay.description(lead, lead.description.trim()),
+            categoryId = category.id, aspects = p.values, priceCents = priceCents,
+        )) {}
+    }
+
+    /**
+     * Passage des automatismes activés (dans cet ordre) : offres aux acheteurs intéressés, baisse des prix qui
+     * stagnent, publication des fiches complètes. Chaque action est une fonction officielle d'eBay ; une erreur sur
+     * une annonce n'arrête pas les autres, une limite de vente arrête la publication.
+     */
+    suspend fun autopilot(
+        offers: Boolean, drops: Boolean, publish: Boolean,
+        lastOffer: (String) -> Long, markOffer: (String, Long) -> Unit,
+        staleSince: (fr.vintedassistant.mobile.domain.PlatformListing) -> Long, markDrop: (fr.vintedassistant.mobile.domain.PlatformListing, Long) -> Unit,
+    ): fr.vintedassistant.mobile.domain.EbayAutopilot.Report {
+        if (!vault.ready) return fr.vintedassistant.mobile.domain.EbayAutopilot.Report(errors = listOf("eBay n'est pas prêt (Réglages › eBay)."))
+        val now = clock()
+        val errors = mutableListOf<String>()
+        var offerCount = 0
+        var buyers = 0
+        val dropped = mutableListOf<String>()
+        var published = 0
+        var added = 0
+        var toComplete = 0
+        var limit = false
+        if (offers) {
+            val articles = repository.articles.first()
+            val plans = runCatching { client.eligibleListings() }
+                .onFailure { errors += "Offres : ${it.message}" }.getOrDefault(emptyList())
+                .let { fr.vintedassistant.mobile.domain.EbayAutopilot.offers(it, articles, repository.ebayRows(), lastOffer, now) }
+            for (p in plans) {
+                try {
+                    buyers += client.sendOffer(p.listingId, p.offerCents, fr.vintedassistant.mobile.domain.EbayAutopilot.message(p.offerCents))
+                    offerCount++
+                    markOffer(p.listingId, now)
+                } catch (e: EbayException) {
+                    // Offre déjà en cours, plus d'acheteur intéressé… : on réessaiera dans une semaine.
+                    markOffer(p.listingId, now)
+                    if (!Regex("1500(1[1-9]|2[0-3])").containsMatchIn(e.message.orEmpty())) errors += "Offre « ${p.title.take(40)} » : ${e.message}"
+                }
+            }
+        }
+        if (drops) {
+            val articles = repository.articles.first()
+            for (item in fr.vintedassistant.mobile.domain.EbayAutopilot.drops(articles, repository.platformListings.first(), now, staleSince)) {
+                val target = item.suggestedCents ?: continue
+                try {
+                    changePrice(item.article.id, target)
+                    markDrop(item.listing, now)
+                    dropped += "${item.article.title.take(30)} ${fr.vintedassistant.mobile.domain.Money.formatEuros(item.priceCents)} → ${fr.vintedassistant.mobile.domain.Money.formatEuros(target)}"
+                } catch (e: Exception) {
+                    errors += "Baisse « ${item.article.title.take(40)} » : ${e.message}"
+                }
+            }
+        }
+        if (publish) {
+            val groups = fr.vintedassistant.mobile.domain.EbayBulk.plan(repository.articles.first(), repository.platformListings.first())
+            for (g in groups) {
+                if (limit) break
+                try {
+                    if (g.existingSku != null) {
+                        addPieces(g.existingSku, g.pieces)
+                        added += g.quantity
+                        continue
+                    }
+                    val p = prepare(g.lead)
+                    if (p.category == null || p.missing.isNotEmpty()) { toComplete++; continue }
+                    publishGroup(g, p)
+                    published++
+                } catch (e: Exception) {
+                    if (fr.vintedassistant.mobile.domain.EbayBulk.isLimit(e.message)) limit = true
+                    else errors += "Publication « ${g.lead.title.take(40)} » : ${Ebay.explain(e.message) ?: e.message}"
+                }
+            }
+        }
+        return fr.vintedassistant.mobile.domain.EbayAutopilot.Report(offerCount, buyers, dropped, published, added, toComplete, errors, limit)
+    }
+
     /** Erreur passagère d'eBay (500, erreur système 25001) : deux nouveaux essais, après 2 puis 6 secondes. */
     private suspend fun <T> retrying(block: suspend () -> T): T {
         var wait = 2_000L

@@ -32,7 +32,7 @@ import fr.vintedassistant.mobile.ui.container
 import kotlinx.coroutines.launch
 
 /** « Plus tard » : l'annonce sort de la liste pendant une semaine (date gardée sur ce téléphone). */
-private fun snoozes(context: Context) = context.getSharedPreferences("stale_listings", Context.MODE_PRIVATE)
+fun snoozes(context: Context): android.content.SharedPreferences = context.getSharedPreferences("stale_listings", Context.MODE_PRIVATE)
 
 /**
  * Accueil : annonces Leboncoin et eBay en ligne depuis longtemps sans vendre, avec une baisse de prix proposée.
@@ -50,7 +50,7 @@ fun StaleListingsCard(onOpenArticle: (Long) -> Unit) {
     val prefs = remember { snoozes(context) }
     @Suppress("UNUSED_EXPRESSION") tick
     val now = System.currentTimeMillis()
-    val items = StaleListings.find(articles, listings, now) { l -> maxOf(l.publishedAt, prefs.getLong("${l.platform}:${l.articleId}", 0)) }
+    val items = StaleListings.find(articles, listings, now) { l -> maxOf(l.publishedAt, prefs.getLong(StaleListings.markKey(l), 0)) }
     if (items.isEmpty()) return
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -76,7 +76,7 @@ fun StaleListingsCard(onOpenArticle: (Long) -> Unit) {
                                 info = runCatching {
                                     if (p == SalePlatform.EBAY) context.container().ebay.changePrice(it.article.id, s)
                                     else repo.setListingPrice(it.article.id, it.listing.platform, s)
-                                    prefs.edit().putLong("${it.listing.platform}:${it.article.id}", System.currentTimeMillis()).apply()
+                                    prefs.edit().putLong(StaleListings.markKey(it.listing), System.currentTimeMillis()).apply()
                                     tick++
                                     if (p == SalePlatform.EBAY) "Prix eBay passé à ${Money.formatEuros(s)}."
                                     else "Prix noté : ${Money.formatEuros(s)}. Pensez à le changer dans l'appli ${p.label}."
@@ -87,7 +87,7 @@ fun StaleListingsCard(onOpenArticle: (Long) -> Unit) {
                     TextButton(onClick = { openSellerApp(context, it.listing.platform) }) { Text("Ouvrir") }
                     TextButton(onClick = { onOpenArticle(it.article.id) }) { Text("Fiche") }
                     TextButton(onClick = {
-                        prefs.edit().putLong("${it.listing.platform}:${it.article.id}", System.currentTimeMillis() - (StaleListings.thresholdDays(p) - 7) * DAY_MS).apply()
+                        prefs.edit().putLong(StaleListings.markKey(it.listing), System.currentTimeMillis() - (StaleListings.thresholdDays(p) - 7) * DAY_MS).apply()
                         tick++
                     }) { Text("Plus tard") }
                 }
