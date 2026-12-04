@@ -13,7 +13,7 @@ import java.net.URLEncoder
 class EbayException(message: String, val code: Int = 0) : Exception(message)
 
 /**
- * Appels à l'API officielle d'eBay (vendeur) : connexion OAuth de l'utilisateur, règles de vente, emplacement,
+ * Appels à l'API officielle d'eBay (vendeur) : connexion OAuth de l'utilisateur, conditions de vente, emplacement,
  * images, catégories, inventaire et offres, commandes. Aucune bibliothèque externe : HttpURLConnection et JSON.
  */
 class EbayClient(private val vault: EbayVault, private val clock: () -> Long = System::currentTimeMillis) {
@@ -125,12 +125,12 @@ class EbayClient(private val vault: EbayVault, private val clock: () -> Long = S
         val programs = call("GET", "${Ebay.API}/sell/account/v1/program/get_opted_in_programs", t)
         if (programs.code == 200 && !programs.body.contains("SELLING_POLICY_MANAGEMENT")) {
             val r = call("POST", "${Ebay.API}/sell/account/v1/program/opt_in", t, """{"programType":"SELLING_POLICY_MANAGEMENT"}""")
-            if (r.code !in 200..299) fail(r, "Activation des règles de vente")
+            if (r.code !in 200..299) fail(r, "Activation des conditions de vente")
         }
         suspend fun list(kind: String, key: String): List<Policy> {
             val r = call("GET", "${Ebay.API}/sell/account/v1/${kind}_policy?marketplace_id=${Ebay.MARKETPLACE}", t)
             if (r.code == 404) return emptyList()
-            if (r.code != 200) fail(r, "Lecture des règles de vente")
+            if (r.code != 200) fail(r, "Lecture des conditions de vente")
             val arr = JSONObject(r.body).optJSONArray(key) ?: JSONArray()
             return (0 until arr.length()).map { i -> arr.getJSONObject(i).let { Policy(it.optString("${kind}PolicyId"), it.optString("name")) } }
         }

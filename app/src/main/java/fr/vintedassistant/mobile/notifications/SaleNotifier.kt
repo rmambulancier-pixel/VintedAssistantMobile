@@ -48,4 +48,34 @@ object SaleNotifier {
             // Permission retirée : la vente reste enregistrée, seule la confirmation manque.
         }
     }
+
+    /** Vente eBay lue par la synchronisation : à expédier, et à retirer des plateformes où la pièce est encore en ligne. */
+    fun notifyEbay(context: Context, articleId: Long, title: String, elsewhere: List<String>) {
+        if (!RepublishReminder.canNotify(context)) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Ventes enregistrées", NotificationManager.IMPORTANCE_DEFAULT),
+            )
+        }
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val pending = PendingIntent.getActivity(
+            context, 5000 + articleId.toInt(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val text = "${title.take(60)} : à expédier." +
+            (if (elsewhere.isNotEmpty()) " Encore en ligne sur ${elsewhere.joinToString(" et ")} : retire-la (Accueil, « À retirer ailleurs »)." else "")
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
+            .setContentTitle("Vendu sur eBay")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(5000 + (articleId % 1000).toInt(), notification)
+        } catch (e: SecurityException) {
+            // Permission retirée : la vente reste enregistrée.
+        }
+    }
 }

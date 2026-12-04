@@ -59,7 +59,7 @@ import fr.vintedassistant.mobile.ui.SectionTitle
 import fr.vintedassistant.mobile.ui.container
 import kotlinx.coroutines.launch
 
-/** Réglages › eBay : clés du compte développeur, connexion, règles de vente, lieu d'expédition, synchronisation. */
+/** Réglages › eBay : clés du compte développeur, connexion, conditions de vente, lieu d'expédition, synchronisation. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EbaySettingsSection(onMessage: (String) -> Unit) {
@@ -85,7 +85,7 @@ fun EbaySettingsSection(onMessage: (String) -> Unit) {
         }
     }
 
-    fun loadPolicies() = run("Lecture des règles de vente…") {
+    fun loadPolicies() = run("Lecture des conditions de vente…") {
         val p = service.client.policies()
         policies = p
         // Une seule règle de chaque sorte : choisie d'office.
@@ -114,7 +114,7 @@ fun EbaySettingsSection(onMessage: (String) -> Unit) {
     val status = when {
         !vault.hasKeys -> "Non configuré"
         !vault.connected -> "Clés enregistrées, compte non connecté"
-        !vault.policiesReady -> "Connecté : choisir les règles de vente"
+        !vault.policiesReady -> "Connecté : choisir les conditions de vente"
         !vault.locationReady -> "Connecté : indiquer le lieu d'expédition"
         else -> "Prêt à publier"
     }
@@ -154,10 +154,13 @@ fun EbaySettingsSection(onMessage: (String) -> Unit) {
     }
 
     if (vault.connected) {
-        SectionTitle("Règles de vente")
-        Text("eBay les exige pour publier : livraison, paiement, retours. Elles se créent sur ebay.fr (Mon eBay › Compte › Préférences de vente).",
+        SectionTitle("Conditions de vente")
+        Text("eBay les exige pour publier : livraison, paiement, retours. Elles se créent sur ebay.fr, dans le Gestionnaire des conditions de vente.",
             style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { loadPolicies() }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) { Text("Lire mes règles de vente") }
+        OutlinedButton(onClick = { openEbay(context, "https://www.ebay.fr/bp/manage") }, modifier = Modifier.fillMaxWidth()) {
+            Text("Ouvrir mes conditions de vente sur ebay.fr")
+        }
+        OutlinedButton(onClick = { loadPolicies() }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) { Text("Lire mes conditions de vente") }
         policies?.let { p ->
             @Composable
             fun pick(label: String, list: List<EbayClient.Policy>, current: String, set: (String) -> Unit) {

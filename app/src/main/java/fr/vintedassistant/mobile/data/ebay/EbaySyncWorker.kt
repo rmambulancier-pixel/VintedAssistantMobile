@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import fr.vintedassistant.mobile.VintedBoostApp
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 
 /**
  * Synchronisation eBay en arrière-plan (toutes les 30 minutes, réseau requis), et tout de suite après une vente
@@ -23,6 +24,17 @@ class EbaySyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
         if (!service.vault.connected) return Result.success()
         return try {
             service.sync()
+            // Vendu sur eBay : où la pièce est-elle encore en ligne ? Une notification le dit.
+            val repo = (applicationContext as VintedBoostApp).container.articleRepository
+            if (service.lastNewSaleIds.isNotEmpty()) {
+                val articles = repo.articles.first().associateBy { it.id }
+                val listings = repo.platformListings.first()
+                for (id in service.lastNewSaleIds) {
+                    val a = articles[id] ?: continue
+                    val elsewhere = fr.vintedassistant.mobile.domain.MultiListing.toRemove(listings, id, "eBay").map { it.platform }.distinct()
+                    fr.vintedassistant.mobile.notifications.SaleNotifier.notifyEbay(applicationContext, id, a.title, elsewhere)
+                }
+            }
             Result.success()
         } catch (e: Exception) {
             service.vault.lastSyncReport = "eBay : synchronisation impossible (${e.message?.take(120)})."

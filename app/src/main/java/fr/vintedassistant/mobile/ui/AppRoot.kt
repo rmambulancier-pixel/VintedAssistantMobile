@@ -81,7 +81,7 @@ private enum class Overlay(val title: String) {
     NONE(""), SETTINGS("Réglages"), ACTIVITY("Activité des plateformes"), VINTED("Vinted intégré (bêta)"),
     PURCHASES("Achats fournisseur"), SUPPLIER("Nihaojewelry"), EXPRESS("Mise en vente express"), INVENTORY("Inventaire"),
     REGISTER("Registre du stock"), SHEET("Fiche stock"), GROWTH("Gagner plus"),
-    WISHLIST("À acheter plus tard"), LEBONCOIN("Leboncoin intégré"),
+    WISHLIST("À acheter plus tard"), LEBONCOIN("Leboncoin intégré"), EBAY_BULK("Mise en vente sur eBay"),
 }
 
 /**
@@ -106,6 +106,8 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     var sheetKey by rememberSaveable { mutableStateOf("") }
     var sheetFromRegister by rememberSaveable { mutableStateOf(false) }
     var expressIds by rememberSaveable { mutableStateOf<ArrayList<Long>>(ArrayList()) }
+    // Mise en vente groupée sur eBay : vide = tout le stock publiable, sinon ces fiches seulement.
+    var ebayOnly by rememberSaveable { mutableStateOf<ArrayList<Long>>(ArrayList()) }
 
     val settings by vm.settings.collectAsStateWithLifecycle()
     val articles by vm.articles.collectAsStateWithLifecycle()
@@ -338,6 +340,12 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 aiEnabled = settings.aiEnabled,
                 modifier = modifier,
                 onPublish = { ids -> vintedQueue = ArrayList(ids); vintedArticle = ids.firstOrNull(); overlayIndex = Overlay.VINTED.ordinal },
+                onPublishEbay = { ids -> ebayOnly = ArrayList(ids); overlayIndex = Overlay.EBAY_BULK.ordinal },
+                onOpenArticle = { openEditor(it) },
+            )
+            Overlay.EBAY_BULK -> fr.vintedassistant.mobile.ui.ebay.EbayBulkScreen(
+                only = ebayOnly.takeIf { it.isNotEmpty() },
+                modifier = modifier,
                 onOpenArticle = { openEditor(it) },
             )
             Overlay.GROWTH -> fr.vintedassistant.mobile.ui.screens.GrowthScreen(
@@ -413,6 +421,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         openPurchases = { overlayIndex = Overlay.PURCHASES.ordinal },
                         openVinted = { vintedQueue = ArrayList(); vintedArticle = null; overlayIndex = Overlay.VINTED.ordinal },
                         openLeboncoin = { overlayIndex = Overlay.LEBONCOIN.ordinal },
+                        openEbayBulk = { ebayOnly = ArrayList(); overlayIndex = Overlay.EBAY_BULK.ordinal },
                         relaunch = { templateId, itemId -> vm.relaunch(templateId, itemId) { created = it } },
                         draftFromPurchase = { itemId -> vm.draftFromPurchase(itemId, ::openEditor) },
                         link = { a, lot -> vm.linkToPurchase(a.id, lot.itemId, a.title, lot.landedUnitCents) },

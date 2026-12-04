@@ -53,6 +53,7 @@ fun ExpressScreen(
     aiEnabled: Boolean,
     modifier: Modifier,
     onPublish: (List<Long>) -> Unit,
+    onPublishEbay: (List<Long>) -> Unit = {},
     onOpenArticle: (Long) -> Unit,
 ) {
     val context = LocalContext.current
@@ -78,7 +79,11 @@ fun ExpressScreen(
                     }
                 }
             }
-            Button(onClick = { onPublish(ready.map { it.id }) }, enabled = ready.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { onPublishEbay(ready.map { it.id }) }, enabled = ready.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                Text("Publier les ${ready.size} fiche(s) sur eBay")
+            }
+            Text("Publication directe par eBay : tu vérifies la liste, un appui publie tout.", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { onPublish(ready.map { it.id }) }, enabled = ready.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                 Text("Publier les ${ready.size} fiche(s) dans Vinted intégré")
             }
             Text(

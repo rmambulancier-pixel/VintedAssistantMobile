@@ -97,7 +97,7 @@ fun SellingPanel(
                 live.forEach { l ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Encore en ligne sur ${l.platform}", Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { open(context, SalePlatform.of(l.platform), l.url.ifBlank { article.vintedUrl }) }) { Text("Ouvrir") }
+                        TextButton(onClick = { openListing(context, SalePlatform.of(l.platform), l.url.ifBlank { article.vintedUrl }) }) { Text("Ouvrir") }
                         TextButton(onClick = { onRemoved(l.platform) }, enabled = !busy) { Text("C'est retiré") }
                     }
                 }
@@ -142,7 +142,7 @@ fun SellingPanel(
         ) { Text("Copier la description") }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { open(context, platform, row?.url.orEmpty().ifBlank { if (platform == SalePlatform.VINTED) article.vintedUrl else "" }) }, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = { openListing(context, platform, row?.url.orEmpty().ifBlank { if (platform == SalePlatform.VINTED) article.vintedUrl else "" }) }, modifier = Modifier.weight(1f)) {
             Text("Ouvrir ${platform.label.substringBefore(' ')}")
         }
         OutlinedButton(onClick = {
@@ -218,7 +218,8 @@ fun SellingPanel(
     }
 }
 
-private fun open(context: Context, platform: SalePlatform, url: String) {
+/** Ouvre une annonce dans l'appli de sa plateforme (ou le navigateur), sinon l'appli elle-même. */
+fun openListing(context: Context, platform: SalePlatform, url: String) {
     when {
         platform == SalePlatform.VINTED -> openVinted(context, url.ifBlank { null })
         url.startsWith("https://") -> try {

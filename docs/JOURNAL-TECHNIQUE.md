@@ -845,3 +845,12 @@ eBay par son API officielle (Sell APIs), compte personnel de l'utilisateur pour 
 ## 1.30.2 (4 décembre 2026) : connexion eBay
 
 - Relevé du 4 décembre : connexion eBay arrivée sur la page de réussite d'eBay (« Authorization successfully completed ») sans être reprise par Étal, l'adresse « Auth accepted URL » étant restée celle d'eBay par défaut. Le code d'autorisation est désormais aussi repris sur cette page (paramètre `isAuthSuccessful=true`).
+
+## 1.31.0 (4 décembre 2026) : tout le stock sur eBay, retraits centralisés
+
+- Stock › « Tout sur eBay » (et fin de mise en vente express › « Publier sur eBay ») : écran `ui/ebay/EbayBulkScreen.kt`. Fiches publiables (`EbayBulk.eligible`) : brouillon ou en ligne ailleurs, avec photo et prix, pas déjà sur eBay. Pièces identiques (même titre, même prix) regroupées en une annonce à quantité (`EbayBulk.plan`). Pour chaque annonce : première catégorie suggérée par eBay, caractéristiques devinées d'après la fiche (`Ebay.guess`, cache par catégorie). « Prête » si aucune caractéristique obligatoire ne manque, sinon « À compléter » (fenêtre de publication habituelle). Un appui publie toutes les annonces cochées, l'une après l'autre.
+- Limite de vente eBay (nouveaux comptes plafonnés) : message reconnu par `EbayBulk.isLimit`, la série s'arrête et les annonces restantes passent « En attente ».
+- Accueil › « À retirer ailleurs » (`ui/screens/RemovalsCard.kt`, `EbayBulk.removals`) : pièces vendues encore en ligne sur une autre plateforme, avec « Ouvrir » (appli de la plateforme) et « C'est retiré ». Les annonces eBay publiées par l'API n'y figurent pas : la synchronisation baisse la quantité ou retire l'annonce elle-même.
+- Vente lue sur eBay : notification « Vendu sur eBay » indiquant les plateformes où la pièce est encore en ligne (`SaleNotifier.notifyEbay`, appelée par `EbaySyncWorker`).
+- Vocabulaire eBay.fr : « conditions de vente » (et non « règles »), bouton vers le Gestionnaire des conditions de vente.
+- Tests : `EbayBulkTest`. La publication groupée réelle n'est pas couverte (appels réseau) : premier essai à faire sur peu de fiches.

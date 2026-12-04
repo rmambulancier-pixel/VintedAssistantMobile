@@ -36,7 +36,7 @@ class EbayService(
 
     /** Publie ; renvoie l'adresse de l'annonce. [progress] décrit l'étape en cours. */
     suspend fun publish(d: Draft, progress: (String) -> Unit): String {
-        check(vault.ready) { "eBay n'est pas prêt : Réglages › eBay (connexion, règles de vente, lieu d'expédition)." }
+        check(vault.ready) { "eBay n'est pas prêt : Réglages › eBay (connexion, conditions de vente, lieu d'expédition)." }
         val sku = Ebay.sku(d.lead.id)
         val images = d.lead.photos.take(12).mapIndexed { i, name ->
             progress("Photo ${i + 1}/${d.lead.photos.size.coerceAtMost(12)} envoyée à eBay…")
@@ -98,7 +98,12 @@ class EbayService(
      * 2) fiches vendues ailleurs : quantité eBay baissée, ou annonce retirée s'il n'en reste plus.
      * Renvoie un compte rendu court.
      */
+    /** Fiches vendues sur eBay lors de la dernière synchronisation (pour prévenir où les retirer). */
+    var lastNewSaleIds: List<Long> = emptyList()
+        private set
+
     suspend fun sync(): String {
+        lastNewSaleIds = emptyList()
         if (!vault.connected) return "eBay non connecté."
         val now = clock()
         val since = maxOf(vault.lastOrderSync - DAY_MS, now - 30 * DAY_MS)
@@ -115,6 +120,7 @@ class EbayService(
                 if (repository.recordEbaySale(target.id, line.priceCents, line.buyer, line.marker(unit), line.createdAt)) {
                     newSales++
                     used += target.id
+                    lastNewSaleIds = lastNewSaleIds + target.id
                 }
             }
         }

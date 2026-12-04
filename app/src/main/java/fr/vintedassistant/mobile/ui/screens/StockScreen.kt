@@ -83,6 +83,8 @@ class StockActions(
     val openPurchases: () -> Unit,
     val openVinted: () -> Unit,
     val openLeboncoin: () -> Unit = {},
+    /** Tout le stock publiable sur eBay, en une fois. */
+    val openEbayBulk: () -> Unit = {},
     /** Copie de la fiche [templateId], rattachée au lot [itemId] s'il est donné. */
     val relaunch: (templateId: Long, itemId: Long?) -> Unit,
     val draftFromPurchase: (itemId: Long) -> Unit,
@@ -274,7 +276,13 @@ fun StockScreen(
                 Button(onClick = actions.openLeboncoin, modifier = Modifier.weight(1f)) { Text("Leboncoin intégré") }
                 OutlinedButton(onClick = actions.openPurchases, modifier = Modifier.weight(1f)) { Text("Achats fournisseur") }
             }
-            OutlinedButton(onClick = actions.openVinted, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) { Text("Vinted intégré") }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = actions.openEbayBulk, modifier = Modifier.weight(1f),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = fr.vintedassistant.mobile.ui.EtalColors.platform(fr.vintedassistant.mobile.domain.SalePlatform.EBAY), contentColor = androidx.compose.ui.graphics.Color.White),
+                ) { Text("Tout sur eBay") }
+                OutlinedButton(onClick = actions.openVinted, modifier = Modifier.weight(1f)) { Text("Vinted intégré") }
+            }
         }
         if (articles == null || stock == null) {
             item { CircularProgressIndicator() }
@@ -326,7 +334,7 @@ fun StockScreen(
                     }
                     Text(
                         "Une fiche par bijou : texte et prix repris d'une annonce du même modèle s'il y en a une, " +
-                            "sinon rédigés pour toi. Tu ajoutes les photos du vrai bijou, puis tout part dans Vinted intégré.",
+                            "sinon rédigés pour toi. Tu ajoutes les photos du vrai bijou, puis tu choisis : eBay (publication directe) ou Vinted intégré.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
