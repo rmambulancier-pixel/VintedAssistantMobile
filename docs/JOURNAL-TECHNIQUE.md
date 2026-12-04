@@ -854,3 +854,8 @@ eBay par son API officielle (Sell APIs), compte personnel de l'utilisateur pour 
 - Vente lue sur eBay : notification « Vendu sur eBay » indiquant les plateformes où la pièce est encore en ligne (`SaleNotifier.notifyEbay`, appelée par `EbaySyncWorker`).
 - Vocabulaire eBay.fr : « conditions de vente » (et non « règles »), bouton vers le Gestionnaire des conditions de vente.
 - Tests : `EbayBulkTest`. La publication groupée réelle n'est pas couverte (appels réseau) : premier essai à faire sur peu de fiches.
+
+## 1.31.1 (4 décembre 2026) : un modèle = une annonce eBay
+
+- Relevé du 4 décembre : le même modèle apparaissait en plusieurs annonces eBay prévues (ex. collier tennis à 10 € × 5 et à 9 € × 2), parce que le regroupement exigeait le même prix. Les fiches d'un modèle ont souvent des prix différents (baisses sur Vinted, euros ronds sur Leboncoin), et eBay n'accepte pas le même objet dans plusieurs annonces à prix fixe.
+- Regroupement par titre seul (`EbayBulk.plan`, `Ebay.twins`) ; prix commun proposé = celui que portent le plus de pièces, le plus haut à égalité (`EbayBulk.defaultPrice`) ; écart des prix actuels affiché ; « Changer le prix » sur chaque annonce prévue. Les jumelles excluent désormais les fiches réservées et celles déjà sur eBay.

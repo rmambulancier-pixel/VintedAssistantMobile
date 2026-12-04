@@ -152,7 +152,14 @@ object Ebay {
         return out
     }
 
-    /** Fiches identiques encore en vente (même titre, même prix) : candidates pour une annonce à quantité. */
-    fun twins(a: Article, all: List<Article>): List<Article> =
-        all.filter { it.id != a.id && it.status.inStock && it.status != ArticleStatus.SOLD && norm(it.title) == norm(a.title) && it.priceCents == a.priceCents }
+    /**
+     * Fiches du même modèle (même titre) encore disponibles, pas réservées et pas déjà sur eBay ([onEbay]) :
+     * candidates pour une annonce à quantité. Le prix de chaque fiche ailleurs n'entre pas en compte : un modèle =
+     * une annonce eBay, à un seul prix.
+     */
+    fun twins(a: Article, all: List<Article>, onEbay: Set<Long> = emptySet()): List<Article> =
+        all.filter {
+            it.id != a.id && (it.status == ArticleStatus.DRAFT || it.status == ArticleStatus.ONLINE) &&
+                it.id !in onEbay && norm(it.title) == norm(a.title)
+        }
 }

@@ -236,22 +236,32 @@ fun EbayLoginDialog(url: String, onCode: (String) -> Unit, onDismiss: () -> Unit
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EbayPublishDialog(article: Article, body: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+fun EbayPublishDialog(article: Article, body: String, onDismiss: () -> Unit, priceCents: Long? = null, onDone: (String) -> Unit) {
     val context = LocalContext.current
     val service = remember { context.container().ebay }
     val all by context.container().articleRepository.articles.collectAsState(initial = emptyList())
+    val rows by context.container().articleRepository.platformListings.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var categories by remember { mutableStateOf<List<Ebay.Category>?>(null) }
     var category by remember { mutableStateOf<Ebay.Category?>(null) }
     var aspects by remember { mutableStateOf<List<Ebay.Aspect>>(emptyList()) }
     val values = remember { mutableStateMapOf<String, String>() }
     var title by remember { mutableStateOf(Ebay.title(article)) }
-    var price by remember { mutableStateOf(Money.formatPlain(article.priceCents)) }
+    var price by remember { mutableStateOf(Money.formatPlain(priceCents ?: article.priceCents)) }
     var group by remember { mutableStateOf(true) }
     var step by remember { mutableStateOf<String?>("Recherche de la catégorie…") }
     var error by remember { mutableStateOf<String?>(null) }
     var publishing by remember { mutableStateOf(false) }
-    val twins = remember(all) { Ebay.twins(article, all) }
+    val onEbay = remember(rows) { rows.filter { it.live && it.platform == "eBay" }.map { it.articleId }.toSet() }
+    val twins = remember(all, onEbay) { Ebay.twins(article, all, onEbay) }
+    // Prix commun du modèle (le plus répandu parmi ses fiches), proposé une fois les jumelles connues.
+    var pricedFromTwins by remember { mutableStateOf(priceCents != null) }
+    LaunchedEffect(twins) {
+        if (!pricedFromTwins && twins.isNotEmpty()) {
+            price = Money.formatPlain(fr.vintedassistant.mobile.domain.EbayBulk.defaultPrice(listOf(article) + twins))
+            pricedFromTwins = true
+        }
+    }
 
     LaunchedEffect(Unit) {
         try {
@@ -285,7 +295,9 @@ fun EbayPublishDialog(article: Article, body: String, onDismiss: () -> Unit, onD
                 if (twins.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { group = !group }) {
                         Checkbox(checked = group, onCheckedChange = { group = it })
-                        Text("Regrouper avec ${twins.size} fiche(s) identique(s) : une annonce, quantité ${twins.size + 1}",
+                        val prices = (listOf(article) + twins).map { it.priceCents }
+                        Text("Regrouper avec ${twins.size} fiche(s) du même modèle : une annonce, quantité ${twins.size + 1}" +
+                            (if (prices.distinct().size > 1) " (prix actuels de ${Money.formatEuros(prices.min())} à ${Money.formatEuros(prices.max())} : un seul prix sur eBay)" else ""),
                             style = MaterialTheme.typography.bodyMedium)
                     }
                 }

@@ -58,6 +58,8 @@ private data class Line(
     val missing: List<String> = emptyList(),
     val message: String? = null,
     val selected: Boolean = true,
+    /** Prix de l'annonce eBay (commun à toutes les pièces du modèle). */
+    val priceCents: Long = group.priceCents,
 )
 
 /**
@@ -77,6 +79,7 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
     var running by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<String?>(null) }
     var complete by remember { mutableStateOf<Line?>(null) }
+    var pricing by remember { mutableStateOf<Line?>(null) }
 
     fun update(id: Long, change: (Line) -> Line) {
         val i = lines.indexOfFirst { it.group.lead.id == id }
@@ -142,7 +145,7 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
                         EbayService.Draft(
                             lead = lead, group = line.group.members, title = Ebay.title(lead),
                             descriptionHtml = Ebay.description(lead, lead.description.trim()),
-                            categoryId = line.category!!.id, aspects = line.values, priceCents = lead.priceCents,
+                            categoryId = line.category!!.id, aspects = line.values, priceCents = line.priceCents,
                         ),
                     ) { p -> update(id) { it.copy(message = "Annonce ${n + 1} sur ${todo.size} : $p") } }
                     update(id) { it.copy(step = Step.DONE, message = url, selected = false) }
@@ -161,10 +164,38 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
     }
 
     complete?.let { line ->
-        EbayPublishDialog(line.group.lead, line.group.lead.description.trim(), onDismiss = { complete = null }) { url ->
+        EbayPublishDialog(line.group.lead, line.group.lead.description.trim(), onDismiss = { complete = null }, priceCents = line.priceCents) { url ->
             update(line.group.lead.id) { it.copy(step = Step.DONE, message = url, selected = false) }
             complete = null
         }
+    }
+
+    pricing?.let { line ->
+        var text by remember(line.group.lead.id) { mutableStateOf(Money.formatPlain(line.priceCents)) }
+        val range = line.group.priceRange
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pricing = null },
+            title = { Text("Prix sur eBay") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(line.group.lead.title, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Un seul prix pour les ${line.group.quantity} pièce(s) de ce modèle." +
+                            (if (range.first != range.last) " Prix actuels de tes fiches : de ${Money.formatEuros(range.first)} à ${Money.formatEuros(range.last)}." else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    fr.vintedassistant.mobile.ui.Field("Prix (€)", text, { text = it }, decimal = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cents = Money.parseEuros(text)
+                    if (cents != null && cents > 0) update(line.group.lead.id) { it.copy(priceCents = cents) }
+                    pricing = null
+                }) { Text("Valider") }
+            },
+            dismissButton = { TextButton(onClick = { pricing = null }) { Text("Annuler") } },
+        )
     }
 
     val ready = lines.count { it.selected && it.step == Step.READY }
@@ -218,6 +249,7 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
                 enabled = !running,
                 onToggle = { checked -> update(line.group.lead.id) { it.copy(selected = checked) } },
                 onComplete = { complete = line },
+                onPrice = { pricing = line },
                 onOpenArticle = { onOpenArticle(line.group.lead.id) },
             )
         }
@@ -226,7 +258,7 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
 }
 
 @Composable
-private fun BulkRow(line: Line, enabled: Boolean, onToggle: (Boolean) -> Unit, onComplete: () -> Unit, onOpenArticle: () -> Unit) {
+private fun BulkRow(line: Line, enabled: Boolean, onToggle: (Boolean) -> Unit, onComplete: () -> Unit, onPrice: () -> Unit, onOpenArticle: () -> Unit) {
     val lead = line.group.lead
     val color = when (line.step) {
         Step.READY, Step.DONE -> MaterialTheme.colorScheme.primary
@@ -239,10 +271,19 @@ private fun BulkRow(line: Line, enabled: Boolean, onToggle: (Boolean) -> Unit, o
             PhotoThumb(lead.photos.firstOrNull(), size = 56.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(lead.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                Text(
-                    Money.formatEuros(lead.priceCents) + (if (line.group.quantity > 1) " • quantité ${line.group.quantity}" else ""),
-                    style = MaterialTheme.typography.labelMedium,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        Money.formatEuros(line.priceCents) + (if (line.group.quantity > 1) " • quantité ${line.group.quantity}" else ""),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    if (enabled && line.step != Step.DONE && line.step != Step.PUBLISHING) {
+                        TextButton(onClick = onPrice) { Text("Changer le prix") }
+                    }
+                }
+                val range = line.group.priceRange
+                if (range.first != range.last) {
+                    Text("Tes fiches : de ${Money.formatEuros(range.first)} à ${Money.formatEuros(range.last)}", style = MaterialTheme.typography.labelSmall)
+                }
                 if (line.elsewhere.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Déjà sur", style = MaterialTheme.typography.labelSmall)

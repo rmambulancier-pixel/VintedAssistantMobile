@@ -21,12 +21,30 @@ class EbayBulkTest {
             PlatformListing(2, 1, "Leboncoin", publishedAt = 0),
         )
         val groups = EbayBulk.plan(list, rows)
-        assertEquals(setOf(listOf(2L, 1L), listOf(3L), listOf(4L)), groups.map { it.ids }.toSet())
+        // Un modèle = une annonce, même si les fiches n'ont pas toutes le même prix ailleurs.
+        assertEquals(setOf(listOf(2L, 1L, 3L), listOf(4L)), groups.map { it.ids }.toSet())
         val angel = groups.first { it.lead.id == 2L }
-        assertEquals(2, angel.quantity)
+        assertEquals(3, angel.quantity)
+        assertEquals(1000L, angel.priceCents)
+        assertEquals(900L..1000L, angel.priceRange)
         assertEquals(listOf(listOf(4L)), EbayBulk.plan(list, rows, only = setOf(4L, 5L)).map { it.ids })
         assertEquals(emptyList<String>(), EbayBulk.elsewhere(angel, rows))
         assertEquals(listOf("Leboncoin"), EbayBulk.elsewhere(EbayBulk.Group(list[0], emptyList()), rows))
+    }
+
+    @Test fun `prix commun du modele`() {
+        val p = { c: Long -> art(c, "Collier", price = c) }
+        assertEquals(1000L, EbayBulk.defaultPrice(listOf(p(1000), p(1000), p(900))))
+        assertEquals(1000L, EbayBulk.defaultPrice(listOf(p(700), p(1000), p(850))))
+        assertEquals(850L, EbayBulk.defaultPrice(listOf(p(850), p(850), p(1000), p(700))))
+    }
+
+    @Test fun `jumelles du meme modele quel que soit le prix`() {
+        val a = art(1, "Bracelet ange", price = 1000)
+        val all = listOf(a, art(2, "bracelet ange", price = 850), art(3, "Bracelet ange", status = ArticleStatus.RESERVED),
+            art(4, "Bracelet ange", status = ArticleStatus.SOLD), art(5, "Bracelet ange"), art(6, "Collier"))
+        assertEquals(listOf(2L, 5L), Ebay.twins(a, all).map { it.id })
+        assertEquals(listOf(2L), Ebay.twins(a, all, onEbay = setOf(5L)).map { it.id })
     }
 
     @Test fun `limite de vente et caracteristiques manquantes`() {
