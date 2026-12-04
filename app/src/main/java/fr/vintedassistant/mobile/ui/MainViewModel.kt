@@ -288,6 +288,27 @@ class MainViewModel(
         onReady(ids)
     }
 
+    /**
+     * Pièces reçues sans fiche d'un bijou déjà en vente sur eBay : une fiche par pièce (copie de [templateId],
+     * rattachée à sa commande), puis la quantité de l'annonce eBay [sku] est relevée d'autant.
+     */
+    fun addFreePiecesToEbay(templateId: Long, itemIds: List<Long>, sku: String) = viewModelScope.launch {
+        val created = mutableListOf<Long>()
+        try {
+            itemIds.forEach { created += purchases.duplicateForSale(templateId, it) }
+            val pieces = created.mapNotNull { repository.getArticle(it) }
+            appContext.container().ebay.addPieces(sku, pieces)
+            _message.value = "${created.size} pièce(s) ajoutée(s) à l'annonce eBay : elle compte désormais " +
+                "${repository.ebayRows().count { it.live && it.sku == sku }} pièce(s)."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _message.value = if (created.isEmpty()) "Création des fiches impossible : ${e.message ?: "erreur inconnue"}."
+            else "${created.size} fiche(s) créée(s) en brouillon, mais l'annonce eBay n'a pas été modifiée : " +
+                "${e.message ?: "erreur inconnue"}. Réessaie depuis « Tout sur eBay »."
+        }
+    }
+
     /** Fiche brouillon vierge depuis un produit acheté (photo et nom du fournisseur). */
     fun draftFromPurchase(itemId: Long, onCreated: (Long) -> Unit) =
         launchSafely("Création de la fiche impossible.") { onCreated(purchases.createDraft(itemId)) }

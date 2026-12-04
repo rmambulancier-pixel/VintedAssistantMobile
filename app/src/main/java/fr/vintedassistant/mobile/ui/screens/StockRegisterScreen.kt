@@ -266,6 +266,15 @@ fun StockSheetScreen(
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     BalanceLine(sheet.bought, byGroup, sheet.accounted)
+                    val live = LocalLiveListings.current
+                    val where = remember(sheet, live) { fr.vintedassistant.mobile.domain.StockWhere.of(sheet.product.articles, live) }
+                    if (where.onSale > 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("En vente sur", style = MaterialTheme.typography.labelLarge)
+                            if (where.perPlatform.isEmpty()) Text("aucune plateforme connue", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            where.perPlatform.forEach { (pf, n) -> PlatformCount(pf, n) }
+                        }
+                    }
                     if (sheet.count(Group.IN_HAND) > 0) {
                         Text(
                             "Chez moi : " + listOf(State.NO_LISTING, State.DRAFT, State.ONLINE, State.RESERVED, State.TO_SHIP)
@@ -336,6 +345,13 @@ fun StockSheetScreen(
                                     fontWeight = FontWeight.Bold,
                                 )
                                 p.article?.let { Text("Fiche n° ${it.id} « ${it.title.take(60)} » • ${Money.formatEuros(it.priceCents)}", style = MaterialTheme.typography.bodySmall) }
+                                val on = p.article?.let { LocalLivePlatforms.current[it.id] }.orEmpty()
+                                if (on.isNotEmpty()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("En ligne sur", style = MaterialTheme.typography.labelSmall)
+                                        on.distinct().forEach { fr.vintedassistant.mobile.ui.PlatformBadge(it) }
+                                    }
+                                }
                             }
                         }
                         StockRegister.history(p).forEach { Text("· $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

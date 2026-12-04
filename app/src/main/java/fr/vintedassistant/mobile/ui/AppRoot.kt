@@ -437,6 +437,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         register = { overlayIndex = Overlay.REGISTER.ordinal },
                         openSheet = { key -> sheetKey = key; sheetFromRegister = false; overlayIndex = Overlay.SHEET.ordinal },
                         expressAll = { vm.startExpress { ids -> expressIds = ArrayList(ids); overlayIndex = Overlay.EXPRESS.ordinal } },
+                        addToEbay = { templateId, itemIds, sku -> vm.addFreePiecesToEbay(templateId, itemIds, sku) },
                     ),
                 )
                 Tab.REPUBLISH -> RepublishScreen(

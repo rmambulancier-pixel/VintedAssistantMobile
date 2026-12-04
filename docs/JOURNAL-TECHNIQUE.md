@@ -933,3 +933,15 @@ Trois options dans Réglages › eBay › Automatismes eBay, désactivées par d
 - Si rien n'est lu malgré tout, le journal note la forme de la lecture (nombre de cartes, erreur, adresse masquée, longueur du titre et du texte de photo des deux premières cartes), sans titre ni prix.
 - Vérifié sur des pages de synthèse (jsdom) : avec lien et titre, sans lien, sans lien ni texte, lien sans titre. Pas encore sur la vraie page.
 - Test : `gridKeepsCardsWithoutLinkOrTitle`.
+
+## 1.37.0 (4 décembre 2026) : stock lisible, « combien et où »
+
+- 1.36.1 confirmée sur la vraie page : « Contrôle des annonces : 7 annonce(s) active(s) lue(s) » (journal du 4 décembre, 19 h 48).
+- Demande : la vue « Pas encore en vente » donnait des nombres sans dire où ni lesquels (« en ligne 6 », mais où ? « 5 à mettre en vente », lesquels ?).
+- `domain/StockWhere.kt` : pour un bijou, pièces en vente par plateforme (une pièce sur deux plateformes compte sur les deux), pièces sur plusieurs plateformes, fiches « en ligne » sans annonce connue, annonce eBay du modèle (SKU, nombre de pièces, prix) ; commandes qui ont encore des pièces sans fiche ; liste de ce qui attend une fiche.
+- Carte d'un bijou (vue « Pas encore en vente ») refaite : bilan en quatre cases (sans fiche, en vente, vendues, achetées ; brouillons, réassort et retirées en dessous), « En vente sur eBay 6 · Leboncoin 1 » avec l'annonce eBay groupée expliquée, pièces sans fiche par commande (coût, code étiquette), puis les actions. Action principale quand le bijou a déjà une annonce eBay : « Ajouter les N pièces à l'annonce eBay » (une fiche par pièce, copie de la dernière fiche rattachée à sa commande, puis quantité relevée par `EbayService.addPieces` ; si eBay refuse, les fiches restent en brouillon et le message le dit). Les choix rares (fiche vierge, rattacher, copier une autre fiche, voir la dernière) sont repliés sous « Autres choix ».
+- En-tête de la vue : « N pièce(s) reçue(s) n'ont pas encore de fiche », avec la liste « 2 × …, 3 × … ». Le bouton dit ce qu'il fait : « Créer les N fiches d'un coup ».
+- Mise en vente express : une fiche par pièce (avant : une par bijou, ce qui laissait des pièces sans fiche après « Tout mettre en vente »).
+- Bilan « Chez moi » : lignes « À mettre en vente », « En préparation », « En vente », « Réservées » touchables (ouvrent la liste) ; sous « En vente », pastilles par plateforme et pièces en double plateforme.
+- Fiche stock : « En vente sur » par plateforme dans le bilan, plateformes de chaque pièce en ligne.
+- Tests : `StockWhereTest`. Affichage non vérifié sur téléphone.

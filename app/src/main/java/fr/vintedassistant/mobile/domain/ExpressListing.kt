@@ -27,20 +27,21 @@ object ExpressListing {
 
     fun plan(stock: StockOverview): List<Item> = stock.products
         .filter { it.notListed > 0 && it.nextLot != null }
-        .map { p ->
+        .flatMap { p ->
             val own = p.template?.takeIf { it.description.isNotBlank() || it.photos.isNotEmpty() }
             val family = if (own != null) null else stock.products
                 .filter { it.key != p.key && modelName(it.name) == modelName(p.name) }
                 .flatMap { it.articles }
                 .filter { it.status != ArticleStatus.WITHDRAWN && it.description.isNotBlank() }
                 .maxByOrNull { it.createdAt }
-            Item(
-                itemId = p.nextLot!!.itemId,
+            // Une fiche par pièce : chaque pièce reçue sans fiche en reçoit une, rattachée à sa commande.
+            StockWhere.freePieces(p).map { itemId -> Item(
+                itemId = itemId,
                 productName = p.name,
                 supplierImage = p.imageFile,
                 templateId = (own ?: family)?.id,
                 sameVariant = own != null,
-            )
+            ) }
         }
 
     /**
