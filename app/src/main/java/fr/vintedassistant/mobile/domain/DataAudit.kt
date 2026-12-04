@@ -77,6 +77,8 @@ object DataAudit {
         sales: List<Sale>,
         stock: StockOverview?,
         zone: ZoneId = ZoneId.of("Europe/Paris"),
+        /** Annonces par plateforme (Vinted compris) : sans elles, une fiche en vente ailleurs passerait pour perdue. */
+        listings: List<PlatformListing> = emptyList(),
     ): String = buildString {
         val date = Instant.ofEpochMilli(now).atZone(zone)
         appendLine("Étal $appVersion : rapport du ${date.toLocalDate()} à ${date.toLocalTime().withNano(0)}")
@@ -91,6 +93,26 @@ object DataAudit {
         dated.groupBy { Instant.ofEpochMilli(it.soldAt).atZone(zone).toLocalDate().withDayOfMonth(1) }.toSortedMap().forEach { (month, list) ->
             appendLine("- ${month.year}-${month.monthValue.toString().padStart(2, '0')} : ${list.size} vente(s), ${Money.formatEuros(list.sumOf { it.salePriceCents })}")
         }
+        val counted = sales.filter { it.counted }
+        if (counted.isNotEmpty()) {
+            appendLine()
+            appendLine("VENTES PAR PLATEFORME (hors annulées)")
+            counted.groupBy { SalePlatform.of(it.platform).label }.toSortedMap().forEach { (p, list) ->
+                appendLine("- $p : ${list.size} vente(s), ${Money.formatEuros(list.sumOf { it.salePriceCents })}")
+            }
+            val packaging = counted.sumOf { it.packagingCents }
+            if (packaging > 0) appendLine("- emballages comptés dans les ventes : ${Money.formatEuros(packaging)}")
+        }
+        val live = listings.filter { it.live }
+        if (live.isNotEmpty()) {
+            appendLine()
+            appendLine("ANNONCES EN LIGNE PAR PLATEFORME")
+            live.groupBy { SalePlatform.of(it.platform).label }.toSortedMap().forEach { (p, list) ->
+                appendLine("- $p : ${list.size} pièce(s)" + (if (SalePlatform.of(p) == SalePlatform.EBAY) " dans ${list.map { it.sku.ifBlank { "#" + it.articleId } }.distinct().size} annonce(s)" else ""))
+            }
+            val multi = live.groupBy { it.articleId }.count { it.value.size > 1 }
+            if (multi > 0) appendLine("- pièces en ligne sur plusieurs plateformes : $multi")
+        }
         if (stock != null && stock.bought > 0) {
             appendLine()
             appendLine("STOCK (pièces achetées : ${stock.bought})")
@@ -101,7 +123,7 @@ object DataAudit {
             appendLine("- vendues : ${stock.sold}")
             appendLine("- fiches sans achat rattaché : ${stock.unlinked.size}")
         }
-        val findings = findings(articles, sales, stock)
+        val findings = findings(articles, sales, stock, listings)
         appendLine()
         appendLine(if (findings.isEmpty()) "POINTS À VÉRIFIER : aucun" else "POINTS À VÉRIFIER (${findings.size})")
         findings.forEach { f ->

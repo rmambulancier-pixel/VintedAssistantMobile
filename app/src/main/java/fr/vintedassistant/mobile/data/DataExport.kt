@@ -37,11 +37,12 @@ class DataExport(
         val orders = purchases.orders.first()
         val stock = StockLedger.build(orders, articleList)
         val notices = db.vintedNotificationDao().getAll()
-        val report = DataAudit.report(appVersion, now, articleList, sales, stock)
+        val listings = fr.vintedassistant.mobile.domain.MultiListing.withVinted(articles.platformListings.first(), articleList)
+        val report = DataAudit.report(appVersion, now, articleList, sales, stock, listings = listings)
 
         val json = JSONObject()
             .put("format", "vinted-assistant-export")
-            .put("version", 1)
+            .put("version", 2)
             .put("app", appVersion)
             .put("exportedAt", now)
             .put("articles", JSONArray().apply {
@@ -67,7 +68,16 @@ class DataExport(
                         .put("id", s.id).put("articleId", s.articleId ?: JSONObject.NULL).put("title", s.title)
                         .put("priceCents", s.salePriceCents).put("costCents", s.costCents).put("feesCents", s.feesCents)
                         .put("soldAt", s.soldAt).put("dateKnown", s.dateKnown).put("listedAt", s.listedAt ?: JSONObject.NULL)
-                        .put("shipping", s.shippingStatus.label).put("hasLabel", s.labelPath != null))
+                        .put("shipping", s.shippingStatus.label).put("hasLabel", s.labelPath != null)
+                        .put("platform", s.platform).put("payment", s.paymentLabel).put("packagingCents", s.packagingCents))
+                }
+            })
+            .put("listings", JSONArray().apply {
+                listings.forEach { l ->
+                    put(JSONObject()
+                        .put("articleId", l.articleId).put("platform", l.platform)
+                        .put("priceCents", l.priceCents ?: JSONObject.NULL).put("publishedAt", l.publishedAt)
+                        .put("removedAt", l.removedAt ?: JSONObject.NULL).put("sku", l.sku))
                 }
             })
             .put("purchaseOrders", JSONArray().apply {

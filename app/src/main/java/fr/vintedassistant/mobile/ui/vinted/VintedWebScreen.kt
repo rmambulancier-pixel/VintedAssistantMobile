@@ -312,9 +312,16 @@ fun VintedWebScreen(
                 digits.trimStart('0').startsWith((cents / 100).toString())
         }
         // Méthode 5 : saisie en trois temps (focus, frappe, sortie) avec des pauses ; puis les anciennes méthodes.
-        val tries = listOf(comma to 5, dot to 5, comma to 2, dot to 2, comma to 3, dot to 0, comma to 4, dot to 1)
-        for ((v, method) in tries.distinct()) {
-            val before = clearPrice()
+        // Journal du 4/12 (38 remplissages) : les deux seules réussites après un « NaN € » ont suivi un essai qui
+        // laissait le champ vide (et non « NaN »), et la réussite venait de l'essai juste après, méthode 3 ou 2.
+        // Depuis la 1.12, la méthode 3 laissait bien le champ vide, mais l'essai suivant était la méthode 0, qui
+        // échoue toujours. Ordre revu : après la méthode 3, de nouveau 3 puis 2, sans vider le champ entre les deux.
+        val tries = listOf(comma to 5, dot to 5, comma to 2, dot to 2, comma to 3, comma to 3, comma to 2, comma to 3, dot to 0, comma to 4, dot to 1)
+            .fold(mutableListOf<Pair<String, Int>>()) { acc, t -> if (acc.lastOrNull() == t && t.second != 3) acc else acc.apply { add(t) } }
+        var lastShown: String? = null
+        for ((v, method) in tries) {
+            // Champ laissé vide par l'essai précédent : c'est l'état qui a précédé les réussites ; on ne le touche pas.
+            val before = if (lastShown == "") "" else clearPrice()
             val set = if (method == 5) {
                 web.evalJs(VintedPageScripts.priceStep("focus")); delay(400)
                 web.evalJs(VintedPageScripts.priceStep("type", v)); delay(400)
@@ -322,6 +329,7 @@ fun VintedWebScreen(
             } else web.evalJs(VintedPageScripts.setPrice(v, method))
             delay(1_000)
             val shown = web.evalJs(VintedPageScripts.readPrice).orEmpty()
+            lastShown = shown
             priceTries.put(org.json.JSONObject().put("typed", v).put("method", method).put("before", before).put("set", set ?: "").put("shown", shown))
             if (good(shown)) { priceOk = true; rec.put("priceMethod", method); break }
             // Après un échec, portrait du champ pour comprendre ce que le composant a retenu.
