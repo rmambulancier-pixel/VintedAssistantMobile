@@ -161,6 +161,13 @@ class ArticleRepository(
     /** Lignes eBay enregistrées (toutes, retirées comprises). */
     suspend fun ebayRows(): List<fr.vintedassistant.mobile.domain.PlatformListing> = listingDao.byPlatform("eBay").map { it.toDomain() }
 
+    /** Annonce eBay [sku] remise en ligne : nouveau lien pour toutes ses pièces, date de mise en ligne remise à aujourd'hui. */
+    suspend fun ebayRelisted(sku: String, listingUrl: String) = db.withTransaction {
+        val now = clock()
+        listingDao.byPlatform("eBay").filter { it.removedAt == null && it.sku == sku }
+            .forEach { listingDao.upsert(it.copy(url = listingUrl, publishedAt = now)) }
+    }
+
     /** Vente eBay lue dans les commandes : enregistrée une seule fois (repère dans la note). Renvoie vrai si nouvelle. */
     suspend fun recordEbaySale(articleId: Long, priceCents: Long, buyer: String, marker: String, soldAt: Long): Boolean = db.withTransaction {
         if (saleDao.getAll().any { it.notes.contains(marker) }) return@withTransaction false

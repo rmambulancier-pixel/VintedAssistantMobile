@@ -2,8 +2,9 @@ package fr.vintedassistant.mobile.domain
 
 /**
  * Automatismes eBay, tous facultatifs et désactivés tant que l'utilisateur ne les active pas : offres aux acheteurs
- * intéressés, baisse des prix qui stagnent, publication des fiches complètes. Rien que des fonctions officielles
- * d'eBay (Negotiation API, Inventory API). Ici, les décisions sans réseau, testées à part.
+ * intéressés, relance des annonces qui stagnent (baisse, remise en ligne : voir [EbayBoost]), publication des fiches
+ * complètes. Rien que des fonctions officielles d'eBay (Negotiation API, Inventory API). Ici, les décisions sans
+ * réseau, testées à part.
  */
 object EbayAutopilot {
     /** Une offre par annonce au plus une fois par semaine (l'offre eBay dure 2 jours en France). */
@@ -56,11 +57,18 @@ object EbayAutopilot {
         val toComplete: Int = 0,
         val errors: List<String> = emptyList(),
         val limitReached: Boolean = false,
+        val relisted: List<String> = emptyList(),
+        val restored: Int = 0,
+        val pendingLeft: Int = 0,
     ) {
-        val isEmpty: Boolean get() = offers == 0 && drops.isEmpty() && published == 0 && added == 0 && toComplete == 0 && errors.isEmpty()
+        val isEmpty: Boolean get() = offers == 0 && drops.isEmpty() && published == 0 && added == 0 && toComplete == 0 &&
+            errors.isEmpty() && relisted.isEmpty() && restored == 0
 
         fun lines(): List<String> = buildList {
             if (offers > 0) add("$offers offre(s) envoyée(s)" + (if (offerBuyers > 0) " à $offerBuyers acheteur(s) intéressé(s)" else "") + ".")
+            if (relisted.isNotEmpty()) add("${relisted.size} annonce(s) remise(s) en ligne : " + relisted.joinToString(" ; ") + ".")
+            if (restored > 0) add("$restored annonce(s) en attente republiée(s).")
+            if (pendingLeft > 0) add("$pendingLeft annonce(s) toujours en attente de remise en ligne (Republier › eBay).")
             if (drops.isNotEmpty()) add("${drops.size} prix baissé(s) : " + drops.joinToString(" ; ") + ".")
             if (published > 0) add("$published annonce(s) publiée(s).")
             if (added > 0) add("$added pièce(s) ajoutée(s) à des annonces existantes.")

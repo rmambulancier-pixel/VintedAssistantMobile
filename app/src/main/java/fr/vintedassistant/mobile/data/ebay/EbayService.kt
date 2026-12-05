@@ -7,6 +7,7 @@ import fr.vintedassistant.mobile.domain.Article
 import fr.vintedassistant.mobile.domain.ArticleStatus
 import fr.vintedassistant.mobile.domain.DAY_MS
 import fr.vintedassistant.mobile.domain.Ebay
+import fr.vintedassistant.mobile.domain.EbayBoost
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,6 +24,20 @@ class EbayService(
     private val photoStore: PhotoStore,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    /** Dates de suivi (offres, baisses, remises en ligne) et remises en ligne en attente, gardées sur le téléphone. */
+    interface Marks {
+        fun lastOffer(listingId: String): Long
+        fun markOffer(listingId: String, at: Long)
+        fun lastDrop(l: fr.vintedassistant.mobile.domain.PlatformListing): Long
+        fun markDrop(l: fr.vintedassistant.mobile.domain.PlatformListing, at: Long)
+        fun lastRelist(sku: String): Long
+        fun relists(): List<EbayBoost.Relist>
+        fun markRelist(r: EbayBoost.Relist)
+        fun pending(): List<EbayBoost.Pending>
+        fun addPending(p: EbayBoost.Pending)
+        fun clearPending(sku: String)
+    }
+
     /** Annonce prête à publier, vérifiée par l'utilisateur. */
     data class Draft(
         val lead: Article,
@@ -74,7 +89,12 @@ class EbayService(
             .put("listingPolicies", JSONObject()
                 .put("fulfillmentPolicyId", vault.fulfillmentPolicy)
                 .put("paymentPolicyId", vault.paymentPolicy)
-                .put("returnPolicyId", vault.returnPolicy))
+                .put("returnPolicyId", vault.returnPolicy)
+                .apply {
+                    // Offre directe activée dans Republier : seuils calculés sur ce prix et ces pièces.
+                    if (vault.bestOffer) EbayBoost.bestOffer(d.priceCents, listOf(d.lead) + d.group, vault.bestOfferPct)
+                        ?.let { put("bestOfferTerms", Ebay.bestOfferJson(it)) }
+                })
             .put("pricingSummary", JSONObject().put("price", JSONObject().put("value", Ebay.price(d.priceCents)).put("currency", "EUR")))) }
         progress("Mise en ligne…")
         val listingId = retrying { client.publish(offerId) }
@@ -145,56 +165,41 @@ class EbayService(
     }
 
     /**
-     * Passage des automatismes activés (dans cet ordre) : offres aux acheteurs intéressés, baisse des prix qui
-     * stagnent, publication des fiches complètes. Chaque action est une fonction officielle d'eBay ; une erreur sur
-     * une annonce n'arrête pas les autres, une limite de vente arrête la publication.
+     * Passage des automatismes activés, dans cet ordre : remises en ligne en attente (toujours), offres aux acheteurs
+     * intéressés, relance des annonces qui stagnent (baisse et/ou remise en ligne, voir [EbayBoost]), publication des
+     * fiches complètes. Rien que des fonctions officielles d'eBay ; une erreur sur une annonce n'arrête pas les autres,
+     * une limite de vente arrête les publications et les remises en ligne.
      */
-    suspend fun autopilot(
-        offers: Boolean, drops: Boolean, publish: Boolean,
-        lastOffer: (String) -> Long, markOffer: (String, Long) -> Unit,
-        staleSince: (fr.vintedassistant.mobile.domain.PlatformListing) -> Long, markDrop: (fr.vintedassistant.mobile.domain.PlatformListing, Long) -> Unit,
-    ): fr.vintedassistant.mobile.domain.EbayAutopilot.Report {
+    suspend fun autopilot(offers: Boolean, drops: Boolean, publish: Boolean, relist: Boolean = false, marks: Marks): fr.vintedassistant.mobile.domain.EbayAutopilot.Report {
         if (!vault.ready) return fr.vintedassistant.mobile.domain.EbayAutopilot.Report(errors = listOf("eBay n'est pas prêt (Réglages › eBay)."))
         val now = clock()
         val errors = mutableListOf<String>()
-        var offerCount = 0
-        var buyers = 0
-        val dropped = mutableListOf<String>()
         var published = 0
         var added = 0
         var toComplete = 0
         var limit = false
+        val restored = if (marks.pending().isNotEmpty()) retryPending(marks).also { errors += it.second }.first else 0
+        var eligible: List<String>? = null
+        var offerCount = 0
+        var buyers = 0
         if (offers) {
-            val articles = repository.articles.first()
-            val plans = runCatching { client.eligibleListings() }
-                .onFailure { errors += "Offres : ${it.message}" }.getOrDefault(emptyList())
-                .let { fr.vintedassistant.mobile.domain.EbayAutopilot.offers(it, articles, repository.ebayRows(), lastOffer, now) }
-            for (p in plans) {
-                try {
-                    buyers += client.sendOffer(p.listingId, p.offerCents, fr.vintedassistant.mobile.domain.EbayAutopilot.message(p.offerCents))
-                    offerCount++
-                    markOffer(p.listingId, now)
-                } catch (e: EbayException) {
-                    // Offre déjà en cours, plus d'acheteur intéressé… : on réessaiera dans une semaine.
-                    markOffer(p.listingId, now)
-                    if (!Regex("1500(1[1-9]|2[0-3])").containsMatchIn(e.message.orEmpty())) errors += "Offre « ${p.title.take(40)} » : ${e.message}"
-                }
-            }
+            eligible = runCatching { client.eligibleListings() }.onFailure { errors += "Offres : ${it.message}" }.getOrNull()
+            eligible?.let { val r = sendOffers(it, marks); offerCount = r.offers; buyers = r.buyers; errors += r.errors }
         }
-        if (drops) {
-            val articles = repository.articles.first()
-            for (item in fr.vintedassistant.mobile.domain.EbayAutopilot.drops(articles, repository.platformListings.first(), now, staleSince)) {
-                val target = item.suggestedCents ?: continue
-                try {
-                    changePrice(item.article.id, target)
-                    markDrop(item.listing, now)
-                    dropped += "${item.article.title.take(30)} ${fr.vintedassistant.mobile.domain.Money.formatEuros(item.priceCents)} → ${fr.vintedassistant.mobile.domain.Money.formatEuros(target)}"
-                } catch (e: Exception) {
-                    errors += "Baisse « ${item.article.title.take(40)} » : ${e.message}"
-                }
-            }
+        var boost = BoostResult()
+        if (drops || relist) {
+            if (eligible == null) eligible = runCatching { client.eligibleListings() }.onFailure { errors += "Acheteurs intéressés : ${it.message}" }.getOrNull()
+            val ins = insight(interested = eligible, withLimits = relist)
+            errors += ins.notes.filter { !it.startsWith("Acheteurs") }
+            // Sans la liste des acheteurs intéressés ou sans la limite de vente, aucune remise en ligne (prudence).
+            val advice = advice(ins, now, marks)
+            val budget = budget(ins.limits, marks, now)
+            val plan = EbayBoost.plan(advice, relistOn = relist && ins.interested != null, dropOn = drops, budget = budget)
+            boost = runBoost(plan, marks)
+            errors += boost.errors
+            if (boost.limit) limit = true
         }
-        if (publish) {
+        if (publish && !limit) {
             val groups = fr.vintedassistant.mobile.domain.EbayBulk.plan(repository.articles.first(), repository.platformListings.first())
             for (g in groups) {
                 if (limit) break
@@ -214,7 +219,224 @@ class EbayService(
                 }
             }
         }
-        return fr.vintedassistant.mobile.domain.EbayAutopilot.Report(offerCount, buyers, dropped, published, added, toComplete, errors, limit)
+        return fr.vintedassistant.mobile.domain.EbayAutopilot.Report(
+            offerCount, buyers, boost.dropped, published, added, toComplete, errors, limit,
+            relisted = boost.relisted, restored = restored, pendingLeft = marks.pending().size,
+        )
+    }
+
+    // ---------- Relance des annonces (remise en ligne, baisse, offre directe) ----------
+
+    /** Ce qu'eBay dit des annonces : acheteurs intéressés, statistiques sur 30 jours, limite de vente. */
+    data class Insight(
+        val interested: Set<String>?,
+        val stats: Map<String, EbayBoost.Stats>,
+        val limits: EbayBoost.Limits?,
+        val notes: List<String>,
+    )
+
+    /**
+     * Lecture chez eBay, sans rien changer. [interested] déjà lus : pas relus. Statistiques seulement si la lecture
+     * des statistiques a été autorisée ; limite de vente si [withLimits].
+     */
+    suspend fun insight(interested: List<String>? = null, withLimits: Boolean = true): Insight {
+        val notes = mutableListOf<String>()
+        val watched = interested?.toSet() ?: runCatching { client.eligibleListings().toSet() }
+            .onFailure { notes += "Acheteurs intéressés : ${it.message}" }.getOrNull()
+        val limits = if (!withLimits) null else runCatching { client.sellingLimit() }
+            .onFailure { notes += "Limite de vente inconnue (${it.message}) : pas de remise en ligne automatique." }.getOrNull()
+        val stats = if (!vault.statsGranted) emptyMap() else runCatching { traffic30() }
+            .onFailure { notes += "Statistiques : ${it.message}" }.getOrDefault(emptyMap())
+        return Insight(watched, stats, limits, notes)
+    }
+
+    /** Statistiques des 30 derniers jours des annonces en ligne ; une annonce sans données n'empêche pas les autres. */
+    private suspend fun traffic30(): Map<String, EbayBoost.Stats> {
+        val ids = repository.ebayRows().filter { it.live }.mapNotNull { fr.vintedassistant.mobile.domain.EbayAutopilot.listingIdOf(it.url) }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val to = java.time.LocalDate.now().minusDays(1)
+        val from = to.minusDays(29)
+        return try {
+            client.traffic(ids, from, to)
+        } catch (e: EbayException) {
+            // Annonce trop récente (remise en ligne du jour) ou inconnue : une par une, les autres passent.
+            if (ids.size == 1 || !Regex("500(2[89]|30)|50600").containsMatchIn(e.message.orEmpty())) throw e
+            ids.take(40).flatMap { id -> runCatching { client.traffic(listOf(id), from, to).entries }.getOrDefault(emptySet()) }
+                .associate { it.key to it.value }
+        }
+    }
+
+    /** Conseil du jour pour chaque annonce eBay connue d'Étal. */
+    suspend fun advice(ins: Insight, now: Long, marks: Marks): List<EbayBoost.Advice> {
+        val groups = EbayBoost.groups(
+            repository.articles.first(), repository.platformListings.first(),
+            lastRelist = marks::lastRelist, lastDrop = marks::lastDrop,
+            interested = ins.interested.orEmpty(), stats = ins.stats,
+        )
+        val median = EbayBoost.medianImpressions(groups)
+        return groups.map { EbayBoost.advise(it, now, median) }
+    }
+
+    /** Budget de remises en ligne du mois : limite de vente ([limits], null si inconnue) et annonces gratuites. */
+    suspend fun budget(limits: EbayBoost.Limits?, marks: Marks, now: Long): EbayBoost.Budget {
+        val relists = marks.relists()
+        val usage = EbayBoost.usage(repository.platformListings.first(), repository.articles.first(), relists, now)
+        return EbayBoost.budget(limits, usage, relists.count { it.at >= EbayBoost.monthStart(now) })
+    }
+
+    /** Estimation de l'usage du mois (objets, montant, annonces), pour l'afficher. */
+    suspend fun usage(marks: Marks, now: Long): EbayBoost.Usage =
+        EbayBoost.usage(repository.platformListings.first(), repository.articles.first(), marks.relists(), now)
+
+    data class BoostResult(
+        val dropped: List<String> = emptyList(),
+        val relisted: List<String> = emptyList(),
+        val errors: List<String> = emptyList(),
+        val limit: Boolean = false,
+    )
+
+    /** Exécute un plan (baisses, remises en ligne) ; une limite de vente arrête les remises en ligne suivantes. */
+    suspend fun runBoost(plan: List<EbayBoost.Advice>, marks: Marks, progress: (String) -> Unit = {}): BoostResult {
+        val dropped = mutableListOf<String>()
+        val relisted = mutableListOf<String>()
+        val errors = mutableListOf<String>()
+        var limit = false
+        plan.forEachIndexed { i, a ->
+            val g = a.group
+            val title = g.lead.title.take(30)
+            progress("${i + 1}/${plan.size} : $title…")
+            try {
+                when (a.action) {
+                    EbayBoost.Action.DROP -> {
+                        val to = a.dropTo ?: return@forEachIndexed
+                        changePrice(g.lead.id, to)
+                        marks.markDrop(g.rows.first(), clock())
+                        dropped += "$title ${fr.vintedassistant.mobile.domain.Money.formatEuros(g.priceCents)} → ${fr.vintedassistant.mobile.domain.Money.formatEuros(to)}"
+                    }
+                    EbayBoost.Action.RELIST -> {
+                        if (limit) return@forEachIndexed
+                        relist(g.sku, marks)
+                        relisted += title
+                    }
+                    EbayBoost.Action.WAIT -> Unit
+                }
+            } catch (e: Exception) {
+                if (fr.vintedassistant.mobile.domain.EbayBulk.isLimit(e.message)) limit = true
+                errors += "« $title » : ${Ebay.explain(e.message) ?: e.message}"
+            }
+        }
+        return BoostResult(dropped, relisted, errors, limit)
+    }
+
+    /**
+     * Remise en ligne de l'annonce [sku] : terminée puis republiée tout de suite (même offre, nouveau numéro
+     * d'annonce). Si eBay refuse de la republier, Étal ne la montre plus en ligne et la note pour la republier au
+     * prochain passage. Renvoie le lien de la nouvelle annonce.
+     */
+    suspend fun relist(sku: String, marks: Marks): String {
+        val rows = repository.ebayRows().filter { it.live && it.sku == sku }
+        val head = rows.firstOrNull { it.externalId.isNotBlank() } ?: throw EbayException("Annonce eBay $sku introuvable dans Étal.")
+        val price = head.priceCents ?: repository.articles.first().firstOrNull { it.id == head.articleId }?.priceCents ?: 0L
+        retrying { client.withdraw(head.externalId) }
+        marks.markRelist(EbayBoost.Relist(sku, clock(), rows.size, price * rows.size))
+        // Laisse à eBay le temps de clore l'annonce avant de republier l'offre.
+        kotlinx.coroutines.delay(1_500)
+        val listingId = try {
+            retrying { client.publish(head.externalId) }
+        } catch (e: EbayException) {
+            marks.addPending(EbayBoost.Pending(sku, head.externalId, rows.map { it.articleId }, price))
+            rows.forEach { repository.removeFrom(it.articleId, "eBay") }
+            throw EbayException("annonce terminée, mais eBay a refusé de la remettre en ligne (${Ebay.explain(e.message) ?: e.message}). Étal réessaiera à chaque passage.", e.code)
+        }
+        val url = Ebay.listingUrl(listingId)
+        repository.ebayRelisted(sku, url)
+        return url
+    }
+
+    /**
+     * Republie les annonces terminées dont la remise en ligne avait échoué. Une pièce vendue entre-temps est
+     * retirée de la quantité ; une annonce dont les pièces sont déjà de nouveau sur eBay est abandonnée (pas de
+     * doublon). Renvoie le nombre d'annonces republiées et les erreurs.
+     */
+    suspend fun retryPending(marks: Marks): Pair<Int, List<String>> {
+        var ok = 0
+        val errors = mutableListOf<String>()
+        for (p in marks.pending()) {
+            val onEbay = repository.ebayRows().filter { it.live }.map { it.articleId }.toSet()
+            val byId = repository.articles.first().associateBy { it.id }
+            val pieces = p.articleIds.mapNotNull { byId[it] }.filter { it.status != ArticleStatus.SOLD }
+            if (pieces.isEmpty() || p.articleIds.any { it in onEbay }) { marks.clearPending(p.sku); continue }
+            try {
+                if (pieces.size != p.articleIds.size) retrying { client.setQuantity(p.sku, p.offerId, pieces.size) }
+                val listingId = retrying { client.publish(p.offerId) }
+                repository.ebayPublished(pieces.map { it.id }, p.sku, p.offerId, Ebay.listingUrl(listingId), p.priceCents)
+                marks.clearPending(p.sku)
+                ok++
+            } catch (e: Exception) {
+                errors += "Remise en ligne en attente « ${pieces.first().title.take(30)} » : ${Ebay.explain(e.message) ?: e.message}"
+                if (fr.vintedassistant.mobile.domain.EbayBulk.isLimit(e.message)) break
+            }
+        }
+        return ok to errors
+    }
+
+    data class OfferResult(val offers: Int = 0, val buyers: Int = 0, val errors: List<String> = emptyList())
+
+    /** Offres aux acheteurs intéressés par ces annonces ([eligible]), une fois par semaine au plus par annonce. */
+    suspend fun sendOffers(eligible: List<String>, marks: Marks): OfferResult {
+        val now = clock()
+        val plans = fr.vintedassistant.mobile.domain.EbayAutopilot.offers(eligible, repository.articles.first(), repository.ebayRows(), marks::lastOffer, now)
+        var offers = 0
+        var buyers = 0
+        val errors = mutableListOf<String>()
+        for (p in plans) {
+            try {
+                buyers += client.sendOffer(p.listingId, p.offerCents, fr.vintedassistant.mobile.domain.EbayAutopilot.message(p.offerCents))
+                offers++
+                marks.markOffer(p.listingId, now)
+            } catch (e: EbayException) {
+                // Offre déjà en cours, plus d'acheteur intéressé… : on réessaiera dans une semaine.
+                marks.markOffer(p.listingId, now)
+                if (!Regex("1500(1[1-9]|2[0-3])").containsMatchIn(e.message.orEmpty())) errors += "Offre « ${p.title.take(40)} » : ${e.message}"
+            }
+        }
+        return OfferResult(offers, buyers, errors)
+    }
+
+    /**
+     * Offre directe (« Faire une offre ») sur toutes les annonces eBay d'Étal, avec réponse automatique : acceptée à
+     * partir de [pct] % du prix, refusée sous le plancher. [on] faux : désactivée. Le réglage vaut aussi pour les
+     * annonces publiées ensuite. Renvoie les annonces changées, celles laissées sans (prix trop près du plancher) et
+     * les erreurs.
+     */
+    suspend fun applyBestOffer(on: Boolean, pct: Int, progress: (String) -> Unit = {}): Triple<Int, Int, List<String>> {
+        vault.bestOffer = on
+        vault.bestOfferPct = pct
+        val byId = repository.articles.first().associateBy { it.id }
+        val groups = repository.ebayRows().filter { it.live && it.sku.isNotBlank() && it.externalId.isNotBlank() }.groupBy { it.sku }
+        var done = 0
+        var skipped = 0
+        val errors = mutableListOf<String>()
+        groups.entries.forEachIndexed { i, (sku, rows) ->
+            val pieces = rows.mapNotNull { byId[it.articleId] }.filter { it.status != ArticleStatus.SOLD }
+            if (pieces.isEmpty()) return@forEachIndexed
+            progress("${i + 1}/${groups.size} : ${pieces.first().title.take(30)}…")
+            val price = rows.firstNotNullOfOrNull { it.priceCents } ?: pieces.first().priceCents
+            val terms = if (on) EbayBoost.bestOffer(price, pieces, pct) else null
+            if (on && terms == null) skipped++
+            try {
+                retrying {
+                    client.reviseOffer(rows.first().externalId) { o ->
+                        val lp = o.optJSONObject("listingPolicies") ?: JSONObject().also { o.put("listingPolicies", it) }
+                        lp.put("bestOfferTerms", Ebay.bestOfferJson(terms))
+                    }
+                }
+                if (terms != null || !on) done++
+            } catch (e: Exception) {
+                errors += "« ${pieces.first().title.take(30)} » ($sku) : ${e.message}"
+            }
+        }
+        return Triple(done, skipped, errors)
     }
 
     /** Erreur passagère d'eBay (500, erreur système 25001) : deux nouveaux essais, après 2 puis 6 secondes. */
@@ -243,7 +465,20 @@ class EbayService(
     suspend fun changePrice(articleId: Long, priceCents: Long) {
         val row = repository.ebayRows().firstOrNull { it.articleId == articleId && it.live } ?: throw EbayException("Pas d'annonce eBay en ligne pour cette fiche.")
         val group = repository.ebayRows().filter { it.live && it.sku == row.sku }
-        client.setPrice(row.sku, row.externalId, group.size, priceCents)
+        if (vault.bestOffer) {
+            // Offre directe active : prix et seuils changés ensemble (un seuil au-dessus du nouveau prix serait refusé).
+            val byId = repository.articles.first().associateBy { it.id }
+            val pieces = group.mapNotNull { byId[it.articleId] }.filter { it.status != ArticleStatus.SOLD }
+            val terms = EbayBoost.bestOffer(priceCents, pieces, vault.bestOfferPct)
+            client.reviseOffer(row.externalId) { o ->
+                val ps = o.optJSONObject("pricingSummary") ?: JSONObject().also { o.put("pricingSummary", it) }
+                ps.put("price", JSONObject().put("value", Ebay.price(priceCents)).put("currency", "EUR"))
+                val lp = o.optJSONObject("listingPolicies") ?: JSONObject().also { o.put("listingPolicies", it) }
+                lp.put("bestOfferTerms", Ebay.bestOfferJson(terms))
+            }
+        } else {
+            client.setPrice(row.sku, row.externalId, group.size, priceCents)
+        }
         group.forEach { repository.setListingPrice(it.articleId, "eBay", priceCents) }
     }
 

@@ -96,12 +96,14 @@ fun EbaySettingsSection(onMessage: (String) -> Unit) {
     }
 
     if (login) {
+        // Une reconnexion garde la lecture des statistiques si elle avait été autorisée.
+        val withStats = vault.statsGranted
         EbayLoginDialog(
-            url = service.client.authorizeUrl(),
+            url = service.client.authorizeUrl(stats = withStats),
             onCode = { code ->
                 login = false
                 run("Connexion à eBay…") {
-                    service.client.exchangeCode(code)
+                    service.client.exchangeCode(code, stats = withStats)
                     EbaySyncWorker.schedule(context)
                     onMessage("Compte eBay connecté.")
                     loadPolicies()
@@ -200,7 +202,7 @@ fun EbaySettingsSection(onMessage: (String) -> Unit) {
  * une notification résume ce qui a été fait ; « Lancer maintenant » fait le passage tout de suite.
  */
 @Composable
-private fun EbayAutopilotSection(enabled: Boolean, run: (String, suspend () -> Unit) -> Unit) {
+internal fun EbayAutopilotSection(enabled: Boolean, run: (String, suspend () -> Unit) -> Unit) {
     val context = LocalContext.current
     val service = remember { context.container().ebay }
     var tick by remember { mutableStateOf(0) }
@@ -215,8 +217,11 @@ private fun EbayAutopilotSection(enabled: Boolean, run: (String, suspend () -> U
     val options = listOf(
         Triple(fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.OFFERS, "Offres aux acheteurs intéressés",
             "Une offre à environ −10 % (2 jours) aux personnes qui ont mis l'annonce en favori ou au panier ; une fois par semaine au plus par annonce, jamais sous ton coût + 1 €."),
+        Triple(fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.RELIST, "Remise en ligne des annonces qui stagnent",
+            "Après 21 jours sans vente, l'annonce est terminée puis republiée aussitôt : nouvelle annonce, badge « À peine mis en vente ». " +
+                "Jamais une annonce suivie par des acheteurs (ils la perdraient). 5 par jour au plus, toujours sous ta limite de vente eBay et tes 150 annonces gratuites du mois."),
         Triple(fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.DROPS, "Baisse des prix qui stagnent",
-            "Après 21 jours sans vente, environ −10 % ; puis de nouveau 21 jours plus tard s'il le faut. Jamais sous le prix plancher de la fiche ni sous le coût + 1 €."),
+            "Après 21 jours sans vente, environ −10 %. Avec la remise en ligne activée, les deux alternent : remise en ligne, puis baisse si rien ne bouge. Jamais sous le prix plancher de la fiche ni sous le coût + 1 €."),
         Triple(fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.PUBLISH, "Publication des fiches complètes",
             "Les fiches avec photos et prix partent sur eBay (ou rejoignent l'annonce de leur modèle). Celles dont eBay demande une précision restent à compléter dans « Tout sur eBay »."),
     )
@@ -238,14 +243,13 @@ private fun EbayAutopilotSection(enabled: Boolean, run: (String, suspend () -> U
         onClick = {
             run("Passage des automatismes…") {
                 val c = context
+                val prefs = fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs
                 val report = service.autopilot(
-                    offers = fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.isOn(c, fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.OFFERS),
-                    drops = fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.isOn(c, fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.DROPS),
-                    publish = fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.isOn(c, fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.PUBLISH),
-                    lastOffer = { fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.lastOffer(c, it) },
-                    markOffer = { id, at -> fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.markOffer(c, id, at) },
-                    staleSince = { fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.staleSince(c, it) },
-                    markDrop = { l, at -> fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.markDrop(c, l, at) },
+                    offers = prefs.isOn(c, prefs.OFFERS),
+                    drops = prefs.isOn(c, prefs.DROPS),
+                    publish = prefs.isOn(c, prefs.PUBLISH),
+                    relist = prefs.isOn(c, prefs.RELIST),
+                    marks = prefs.tracker(c),
                 )
                 fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.saveReport(c, report.lines().joinToString("\n").ifBlank { "Rien à faire pour l'instant." })
                 tick++

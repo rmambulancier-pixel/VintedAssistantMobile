@@ -25,6 +25,9 @@ object Ebay {
         "https://api.ebay.com/oauth/api_scope/sell.marketing",
     )
 
+    /** Lecture des statistiques (affichages, visites), demandée à part : une reconnexion l'ajoute. */
+    const val STATS_SCOPE = "https://api.ebay.com/oauth/api_scope/sell.analytics.readonly"
+
     /** SKU d'une annonce : celui de la première fiche du groupe (« ETAL-93 »). */
     fun sku(articleId: Long) = "ETAL-$articleId"
     fun articleOfSku(sku: String): Long? = sku.removePrefix("ETAL-").toLongOrNull()?.takeIf { sku.startsWith("ETAL-") }
@@ -172,6 +175,55 @@ object Ebay {
             val path = (0 until (anc?.length() ?: 0)).map { anc!!.getJSONObject(it).optString("categoryName") }.reversed()
             Category(cat.optString("categoryId"), cat.optString("categoryName"), (path + cat.optString("categoryName")).joinToString(" › "))
         }
+    }
+
+    /**
+     * Rapport de trafic par annonce (API Analytics) : affichages, visites et ventes par numéro d'annonce. Les
+     * métriques sont lues dans l'ordre donné par l'en-tête ; une valeur « non applicable » compte zéro.
+     */
+    fun parseTraffic(json: String): Map<String, EbayBoost.Stats> {
+        val o = JSONObject(json)
+        val keys = o.optJSONObject("header")?.optJSONArray("metrics")?.let { m -> (0 until m.length()).map { m.getJSONObject(it).optString("key") } }
+            ?: return emptyMap()
+        val records = o.optJSONArray("records") ?: return emptyMap()
+        val out = mutableMapOf<String, EbayBoost.Stats>()
+        for (i in 0 until records.length()) {
+            val r = records.getJSONObject(i)
+            val id = r.optJSONArray("dimensionValues")?.optJSONObject(0)?.optString("value").orEmpty()
+            if (id.isBlank()) continue
+            val values = r.optJSONArray("metricValues") ?: continue
+            fun metric(key: String): Int {
+                val idx = keys.indexOf(key).takeIf { it >= 0 && it < values.length() } ?: return 0
+                val v = values.getJSONObject(idx)
+                if (!v.optBoolean("applicable", true)) return 0
+                return v.optDouble("value", 0.0).toInt()
+            }
+            out[id] = EbayBoost.Stats(metric("LISTING_IMPRESSION_TOTAL"), metric("LISTING_VIEWS_TOTAL"), metric("TRANSACTION"))
+        }
+        return out
+    }
+
+    /** Limite de vente mensuelle (Account API, « privilege ») ; sans « sellingLimit », pas de limite. */
+    fun parseLimits(json: String): EbayBoost.Limits {
+        val l = JSONObject(json).optJSONObject("sellingLimit") ?: return EbayBoost.Limits(null, null)
+        val qty = if (l.has("quantity")) l.optInt("quantity") else null
+        val amount = l.optJSONObject("amount")?.optString("value")?.takeIf { it.isNotBlank() }?.let { Money.parseEuros(it) }
+        return EbayBoost.Limits(qty, amount)
+    }
+
+    /** Offre directe de l'offre eBay : activée avec ses seuils, ou désactivée ([terms] null). */
+    fun bestOfferJson(terms: EbayBoost.Terms?): JSONObject =
+        if (terms == null) JSONObject().put("bestOfferEnabled", false)
+        else JSONObject().put("bestOfferEnabled", true)
+            .put("autoAcceptPrice", JSONObject().put("value", price(terms.acceptCents)).put("currency", "EUR"))
+            .put("autoDeclinePrice", JSONObject().put("value", price(terms.declineCents)).put("currency", "EUR"))
+
+    /**
+     * Offre relue (getOffer) prête à renvoyer (updateOffer) : sans les champs que la mise à jour n'accepte pas
+     * (identifiants, statut, annonce, place de marché, format).
+     */
+    fun offerForUpdate(json: String): JSONObject = JSONObject(json).apply {
+        listOf("offerId", "sku", "marketplaceId", "format", "status", "listing").forEach { remove(it) }
     }
 
     /** Ligne de commande eBay (une pièce ou plusieurs du même SKU). */

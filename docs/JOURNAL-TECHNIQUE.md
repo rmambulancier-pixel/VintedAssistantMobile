@@ -971,3 +971,42 @@ Trois options dans Réglages › eBay › Automatismes eBay, désactivées par d
 - Tests JVM : `MoneyPilotExchangeTest` (3).
 - Point d'attention : la clé de signature est dans ce dépôt public ; MoneyPilot fait confiance à son empreinte.
   À remplacer par une clé privée (rotation `apksigner --lineage`) quand ce sera possible.
+
+## 1.38.0 (5 décembre 2026) : Republier › eBay, relance par l'API officielle
+
+- Demande : « La republication ne propose que Vinted intégré et pas la gestion sur eBay. » Republier a maintenant deux onglets : Vinted (inchangé, sauf les baisses de prix, qui ne montrent plus les pièces seulement sur eBay) et eBay.
+- Vérifié dans la documentation d'eBay avant d'écrire :
+  - `withdrawOffer` termine l'annonce et garde l'offre ; `publishOffer` la republie et renvoie un nouveau numéro d'annonce.
+  - Offre directe : `listingPolicies.bestOfferTerms` (`bestOfferEnabled`, `autoAcceptPrice`, `autoDeclinePrice`) dans l'offre de l'API Inventory ; pas pour les annonces à variantes (Étal n'en fait pas).
+  - Statistiques : `GET /sell/analytics/v1/traffic_report`, `dimension=LISTING`, EBAY_FR accepté, 200 annonces et 90 jours au plus, autorisation `sell.analytics.readonly`.
+  - Limite de vente : `GET /sell/account/v1/privilege` (`sellingLimit.quantity`, `sellingLimit.amount`), autorisation `sell.account` déjà donnée.
+  - Particuliers sur ebay.fr : 150 annonces gratuites par mois, puis 0,35 € l'annonce ; plus de commission depuis le 1er septembre 2026.
+  - Réductions (Discounts Manager) et annonces sponsorisées : réservées aux vendeurs avec Boutique eBay (abonnement payant). Non retenues.
+  - D'après l'aide et les forums d'eBay, une annonce terminée compte encore dans la limite de vente du mois, et une annonce remise en ligne compte de nouveau. D'où le budget ci-dessous.
+- `domain/EbayBoost.kt` (règles sans réseau) :
+  - annonces regroupées par SKU, date de la dernière action (publication, remise en ligne, baisse) ;
+  - conseil du jour : rien avant 21 jours ; annonce suivie par des acheteurs : baisse, jamais de remise en ligne ;
+  - avec statistiques : peu vue (moins de 30 affichages ou de la moitié de la médiane), remise en ligne ; vue mais pas achetée, baisse ;
+  - sans statistiques : remise en ligne et baisse en alternance ;
+  - budget : limite de vente (objets et montant, marge de 2 objets et 5 %), 150 annonces gratuites (10 gardées), 40 remises en ligne par mois, 5 par passage automatique ; limite inconnue : aucune remise en ligne automatique ;
+  - seuils de l'offre directe : acceptation à 85, 90 ou 95 % du prix, refus sous le plancher (prix plancher de la fiche, sinon coût + 1 €), rien si l'écart est sous 50 centimes.
+- `EbayClient` : `offer`, `reviseOffer` (relue puis renvoyée entière, sans offerId, sku, marketplaceId, format, status, listing), `sellingLimit`, `traffic` ; autorisation des statistiques demandée à part (`authorizeUrl(stats)`, `exchangeCode(code, stats)`), le renouvellement du jeton ne demande que ce qui a été accordé (`EbayVault.statsGranted`).
+- `EbayService` :
+  - `relist` : fin, pause de 1,5 s, republication, nouveau lien enregistré (`ArticleRepository.ebayRelisted`) ;
+  - si eBay refuse de republier : annonce marquée retirée dans Étal, remise en ligne « en attente », retentée à chaque passage (`retryPending`) sans jamais créer de doublon ;
+  - `applyBestOffer` sur toutes les annonces, et à la publication ;
+  - `changePrice` change prix et seuils ensemble quand l'offre directe est active ;
+  - `sendOffers`, `insight` (acheteurs intéressés, limite, statistiques), `runBoost` ;
+  - `autopilot` prend un `Marks` (dates de suivi) et gère la remise en ligne.
+- `EbayAutopilotPrefs` : interrupteur `RELIST` (désactivé par défaut), remises en ligne des deux derniers mois, remises en ligne en attente, `tracker(context)`. Le passage quotidien tourne aussi s'il reste une remise en ligne en attente.
+- Onglet eBay :
+  - chiffres du jour ;
+  - limites du mois (limite eBay, estimation d'Étal, remises en ligne encore possibles) ;
+  - autorisation des statistiques ;
+  - remises en ligne en attente ;
+  - « À relancer aujourd'hui » avec « Tout relancer » et une carte par annonce (remettre en ligne avec confirmation, baisser, voir sur eBay) ;
+  - acheteurs intéressés (offres) ;
+  - offre directe ;
+  - les autres annonces ;
+  - automatismes, avec la remise en ligne en plus.
+- Tests : `EbayBoostTest` (8). Rien n'a encore été essayé sur le vrai compte eBay : remise en ligne, offre directe, statistiques, limite de vente.

@@ -16,6 +16,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -34,6 +36,7 @@ import fr.vintedassistant.mobile.ui.copyToClipboard
 import fr.vintedassistant.mobile.ui.daysLabel
 import fr.vintedassistant.mobile.ui.sharePhotos
 
+/** Republier : un onglet par plateforme. Vinted (republication assistée), eBay (relance par l'API officielle). */
 @Composable
 fun RepublishScreen(
     plan: RepublishPlan?,
@@ -46,6 +49,36 @@ fun RepublishScreen(
     onOpenInVinted: (Long) -> Unit = {},
     onRepublishAll: (List<Long>) -> Unit = {},
     onApplyAllPrices: (List<Pair<Long, Long>>) -> Unit = {},
+) {
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    Column(modifier) {
+        androidx.compose.material3.SecondaryTabRow(selectedTabIndex = tab, modifier = Modifier.padding(horizontal = 16.dp)) {
+            androidx.compose.material3.Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Vinted") })
+            androidx.compose.material3.Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("eBay") })
+        }
+        if (tab == 0) {
+            VintedRepublish(
+                plan, stagnant, settings, Modifier.weight(1f).fillMaxWidth(), onRepublished, onApplyPrice, onOpenArticle,
+                onOpenInVinted, onRepublishAll, onApplyAllPrices,
+            )
+        } else {
+            fr.vintedassistant.mobile.ui.ebay.EbayRepublishTab(Modifier.weight(1f).fillMaxWidth(), onOpenArticle)
+        }
+    }
+}
+
+@Composable
+private fun VintedRepublish(
+    plan: RepublishPlan?,
+    stagnant: List<StagnantArticle>,
+    settings: AppSettings,
+    modifier: Modifier,
+    onRepublished: (Long) -> Unit,
+    onApplyPrice: (Long, Long) -> Unit,
+    onOpenArticle: (Long) -> Unit,
+    onOpenInVinted: (Long) -> Unit,
+    onRepublishAll: (List<Long>) -> Unit,
+    onApplyAllPrices: (List<Pair<Long, Long>>) -> Unit,
 ) {
     val context = LocalContext.current
     val livePlatforms = LocalLivePlatforms.current
@@ -131,8 +164,10 @@ fun RepublishScreen(
 
         item { SectionTitle("Baisses de prix suggérées") }
         // Seules les fiches vraiment en ligne quelque part : une fiche « en ligne » sans annonce n'a pas de prix à baisser.
+        // Une pièce en ligne seulement sur eBay est relancée dans l'onglet eBay.
         val candidates = stagnant.filter { it.suggestedPriceCents != null }
-        val drops = candidates.filter { !livePlatforms[it.article.id].isNullOrEmpty() }
+        val ebayOnly = { id: Long -> livePlatforms[id].orEmpty().all { fr.vintedassistant.mobile.domain.SalePlatform.of(it) == fr.vintedassistant.mobile.domain.SalePlatform.EBAY } }
+        val drops = candidates.filter { !livePlatforms[it.article.id].isNullOrEmpty() && !ebayOnly(it.article.id) }
         val nowhere = candidates.filter { livePlatforms[it.article.id].isNullOrEmpty() }
         if (nowhere.isNotEmpty()) {
             item {
@@ -145,7 +180,7 @@ fun RepublishScreen(
             }
         }
         if (drops.isEmpty()) {
-            item { Text("Aucune baisse suggérée pour le moment.", style = MaterialTheme.typography.bodySmall) }
+            item { Text("Aucune baisse suggérée pour le moment (les pièces seulement sur eBay sont dans l'onglet eBay).", style = MaterialTheme.typography.bodySmall) }
         } else {
             item {
                 Text(

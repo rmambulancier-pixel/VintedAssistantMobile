@@ -30,6 +30,9 @@ object EbayAutopilotPrefs {
     const val OFFERS = "offers"
     const val DROPS = "drops"
     const val PUBLISH = "publish"
+    const val RELIST = "relist"
+    private const val K_RELISTS = "relists"
+    private const val K_PENDING = "pending"
     private const val K_REPORT = "report"
     private const val K_REPORT_AT = "report_at"
 
@@ -38,7 +41,45 @@ object EbayAutopilotPrefs {
 
     fun isOn(c: Context, key: String): Boolean = prefs(c).getBoolean(key, false)
     fun set(c: Context, key: String, on: Boolean) = prefs(c).edit().putBoolean(key, on).apply()
-    fun anyOn(c: Context): Boolean = listOf(OFFERS, DROPS, PUBLISH).any { isOn(c, it) }
+    fun anyOn(c: Context): Boolean = listOf(OFFERS, DROPS, PUBLISH, RELIST).any { isOn(c, it) }
+
+    /** Annonces relancées automatiquement (baisse ou remise en ligne) : les notifications « qui stagnent » s'en écartent. */
+    fun stalePassOn(c: Context): Boolean = isOn(c, DROPS) || isOn(c, RELIST)
+
+    /** Remises en ligne faites par Étal (deux mois gardés) : limite de vente et annonces gratuites du mois. */
+    fun relists(c: Context): List<fr.vintedassistant.mobile.domain.EbayBoost.Relist> =
+        prefs(c).getString(K_RELISTS, "").orEmpty().lineSequence().mapNotNull { fr.vintedassistant.mobile.domain.EbayBoost.decodeRelist(it) }.toList()
+
+    fun addRelist(c: Context, r: fr.vintedassistant.mobile.domain.EbayBoost.Relist) {
+        val keep = (relists(c) + r).filter { it.at > r.at - 62 * fr.vintedassistant.mobile.domain.DAY_MS }
+        prefs(c).edit().putString(K_RELISTS, keep.joinToString("\n") { fr.vintedassistant.mobile.domain.EbayBoost.encodeRelist(it) }).apply()
+    }
+
+    fun lastRelist(c: Context, sku: String): Long = relists(c).filter { it.sku == sku }.maxOfOrNull { it.at } ?: 0L
+
+    /** Annonces terminées dont la remise en ligne a échoué : republiées au prochain passage. */
+    fun pending(c: Context): List<fr.vintedassistant.mobile.domain.EbayBoost.Pending> =
+        prefs(c).getString(K_PENDING, "").orEmpty().lineSequence().mapNotNull { fr.vintedassistant.mobile.domain.EbayBoost.Pending.decode(it) }.toList()
+
+    private fun savePending(c: Context, list: List<fr.vintedassistant.mobile.domain.EbayBoost.Pending>) =
+        prefs(c).edit().putString(K_PENDING, list.joinToString("\n") { it.encode() }).apply()
+
+    fun addPending(c: Context, p: fr.vintedassistant.mobile.domain.EbayBoost.Pending) = savePending(c, pending(c).filter { it.sku != p.sku } + p)
+    fun clearPending(c: Context, sku: String) = savePending(c, pending(c).filter { it.sku != sku })
+
+    /** Dates de suivi lues et notées par le service eBay (offres, baisses, remises en ligne, attentes). */
+    fun tracker(c: Context): EbayService.Marks = object : EbayService.Marks {
+        override fun lastOffer(listingId: String) = EbayAutopilotPrefs.lastOffer(c, listingId)
+        override fun markOffer(listingId: String, at: Long) = EbayAutopilotPrefs.markOffer(c, listingId, at)
+        override fun lastDrop(l: fr.vintedassistant.mobile.domain.PlatformListing) = marks(c).getLong(StaleListings.markKey(l), 0L)
+        override fun markDrop(l: fr.vintedassistant.mobile.domain.PlatformListing, at: Long) = EbayAutopilotPrefs.markDrop(c, l, at)
+        override fun lastRelist(sku: String) = EbayAutopilotPrefs.lastRelist(c, sku)
+        override fun relists() = EbayAutopilotPrefs.relists(c)
+        override fun markRelist(r: fr.vintedassistant.mobile.domain.EbayBoost.Relist) = addRelist(c, r)
+        override fun pending() = EbayAutopilotPrefs.pending(c)
+        override fun addPending(p: fr.vintedassistant.mobile.domain.EbayBoost.Pending) = EbayAutopilotPrefs.addPending(c, p)
+        override fun clearPending(sku: String) = EbayAutopilotPrefs.clearPending(c, sku)
+    }
 
     fun lastOffer(c: Context, listingId: String): Long = prefs(c).getLong("offer:$listingId", 0L)
     fun markOffer(c: Context, listingId: String, at: Long) = prefs(c).edit().putLong("offer:$listingId", at).apply()
@@ -61,7 +102,8 @@ object EbayAutopilotPrefs {
 class EbayAutopilotWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = applicationContext
-        if (!EbayAutopilotPrefs.anyOn(c)) return Result.success()
+        // Une remise en ligne refusée par eBay se réessaie chaque jour, même sans automatisme activé.
+        if (!EbayAutopilotPrefs.anyOn(c) && EbayAutopilotPrefs.pending(c).isEmpty()) return Result.success()
         val service = (c as VintedBoostApp).container.ebay
         if (!service.vault.ready) return Result.success()
         return try {
@@ -69,10 +111,8 @@ class EbayAutopilotWorker(context: Context, params: WorkerParameters) : Coroutin
                 offers = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.OFFERS),
                 drops = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.DROPS),
                 publish = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.PUBLISH),
-                lastOffer = { EbayAutopilotPrefs.lastOffer(c, it) },
-                markOffer = { id, at -> EbayAutopilotPrefs.markOffer(c, id, at) },
-                staleSince = { EbayAutopilotPrefs.staleSince(c, it) },
-                markDrop = { l, at -> EbayAutopilotPrefs.markDrop(c, l, at) },
+                relist = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.RELIST),
+                marks = EbayAutopilotPrefs.tracker(c),
             )
             val text = report.lines().joinToString("\n").ifBlank { "Rien à faire aujourd'hui." }
             EbayAutopilotPrefs.saveReport(c, text)

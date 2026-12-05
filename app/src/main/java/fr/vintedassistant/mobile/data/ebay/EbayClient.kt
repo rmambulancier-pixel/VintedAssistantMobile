@@ -68,9 +68,15 @@ class EbayClient(private val vault: EbayVault, private val clock: () -> Long = S
 
     // ---------- Connexion ----------
 
-    /** Page de consentement eBay : l'utilisateur s'y connecte lui-même et autorise Étal. */
-    fun authorizeUrl(): String = Ebay.AUTH + "?client_id=" + enc(vault.clientId) + "&response_type=code&redirect_uri=" +
-        enc(vault.ruName) + "&scope=" + enc(Ebay.SCOPES.joinToString(" ")) + "&locale=fr-FR&prompt=login"
+    /** Autorisations demandées : celles de base, plus la lecture des statistiques si [stats]. */
+    private fun scopes(stats: Boolean) = (if (stats) Ebay.SCOPES + Ebay.STATS_SCOPE else Ebay.SCOPES).joinToString(" ")
+
+    /**
+     * Page de consentement eBay : l'utilisateur s'y connecte lui-même et autorise Étal. [stats] ajoute la lecture
+     * des statistiques ; si eBay la refuse, la connexion en place reste intacte (rien n'est remplacé sans code).
+     */
+    fun authorizeUrl(stats: Boolean = false): String = Ebay.AUTH + "?client_id=" + enc(vault.clientId) + "&response_type=code&redirect_uri=" +
+        enc(vault.ruName) + "&scope=" + enc(scopes(stats)) + "&locale=fr-FR&prompt=login"
 
     private fun storeTokens(json: JSONObject) {
         val now = clock()
@@ -83,19 +89,20 @@ class EbayClient(private val vault: EbayVault, private val clock: () -> Long = S
     }
 
     /** Code reçu après l'accord de l'utilisateur, échangé contre ses jetons. */
-    suspend fun exchangeCode(code: String) {
+    suspend fun exchangeCode(code: String, stats: Boolean = false) {
         val r = call("POST", "${Ebay.API}/identity/v1/oauth2/token", null,
             "grant_type=authorization_code&code=${enc(code)}&redirect_uri=${enc(vault.ruName)}",
             "application/x-www-form-urlencoded", basic())
         if (r.code != 200) fail(r, "Connexion")
         storeTokens(JSONObject(r.body))
+        vault.statsGranted = stats
     }
 
     private suspend fun userToken(): String {
         if (vault.accessToken.isNotBlank() && vault.accessExpiry > clock() + 60_000) return vault.accessToken
         if (!vault.connected) throw EbayException("Compte eBay non connecté (ou connexion expirée) : Réglages › eBay › Se connecter.")
         val r = call("POST", "${Ebay.API}/identity/v1/oauth2/token", null,
-            "grant_type=refresh_token&refresh_token=${enc(vault.refreshToken)}&scope=${enc(Ebay.SCOPES.joinToString(" "))}",
+            "grant_type=refresh_token&refresh_token=${enc(vault.refreshToken)}&scope=${enc(scopes(vault.statsGranted))}",
             "application/x-www-form-urlencoded", basic())
         if (r.code != 200) fail(r, "Renouvellement de la connexion")
         storeTokens(JSONObject(r.body))
@@ -243,6 +250,54 @@ class EbayClient(private val vault: EbayVault, private val clock: () -> Long = S
                 .put("price", JSONObject().put("value", Ebay.price(priceCents)).put("currency", "EUR"))))))
         val r = call("POST", "${Ebay.API}/sell/inventory/v1/bulk_update_price_quantity", userToken(), body.toString())
         if (r.code !in 200..299) fail(r, "Changement de prix")
+    }
+
+    /** Offre telle qu'eBay la connaît (prix, quantité, conditions, offre directe…). */
+    suspend fun offer(offerId: String): JSONObject {
+        val r = call("GET", "${Ebay.API}/sell/inventory/v1/offer/$offerId", userToken())
+        if (r.code != 200) fail(r, "Lecture de l'offre")
+        return JSONObject(r.body)
+    }
+
+    /**
+     * Modifie une offre et, si elle est en ligne, son annonce (sans la terminer) : l'offre est relue, changée par
+     * [edit], puis renvoyée entière, comme l'exige eBay.
+     */
+    suspend fun reviseOffer(offerId: String, edit: (JSONObject) -> Unit) {
+        val t = userToken()
+        val g = call("GET", "${Ebay.API}/sell/inventory/v1/offer/$offerId", t)
+        if (g.code != 200) fail(g, "Lecture de l'offre")
+        val o = Ebay.offerForUpdate(g.body)
+        edit(o)
+        val r = call("PUT", "${Ebay.API}/sell/inventory/v1/offer/$offerId", t, o.toString())
+        if (r.code !in 200..299) fail(r, "Modification de l'offre")
+    }
+
+    // ---------- Limites et statistiques ----------
+
+    /** Limite de vente mensuelle du compte (objets et montant). */
+    suspend fun sellingLimit(): fr.vintedassistant.mobile.domain.EbayBoost.Limits {
+        val r = call("GET", "${Ebay.API}/sell/account/v1/privilege", userToken())
+        if (r.code != 200) fail(r, "Limite de vente")
+        return Ebay.parseLimits(r.body)
+    }
+
+    /**
+     * Affichages, visites et ventes de ces annonces (200 au plus) entre [from] et [to] (90 jours au plus), par
+     * numéro d'annonce. Demande la lecture des statistiques (reconnexion).
+     */
+    suspend fun traffic(listingIds: List<String>, from: java.time.LocalDate, to: java.time.LocalDate): Map<String, fr.vintedassistant.mobile.domain.EbayBoost.Stats> {
+        if (listingIds.isEmpty()) return emptyMap()
+        val day = java.time.format.DateTimeFormatter.BASIC_ISO_DATE
+        // Accolades et crochets encodés, comme dans la documentation d'eBay ; « | » sépare les annonces.
+        val filter = "marketplace_ids:%7B${Ebay.MARKETPLACE}%7D,date_range:%5B${from.format(day)}..${to.format(day)}%5D," +
+            "listing_ids:%7B${listingIds.take(200).joinToString("%7C")}%7D"
+        val url = "${Ebay.API}/sell/analytics/v1/traffic_report?dimension=LISTING&filter=$filter" +
+            "&metric=LISTING_IMPRESSION_TOTAL,LISTING_VIEWS_TOTAL,TRANSACTION"
+        val r = call("GET", url, userToken())
+        if (r.code == 204) return emptyMap()
+        if (r.code != 200) fail(r, "Statistiques eBay")
+        return Ebay.parseTraffic(r.body)
     }
 
     // ---------- Offres aux acheteurs intéressés (Negotiation API) ----------

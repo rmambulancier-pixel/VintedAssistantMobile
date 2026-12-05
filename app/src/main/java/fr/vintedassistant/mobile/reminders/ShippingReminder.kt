@@ -112,8 +112,7 @@ class ShippingReminderWorker(context: Context, params: WorkerParameters) : Corou
             // Notifications à actions rapides : annonces qui stagnent, réassort.
             val c = applicationContext
             val listings = repo.platformListings.first()
-            val ebayAuto = container.ebay.vault.ready &&
-                fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.isOn(c, fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.DROPS)
+            val ebayAuto = container.ebay.vault.ready && fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.stalePassOn(c)
             val stale = fr.vintedassistant.mobile.domain.QuickPicks.stale(
                 fr.vintedassistant.mobile.domain.StaleListings.find(articles, listings, now) { fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.staleSince(c, it) },
                 ebayAuto,

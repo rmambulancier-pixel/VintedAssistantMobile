@@ -96,6 +96,20 @@ class EbayVault(context: Context) {
         get() = prefs.getString("sync_report", "").orEmpty()
         set(v) = prefs.edit().putString("sync_report", v).apply()
 
+    /** La connexion en cours inclut la lecture des statistiques (affichages, visites). */
+    var statsGranted: Boolean
+        get() = prefs.getBoolean("stats", false)
+        set(v) = prefs.edit().putBoolean("stats", v).apply()
+
+    /** Offre directe (« Faire une offre ») avec réponse automatique, sur les annonces publiées par Étal. */
+    var bestOffer: Boolean
+        get() = prefs.getBoolean("best_offer", false)
+        set(v) = prefs.edit().putBoolean("best_offer", v).apply()
+    /** Offres acceptées d'office à partir de ce pourcentage du prix. */
+    var bestOfferPct: Int
+        get() = prefs.getInt("best_offer_pct", 90)
+        set(v) = prefs.edit().putInt("best_offer_pct", v.coerceIn(70, 98)).apply()
+
     // Sans déchiffrer : ces tests sont faits à chaque affichage.
     val hasKeys: Boolean get() = clientId.isNotBlank() && prefs.contains("client_secret") && ruName.isNotBlank()
     val connected: Boolean get() = prefs.contains("refresh") && refreshExpiry > System.currentTimeMillis()
@@ -105,7 +119,7 @@ class EbayVault(context: Context) {
     fun disconnect() {
         putSecret("access", ""); putSecret("refresh", "")
         locationReady = false
-        prefs.edit().putLong("access_exp", 0).putLong("refresh_exp", 0).apply()
+        prefs.edit().putLong("access_exp", 0).putLong("refresh_exp", 0).putBoolean("stats", false).apply()
     }
 
     private companion object {
