@@ -1044,3 +1044,24 @@ Journal du 5 décembre, 18 h 32 :
   - montrées à part dans « Contrôler mes annonces », qui retire de la liste celles qui ne sont plus en ligne.
 - **Formulaire « Vendre »** : après une page « /session-refresh », rouvert une fois au lieu d'abandonner après 12 s.
 - **Test** : `newListingIsFoundOnTheDressing`. Rien de tout cela n'a encore tourné sur la vraie page de Vinted.
+
+## 1.39.0 (5 décembre 2026) : eBay, livraison offerte et prix en « ,90 »
+
+Demande : passer la boutique eBay en livraison gratuite, prix ronds en « ,90 » port compris (7,90 / 9,90 / 12,90 / 14,90 €).
+
+- **Frais de protection acheteur** (`EbayPricing`) :
+  - 0,10 € + 7 % jusqu'à 20 €, 4 % de 20 à 300 €, 2 % de 300 à 4 000 €, centimes tronqués ;
+  - vérifié sur les prix affichés de la boutique (3,50 € donne 3,84 € ; 8,50 € donne 9,19 €) ;
+  - un port payant échappe aux frais ; inclus dans le prix, il les subit. D'où un prix à saisir calculé (`itemFor`) pour tomber pile sur le palier : 9,90 € affiché, 9,16 € saisi.
+- **Calcul par annonce** (`plan`) : total payé aujourd'hui (prix affiché + port), palier « ,90 » juste au-dessus, prix à saisir, ce qu'il reste par vente une fois l'envoi payé, avant et après. Paliers voisins au choix (`retarget`).
+- **Exemples, envoi à 3,50 €** :
+  - trèfle à 5,00 € (5,45 + 3,50 = 8,95 €) : 9,90 € donne 5,66 € par vente (+0,66 €) ; 8,90 € donne 4,73 € (−0,27 €) ;
+  - pièce à 4,00 € (7,88 €) : 7,90 € donne 3,79 € (−0,21 €) ; 8,90 € garde la marge ;
+  - pièce à 8,50 € (12,69 €) : 12,90 € donne 8,47 € (−0,03 €).
+- **Remise dès 2 articles** : non faite. Les promotions eBay (Promotions Manager, API Marketing) demandent un abonnement Boutique, payant.
+- **Ordre des opérations** (`applyFreeShipping`) : anciens prix gardés, nouveaux prix envoyés, puis livraison gratuite cochée dans la condition d'expédition d'Étal (premier service national, seul accepté par eBay). Jamais de livraison gratuite sur un ancien prix.
+- **Retour en arrière** (`revertFreeShipping`) : port d'avant rétabli d'abord, puis prix d'avant ; une annonce publiée entre-temps reprend le prix de sa fiche.
+- **Planchers** : en livraison offerte, l'envoi s'ajoute au coût pour toutes les règles eBay (`forEbay`) : baisses, remises en ligne, offres aux intéressés, offre directe, annonces qui stagnent (`StaleListings.find(extraCost)`). `changePrice` refuse tout prix sous coût + envoi + 1 €.
+- **Prix des nouvelles annonces** (`ebayPrice`) : palier « ,90 » port compris (publication, envoi groupé, automatisme). Un prix changé sur une fiche devient le palier port compris sur eBay.
+- **Écran** : Republier › eBay › « Livraison offerte » (calcul, paliers, Appliquer ; Activer chez eBay si la condition n'a pas pu être changée ; Revenir au port payant).
+- **Tests** : `EbayPricingTest` (7). Rien n'a encore tourné sur le vrai compte : lecture et modification de la condition d'expédition, changement des prix.

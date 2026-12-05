@@ -44,7 +44,7 @@ object EbayAutopilot {
 
     /** Annonces eBay qui stagnent et peuvent baisser (même règle que la carte de l'Accueil). */
     fun drops(articles: List<Article>, rows: List<PlatformListing>, now: Long, since: (PlatformListing) -> Long): List<StaleListings.Item> =
-        StaleListings.find(articles, rows.filter { SalePlatform.of(it.platform) == SalePlatform.EBAY }, now, since)
+        StaleListings.find(articles, rows.filter { SalePlatform.of(it.platform) == SalePlatform.EBAY }, now, since = since)
             .filter { it.suggestedCents != null }
 
     /** Compte rendu d'un passage, en phrases courtes ; vide si rien ne s'est passé. */

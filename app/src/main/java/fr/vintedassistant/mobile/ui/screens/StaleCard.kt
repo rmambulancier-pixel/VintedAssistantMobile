@@ -50,7 +50,10 @@ fun StaleListingsCard(onOpenArticle: (Long) -> Unit) {
     val prefs = remember { snoozes(context) }
     @Suppress("UNUSED_EXPRESSION") tick
     val now = System.currentTimeMillis()
-    val items = StaleListings.find(articles, listings, now) { l -> maxOf(l.publishedAt, prefs.getLong(StaleListings.markKey(l), 0)) }
+    val freeShip = remember { context.container().ebay.vault.freeShippingCents }
+    val items = StaleListings.find(articles, listings, now, extraCost = { if (it == SalePlatform.EBAY) freeShip else 0L }) { l ->
+        maxOf(l.publishedAt, prefs.getLong(StaleListings.markKey(l), 0))
+    }
     if (items.isEmpty()) return
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

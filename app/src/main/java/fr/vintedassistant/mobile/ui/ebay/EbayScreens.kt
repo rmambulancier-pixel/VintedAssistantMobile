@@ -314,7 +314,7 @@ fun EbayPublishDialog(article: Article, body: String, onDismiss: () -> Unit, pri
     var aspects by remember { mutableStateOf<List<Ebay.Aspect>>(emptyList()) }
     val values = remember { mutableStateMapOf<String, String>() }
     var title by remember { mutableStateOf(Ebay.title(article)) }
-    var price by remember { mutableStateOf(Money.formatPlain(priceCents ?: article.priceCents)) }
+    var price by remember { mutableStateOf(Money.formatPlain(priceCents ?: service.ebayPrice(article.priceCents))) }
     var group by remember { mutableStateOf(true) }
     var step by remember { mutableStateOf<String?>("Recherche de la catégorie…") }
     var error by remember { mutableStateOf<String?>(null) }

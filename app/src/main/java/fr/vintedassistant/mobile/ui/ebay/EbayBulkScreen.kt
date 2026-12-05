@@ -102,7 +102,8 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
         val listings = repo.platformListings.first()
         val groups = EbayBulk.plan(articles, listings, only?.toSet())
         lines.clear()
-        lines.addAll(groups.map { Line(it, EbayBulk.elsewhere(it, listings)) })
+        // Livraison offerte : prix proposé au palier « ,90 » port compris (le prix de la fiche ne paierait pas l'envoi).
+        lines.addAll(groups.map { Line(it, EbayBulk.elsewhere(it, listings), priceCents = service.ebayPrice(it.priceCents)) })
         loaded = true
         for (g in groups) {
             val lead = g.lead

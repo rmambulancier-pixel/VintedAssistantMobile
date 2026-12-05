@@ -110,6 +110,26 @@ class EbayVault(context: Context) {
         get() = prefs.getInt("best_offer_pct", 90)
         set(v) = prefs.edit().putInt("best_offer_pct", v.coerceIn(70, 98)).apply()
 
+    /**
+     * Livraison offerte sur eBay : coût d'un envoi payé par le vendeur, inclus dans les prix (0 : port facturé à
+     * l'acheteur). Sert aux prix planchers (coût + envoi + 1 €) et aux prix proposés à la publication.
+     */
+    var freeShippingCents: Long
+        get() = prefs.getLong("free_ship", 0L)
+        set(v) = prefs.edit().putLong("free_ship", v.coerceAtLeast(0)).apply()
+    /** Livraison gratuite effectivement réglée dans la politique d'expédition eBay. */
+    var freeShippingPolicyOn: Boolean
+        get() = prefs.getBoolean("free_ship_policy", false)
+        set(v) = prefs.edit().putBoolean("free_ship_policy", v).apply()
+    /** Port facturé avant la livraison offerte (« code du service|montant »), pour revenir en arrière. */
+    var shippingBackup: String
+        get() = prefs.getString("ship_backup", "").orEmpty()
+        set(v) = prefs.edit().putString("ship_backup", v).apply()
+    /** Prix eBay d'avant la livraison offerte (« SKU=centimes » séparés par « ; »), pour revenir en arrière. */
+    var priceBackup: String
+        get() = prefs.getString("price_backup", "").orEmpty()
+        set(v) = prefs.edit().putString("price_backup", v).apply()
+
     // Sans déchiffrer : ces tests sont faits à chaque affichage.
     val hasKeys: Boolean get() = clientId.isNotBlank() && prefs.contains("client_secret") && ruName.isNotBlank()
     val connected: Boolean get() = prefs.contains("refresh") && refreshExpiry > System.currentTimeMillis()

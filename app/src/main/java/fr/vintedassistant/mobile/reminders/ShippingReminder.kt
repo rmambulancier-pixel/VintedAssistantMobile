@@ -114,7 +114,10 @@ class ShippingReminderWorker(context: Context, params: WorkerParameters) : Corou
             val listings = repo.platformListings.first()
             val ebayAuto = container.ebay.vault.ready && fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.stalePassOn(c)
             val stale = fr.vintedassistant.mobile.domain.QuickPicks.stale(
-                fr.vintedassistant.mobile.domain.StaleListings.find(articles, listings, now) { fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.staleSince(c, it) },
+                fr.vintedassistant.mobile.domain.StaleListings.find(
+                    articles, listings, now,
+                    extraCost = { if (it == fr.vintedassistant.mobile.domain.SalePlatform.EBAY) container.ebay.vault.freeShippingCents else 0L },
+                ) { fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.staleSince(c, it) },
                 ebayAuto,
             )
             if (stale.isNotEmpty()) fr.vintedassistant.mobile.notifications.QuickActions.stale(c, stale, now)

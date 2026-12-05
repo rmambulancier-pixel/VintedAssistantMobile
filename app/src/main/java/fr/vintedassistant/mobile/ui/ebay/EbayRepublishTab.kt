@@ -3,6 +3,8 @@ package fr.vintedassistant.mobile.ui.ebay
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +42,7 @@ import fr.vintedassistant.mobile.data.ebay.EbayService
 import fr.vintedassistant.mobile.domain.DAY_MS
 import fr.vintedassistant.mobile.domain.EbayAutopilot
 import fr.vintedassistant.mobile.domain.EbayBoost
+import fr.vintedassistant.mobile.domain.EbayPricing
 import fr.vintedassistant.mobile.domain.Money
 import fr.vintedassistant.mobile.domain.SalePlatform
 import fr.vintedassistant.mobile.ui.PhotoThumb
@@ -73,6 +77,8 @@ fun EbayRepublishTab(modifier: Modifier, onOpenArticle: (Long) -> Unit) {
     var login by remember { mutableStateOf(false) }
     var confirmRelist by remember { mutableStateOf<EbayBoost.Group?>(null) }
     var confirmAll by remember { mutableStateOf<List<EbayBoost.Advice>?>(null) }
+    var freeShipping by remember { mutableStateOf(false) }
+    var confirmRevert by remember { mutableStateOf(false) }
 
     fun load() {
         if (!vault.ready) return
@@ -112,7 +118,7 @@ fun EbayRepublishTab(modifier: Modifier, onOpenArticle: (Long) -> Unit) {
     val now = remember(tick, all, listings) { System.currentTimeMillis() }
     val groups = remember(all, listings, insight, tick) {
         if (all == null || listings == null) emptyList()
-        else EbayBoost.groups(all, listings, marks::lastRelist, marks::lastDrop, insight?.interested.orEmpty(), insight?.stats.orEmpty())
+        else EbayBoost.groups(service.forEbay(all), listings, marks::lastRelist, marks::lastDrop, insight?.interested.orEmpty(), insight?.stats.orEmpty())
     }
     val median = remember(groups) { EbayBoost.medianImpressions(groups) }
     val advice = remember(groups, now) { groups.map { EbayBoost.advise(it, now, median) } }
@@ -182,6 +188,35 @@ fun EbayRepublishTab(modifier: Modifier, onOpenArticle: (Long) -> Unit) {
                 }) { Text("Relancer") }
             },
             dismissButton = { TextButton(onClick = { confirmAll = null }) { Text("Annuler") } },
+        )
+    }
+
+    if (freeShipping) {
+        FreeShippingDialog(service, onDismiss = { freeShipping = false }) { lines, shipCost ->
+            freeShipping = false
+            run("Livraison offerte…") { progress ->
+                val (done, errors) = service.applyFreeShipping(lines, shipCost, progress)
+                (listOf(
+                    "$done prix passé(s) en livraison offerte" + (if (vault.freeShippingPolicyOn) ", livraison gratuite activée chez eBay." else "."),
+                ) + errors).joinToString("\n")
+            }
+        }
+    }
+    if (confirmRevert) {
+        AlertDialog(
+            onDismissRequest = { confirmRevert = false },
+            title = { Text("Revenir au port payant ?") },
+            text = { Text("Le port d'avant est rétabli chez eBay, puis chaque annonce reprend son prix d'avant la livraison offerte.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRevert = false
+                    run("Retour au port payant…") { progress ->
+                        val (done, errors) = service.revertFreeShipping(progress)
+                        (listOf("$done prix remis comme avant, port facturé de nouveau.") + errors).joinToString("\n")
+                    }
+                }) { Text("Revenir") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRevert = false }) { Text("Annuler") } },
         )
     }
 
@@ -344,6 +379,17 @@ fun EbayRepublishTab(modifier: Modifier, onOpenArticle: (Long) -> Unit) {
                     }
                 }
             }
+        }
+
+        item { SectionTitle("Livraison offerte") }
+        item {
+            FreeShippingCard(
+                shipCents = vault.freeShippingCents, policyOn = vault.freeShippingPolicyOn, enabled = busy == null,
+                onPlan = { freeShipping = true },
+                onActivate = { run("Livraison gratuite chez eBay…") { service.setFreeShipping(true); "Livraison gratuite activée chez eBay." } },
+                onOpenPolicies = { openUrl(context, "https://www.ebay.fr/bp/manage") },
+                onRevert = { confirmRevert = true },
+            )
         }
 
         item { SectionTitle("Offre directe") }
@@ -548,5 +594,165 @@ private fun BestOfferCard(on: Boolean, pct: Int, example: EbayBoost.Group?, enab
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FreeShippingCard(
+    shipCents: Long,
+    policyOn: Boolean,
+    enabled: Boolean,
+    onPlan: () -> Unit,
+    onActivate: () -> Unit,
+    onOpenPolicies: () -> Unit,
+    onRevert: () -> Unit,
+) {
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when {
+                shipCents <= 0 -> {
+                    Text(
+                        "Prix affiché port compris, en « ,90 » (9,90 € au lieu de 5,45 € + 3,50 € de port), avec la mention « Livraison gratuite ». " +
+                            "eBay prend ses frais de protection acheteur (7 %) aussi sur le port inclus : Étal calcule le prix exact à saisir pour " +
+                            "tomber pile sur le palier. Tes prix planchers (baisses, offres, offre directe) comptent alors l'envoi.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Button(onClick = onPlan, enabled = enabled) { Text("Calculer les prix") }
+                }
+                !policyOn -> {
+                    Text(
+                        "Prix passés en livraison offerte, mais la livraison gratuite n'est pas encore activée chez eBay : " +
+                            "tes acheteurs paient le port en plus. Active-la maintenant.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onActivate, enabled = enabled) { Text("Activer chez eBay") }
+                        OutlinedButton(onClick = onOpenPolicies) { Text("Mes conditions") }
+                    }
+                    TextButton(onClick = onRevert, enabled = enabled) { Text("Revenir au port payant") }
+                }
+                else -> {
+                    Text(
+                        "Livraison offerte active. L'envoi (${Money.formatEuros(shipCents)}) est compté dans tes prix planchers, et les nouvelles " +
+                            "annonces partent au palier « ,90 » port compris.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onPlan, enabled = enabled) { Text("Revoir les paliers") }
+                        TextButton(onClick = onRevert, enabled = enabled) { Text("Revenir au port payant") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Calcul des prix en livraison offerte, annonce par annonce : total actuel, palier « ,90 » proposé (ou le voisin),
+ * prix à saisir, ce qu'il reste par vente une fois l'envoi payé. Rien ne part avant « Appliquer ».
+ */
+@Composable
+private fun FreeShippingDialog(
+    service: EbayService,
+    onDismiss: () -> Unit,
+    onApply: (List<EbayPricing.Line>, Long) -> Unit,
+) {
+    val already = service.vault.freeShippingCents > 0
+    var charged by remember { mutableStateOf<Long?>(if (already) 0L else null) }
+    var service0 by remember { mutableStateOf("") }
+    var costText by remember { mutableStateOf(if (already) Money.formatPlain(service.vault.freeShippingCents) else "") }
+    var lines by remember { mutableStateOf<List<EbayPricing.Line>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val shipCost = Money.parseEuros(costText)
+    LaunchedEffect(Unit) {
+        if (charged == null) {
+            try {
+                val (code, cost) = service.currentShipping()
+                service0 = code
+                charged = cost
+                if (costText.isBlank()) costText = Money.formatPlain(cost)
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                error = "Port actuel illisible chez eBay (${e.message}). Indique-le ci-dessous."
+                charged = 0L
+            }
+        }
+    }
+    LaunchedEffect(charged, shipCost) {
+        val c = charged ?: return@LaunchedEffect
+        val s = shipCost ?: return@LaunchedEffect
+        lines = try { service.freeShippingPlan(c, s) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e.message; emptyList() }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Livraison offerte") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                OutlinedTextField(
+                    value = costText, onValueChange = { costText = it },
+                    label = { Text("Ce que te coûte un envoi (€)") }, singleLine = true,
+                    supportingText = { Text(if ((charged ?: 0L) > 0) "Port facturé aujourd'hui : ${Money.formatEuros(charged ?: 0L)}" + (if (service0.isNotBlank()) " ($service0)" else "") else "Port déjà offert") },
+                )
+                val l = lines
+                when {
+                    l == null || shipCost == null -> Text("Calcul…", style = MaterialTheme.typography.bodySmall)
+                    l.isEmpty() -> Text("Aucune annonce eBay en ligne.", style = MaterialTheme.typography.bodySmall)
+                    else -> {
+                        val gain = l.sumOf { it.netAfter - it.netNow }
+                        val losers = l.count { it.netAfter < it.netNow }
+                        Text(
+                            (if (gain >= 0) "Sur une vente de chaque, ${Money.formatEuros(gain)} de plus qu'aujourd'hui, envoi payé."
+                            else "Sur une vente de chaque, ${Money.formatEuros(-gain)} de moins qu'aujourd'hui, envoi payé.") +
+                                (if (losers > 0) " $losers annonce(s) rapportent moins : le palier au-dessus garde ta marge." else "") +
+                                " Deux pièces dans la même enveloppe : un envoi de gagné.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        l.forEachIndexed { i, line ->
+                            FreeShippingLine(line, charged ?: 0L) { total ->
+                                lines = l.toMutableList().also { it[i] = line.retarget(total, shipCost) }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            val l = lines.orEmpty()
+            val ok = shipCost != null && l.isNotEmpty() && l.none { it.belowFloor }
+            TextButton(enabled = ok, onClick = { onApply(l, shipCost ?: 0L) }) { Text("Appliquer (${l.size})") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
+}
+
+@Composable
+private fun FreeShippingLine(line: EbayPricing.Line, charged: Long, onTarget: (Long) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(line.lead.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+        Text(
+            "Aujourd'hui : ${Money.formatEuros(line.totalNow)}" +
+                (if (charged > 0) " (${Money.formatEuros(EbayPricing.buyerPrice(line.itemCents))} + ${Money.formatEuros(charged)} de port)" else "") +
+                (if (line.quantity > 1) " · ${line.quantity} pièces" else ""),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val base = EbayPricing.tierAtOrAbove(line.totalNow)
+            listOf(base - 100, base, base + 100).filter { it > 100 }.forEach { t ->
+                FilterChip(selected = line.target in (t - 1)..t, onClick = { onTarget(t) }, label = { Text(Money.formatEuros(t)) })
+            }
+        }
+        val delta = line.netAfter - line.netNow
+        Text(
+            "Prix saisi ${Money.formatEuros(line.newItemCents)} · il te reste ${Money.formatEuros(line.netAfter)} par vente, " +
+                when {
+                    delta > 0 -> "${Money.formatEuros(delta)} de plus qu'aujourd'hui"
+                    delta < 0 -> "${Money.formatEuros(-delta)} de moins qu'aujourd'hui"
+                    else -> "autant qu'aujourd'hui"
+                },
+            style = MaterialTheme.typography.labelSmall,
+            color = if (line.belowFloor || delta < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (line.belowFloor) Text("Sous ton plancher (${Money.formatEuros(line.floorCents)}) : prends un palier plus haut.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
     }
 }

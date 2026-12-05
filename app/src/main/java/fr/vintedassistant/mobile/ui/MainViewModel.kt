@@ -186,7 +186,8 @@ class MainViewModel(
         for ((id, cents) in prices.filter { it.first in ebayIds }) {
             val sku = live.firstOrNull { it.articleId == id && SalePlatform.of(it.platform) == SalePlatform.EBAY }?.sku.orEmpty()
             if (sku.isNotBlank() && !seenSku.add(sku)) continue
-            try { ebay.changePrice(id, cents); ebayDone++ } catch (e: CancellationException) { throw e } catch (e: Exception) { ebayError = e.message }
+            // Livraison offerte : le prix de la fiche (port en plus) devient le palier « ,90 » port compris.
+            try { ebay.changePrice(id, ebay.ebayPrice(cents)); ebayDone++ } catch (e: CancellationException) { throw e } catch (e: Exception) { ebayError = e.message }
         }
         val manual = live.filter { SalePlatform.of(it.platform) != SalePlatform.EBAY }
             .groupBy({ SalePlatform.of(it.platform).label }, { it.articleId }).mapValues { it.value.distinct().size }

@@ -273,6 +273,21 @@ class EbayClient(private val vault: EbayVault, private val clock: () -> Long = S
         if (r.code !in 200..299) fail(r, "Modification de l'offre")
     }
 
+    // ---------- Politique d'expédition (livraison offerte) ----------
+
+    /** Politique d'expédition telle qu'eBay la garde (services, coûts, délais…). */
+    suspend fun fulfillmentPolicy(id: String): JSONObject {
+        val r = call("GET", "${Ebay.API}/sell/account/v1/fulfillment_policy/$id", userToken())
+        if (r.code != 200) fail(r, "Lecture des conditions d'expédition")
+        return JSONObject(r.body)
+    }
+
+    /** Remplace la politique d'expédition [id] par [policy] (eBay demande la politique entière). */
+    suspend fun updateFulfillmentPolicy(id: String, policy: JSONObject) {
+        val r = call("PUT", "${Ebay.API}/sell/account/v1/fulfillment_policy/$id", userToken(), policy.toString())
+        if (r.code !in 200..299) fail(r, "Modification des conditions d'expédition")
+    }
+
     // ---------- Limites et statistiques ----------
 
     /** Limite de vente mensuelle du compte (objets et montant). */

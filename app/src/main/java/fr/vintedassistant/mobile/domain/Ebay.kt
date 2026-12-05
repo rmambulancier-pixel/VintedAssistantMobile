@@ -226,6 +226,40 @@ object Ebay {
         listOf("offerId", "sku", "marketplaceId", "format", "status", "listing").forEach { remove(it) }
     }
 
+    /** Politique d'expédition modifiée, prête à renvoyer, et ce que le premier service coûtait avant. */
+    data class ShippingEdit(val policy: JSONObject, val serviceCode: String, val costBefore: Long, val additionalBefore: Long?)
+
+    /**
+     * Livraison offerte dans une politique d'expédition relue (getFulfillmentPolicy) : le premier service national
+     * (sortOrder 1, sinon le premier de la liste) devient gratuit, ou reprend son coût d'avant ([restoreCost],
+     * [restoreAdditional]). eBay n'accepte la gratuité que sur ce premier service.
+     */
+    fun freeShippingPolicy(json: String, free: Boolean, restoreCost: Long? = null, restoreAdditional: Long? = null): ShippingEdit {
+        val p = JSONObject(json).apply { remove("fulfillmentPolicyId"); remove("warnings") }
+        val options = p.optJSONArray("shippingOptions") ?: throw IllegalStateException("politique sans options d'expédition")
+        val domestic = (0 until options.length()).map { options.getJSONObject(it) }.firstOrNull { it.optString("optionType") == "DOMESTIC" }
+            ?: throw IllegalStateException("politique sans expédition en France")
+        val services = domestic.optJSONArray("shippingServices") ?: throw IllegalStateException("politique sans service d'envoi")
+        val list = (0 until services.length()).map { services.getJSONObject(it) }
+        val first = list.filter { it.has("sortOrder") }.minByOrNull { it.optInt("sortOrder") } ?: list.firstOrNull()
+            ?: throw IllegalStateException("politique sans service d'envoi")
+        fun cents(key: String) = first.optJSONObject(key)?.optString("value")?.takeIf { it.isNotBlank() }?.let { Money.parseEuros(it) }
+        val before = cents("shippingCost") ?: 0L
+        val additional = cents("additionalShippingCost")
+        fun amount(c: Long) = JSONObject().put("value", price(c)).put("currency", "EUR")
+        if (free) {
+            first.put("freeShipping", true)
+            first.put("shippingCost", amount(0))
+            if (first.has("additionalShippingCost")) first.put("additionalShippingCost", amount(0))
+        } else {
+            first.put("freeShipping", false)
+            first.put("shippingCost", amount(restoreCost ?: before))
+            val extra = restoreAdditional ?: additional?.takeIf { it > 0 }
+            if (extra != null) first.put("additionalShippingCost", amount(extra)) else first.remove("additionalShippingCost")
+        }
+        return ShippingEdit(p, first.optString("shippingServiceCode"), before, additional)
+    }
+
     /** Ligne de commande eBay (une pièce ou plusieurs du même SKU). */
     data class OrderLine(
         val orderId: String, val lineItemId: String, val listingId: String, val sku: String, val quantity: Int,

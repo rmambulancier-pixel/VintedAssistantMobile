@@ -46,8 +46,17 @@ object StaleListings {
     fun markKey(l: PlatformListing): String =
         if (SalePlatform.of(l.platform) == SalePlatform.EBAY && l.sku.isNotBlank()) "eBay:${l.sku}" else "${l.platform}:${l.articleId}"
 
-    /** [since] : date de départ par annonce (publication, ou dernière action notée), par identifiant de ligne. */
-    fun find(articles: List<Article>, listings: List<PlatformListing>, now: Long, since: (PlatformListing) -> Long = { it.publishedAt }): List<Item> {
+    /**
+     * [since] : date de départ par annonce (publication, ou dernière action notée), par identifiant de ligne.
+     * [extraCost] : ce qui s'ajoute au coût sur une plateforme (l'envoi, quand eBay est en livraison offerte).
+     */
+    fun find(
+        articles: List<Article>,
+        listings: List<PlatformListing>,
+        now: Long,
+        extraCost: (SalePlatform) -> Long = { 0L },
+        since: (PlatformListing) -> Long = { it.publishedAt },
+    ): List<Item> {
         val byId = articles.associateBy { it.id }
         return listings.asSequence()
             .filter { it.live && SalePlatform.of(it.platform) != SalePlatform.VINTED }
@@ -57,7 +66,7 @@ object StaleListings {
                 val days = ((now - since(l)) / DAY_MS).toInt()
                 if (days < thresholdDays(p)) return@mapNotNull null
                 val price = l.priceCents ?: a.priceCents
-                Item(a, l, days, price, suggest(price, a.costCents, a.floorPriceCents), hint(p))
+                Item(a, l, days, price, suggest(price, a.costCents + extraCost(p), a.floorPriceCents), hint(p))
             }
             .distinctBy { it.listing.platform to (it.listing.sku.ifBlank { it.article.id.toString() }) }
             .sortedByDescending { it.days }

@@ -92,7 +92,7 @@ class EbayService(
                 .put("returnPolicyId", vault.returnPolicy)
                 .apply {
                     // Offre directe activée dans Republier : seuils calculés sur ce prix et ces pièces.
-                    if (vault.bestOffer) EbayBoost.bestOffer(d.priceCents, listOf(d.lead) + d.group, vault.bestOfferPct)
+                    if (vault.bestOffer) EbayBoost.bestOffer(d.priceCents, forEbay(listOf(d.lead) + d.group), vault.bestOfferPct)
                         ?.let { put("bestOfferTerms", Ebay.bestOfferJson(it)) }
                 })
             .put("pricingSummary", JSONObject().put("price", JSONObject().put("value", Ebay.price(d.priceCents)).put("currency", "EUR")))) }
@@ -151,7 +151,7 @@ class EbayService(
     }
 
     /** Publie une annonce prévue : ajout à l'annonce existante du modèle, ou nouvelle annonce préparée. */
-    suspend fun publishGroup(group: fr.vintedassistant.mobile.domain.EbayBulk.Group, prepared: Prepared?, priceCents: Long = group.priceCents): String {
+    suspend fun publishGroup(group: fr.vintedassistant.mobile.domain.EbayBulk.Group, prepared: Prepared?, priceCents: Long = ebayPrice(group.priceCents)): String {
         group.existingSku?.let { return addPieces(it, group.pieces) }
         val p = prepared ?: prepare(group.lead)
         val category = p.category ?: throw EbayException("Aucune catégorie proposée par eBay pour ce titre.")
@@ -225,6 +225,111 @@ class EbayService(
         )
     }
 
+    // ---------- Livraison offerte ----------
+
+    /** Fiches vues par les règles eBay : avec la livraison offerte, l'envoi s'ajoute au coût (prix planchers). */
+    fun forEbay(articles: List<Article>): List<Article> {
+        val ship = vault.freeShippingCents
+        return if (ship <= 0) articles else articles.map { it.copy(costCents = it.costCents + ship) }
+    }
+
+    /** Prix eBay proposé pour une fiche : son prix, ou, en livraison offerte, le palier « ,90 » port compris. */
+    fun ebayPrice(ficheCents: Long): Long = fr.vintedassistant.mobile.domain.EbayPricing.withShipping(ficheCents, vault.freeShippingCents)
+
+    /** Premier service d'envoi de la politique d'Étal : son code et le port qu'il facture aujourd'hui. */
+    suspend fun currentShipping(): Pair<String, Long> {
+        val e = Ebay.freeShippingPolicy(client.fulfillmentPolicy(vault.fulfillmentPolicy).toString(), free = false)
+        return e.serviceCode to e.costBefore
+    }
+
+    /** Prix en livraison offerte de chaque annonce eBay en ligne ([shipCharged] : port facturé aujourd'hui). */
+    suspend fun freeShippingPlan(shipCharged: Long, shipCost: Long): List<fr.vintedassistant.mobile.domain.EbayPricing.Line> {
+        val byId = repository.articles.first().associateBy { it.id }
+        val groups = repository.ebayRows().filter { it.live && it.sku.isNotBlank() && it.externalId.isNotBlank() }.groupBy { it.sku }
+            .map { (sku, rows) ->
+                val pieces = rows.mapNotNull { byId[it.articleId] }.filter { it.status != ArticleStatus.SOLD }
+                Triple(sku, pieces, rows.firstNotNullOfOrNull { it.priceCents } ?: pieces.firstOrNull()?.priceCents ?: 0L)
+            }
+        return fr.vintedassistant.mobile.domain.EbayPricing.plan(groups, shipCharged, shipCost).sortedBy { it.lead.title }
+    }
+
+    /** Livraison gratuite dans la politique d'expédition d'Étal ([on]), ou retour au port d'avant. */
+    suspend fun setFreeShipping(on: Boolean) {
+        val id = vault.fulfillmentPolicy
+        val json = client.fulfillmentPolicy(id).toString()
+        val backup = vault.shippingBackup.split('|')
+        // Sans port d'avant gardé (livraison déjà gratuite avant Étal), le coût d'un envoi sert de port.
+        val edit = if (on) Ebay.freeShippingPolicy(json, free = true)
+        else Ebay.freeShippingPolicy(
+            json, free = false,
+            restoreCost = backup.getOrNull(1)?.toLongOrNull() ?: vault.freeShippingCents.takeIf { it > 0 },
+            restoreAdditional = backup.getOrNull(2)?.toLongOrNull(),
+        )
+        if (on && !vault.freeShippingPolicyOn && edit.costBefore > 0) {
+            vault.shippingBackup = "${edit.serviceCode}|${edit.costBefore}|${edit.additionalBefore ?: ""}"
+        }
+        retrying { client.updateFulfillmentPolicy(id, edit.policy) }
+        vault.freeShippingPolicyOn = on
+    }
+
+    /**
+     * Passage en livraison offerte : prix d'avant gardés (pour revenir en arrière), nouveaux prix ([lines]) envoyés,
+     * puis livraison gratuite activée. Les prix d'abord : jamais de livraison gratuite sur un ancien prix. Renvoie les
+     * annonces changées et les erreurs.
+     */
+    suspend fun applyFreeShipping(lines: List<fr.vintedassistant.mobile.domain.EbayPricing.Line>, shipCost: Long, progress: (String) -> Unit = {}): Pair<Int, List<String>> {
+        if (vault.freeShippingCents <= 0L) vault.priceBackup = lines.joinToString(";") { "${it.sku}=${it.itemCents}" }
+        vault.freeShippingCents = shipCost
+        var done = 0
+        val errors = mutableListOf<String>()
+        lines.forEachIndexed { i, l ->
+            progress("Prix ${i + 1}/${lines.size} : ${l.lead.title.take(30)}…")
+            try {
+                if (l.newItemCents != l.itemCents) retrying { changePrice(l.lead.id, l.newItemCents) }
+                done++
+            } catch (e: Exception) {
+                errors += "« ${l.lead.title.take(30)} » : ${Ebay.explain(e.message) ?: e.message}"
+            }
+        }
+        if (!vault.freeShippingPolicyOn) {
+            progress("Livraison gratuite chez eBay…")
+            try { setFreeShipping(true) } catch (e: Exception) {
+                errors += "Livraison gratuite pas encore activée chez eBay (${e.message}). Réessaie, ou coche-la toi-même dans tes conditions d'expédition."
+            }
+        }
+        return done to errors
+    }
+
+    /**
+     * Retour au port facturé : port d'avant rétabli chez eBay, puis prix d'avant remis (une annonce publiée pendant la
+     * livraison offerte reprend le prix de sa fiche). Le port d'abord : jamais un ancien prix en livraison gratuite.
+     * Renvoie les annonces remises à leur prix et les erreurs.
+     */
+    suspend fun revertFreeShipping(progress: (String) -> Unit = {}): Pair<Int, List<String>> {
+        val errors = mutableListOf<String>()
+        if (vault.freeShippingPolicyOn) {
+            progress("Port facturé de nouveau chez eBay…")
+            try { setFreeShipping(false) } catch (e: Exception) {
+                return 0 to listOf("Port pas rétabli chez eBay (${e.message}) : rien n'a été changé.")
+            }
+        }
+        vault.freeShippingCents = 0
+        val old = vault.priceBackup.split(';').mapNotNull { e -> e.split('=').takeIf { it.size == 2 }?.let { it[0] to (it[1].toLongOrNull() ?: return@mapNotNull null) } }.toMap()
+        val fiches = repository.articles.first().associateBy { it.id }
+        val targets = repository.ebayRows().filter { it.live && it.sku.isNotBlank() }.groupBy { it.sku }.mapNotNull { (sku, g) ->
+            val cents = old[sku] ?: g.firstNotNullOfOrNull { fiches[it.articleId]?.priceCents } ?: return@mapNotNull null
+            Triple(g.first(), cents, g.firstNotNullOfOrNull { it.priceCents })
+        }
+        var done = 0
+        targets.forEachIndexed { i, (lead, cents, now) ->
+            progress("Prix ${i + 1}/${targets.size}…")
+            if (cents == now) { done++; return@forEachIndexed }
+            try { retrying { changePrice(lead.articleId, cents) }; done++ } catch (e: Exception) { errors += "${lead.sku} : ${e.message}" }
+        }
+        vault.priceBackup = ""
+        return done to errors
+    }
+
     // ---------- Relance des annonces (remise en ligne, baisse, offre directe) ----------
 
     /** Ce qu'eBay dit des annonces : acheteurs intéressés, statistiques sur 30 jours, limite de vente. */
@@ -269,7 +374,7 @@ class EbayService(
     /** Conseil du jour pour chaque annonce eBay connue d'Étal. */
     suspend fun advice(ins: Insight, now: Long, marks: Marks): List<EbayBoost.Advice> {
         val groups = EbayBoost.groups(
-            repository.articles.first(), repository.platformListings.first(),
+            forEbay(repository.articles.first()), repository.platformListings.first(),
             lastRelist = marks::lastRelist, lastDrop = marks::lastDrop,
             interested = ins.interested.orEmpty(), stats = ins.stats,
         )
@@ -385,7 +490,7 @@ class EbayService(
     /** Offres aux acheteurs intéressés par ces annonces ([eligible]), une fois par semaine au plus par annonce. */
     suspend fun sendOffers(eligible: List<String>, marks: Marks): OfferResult {
         val now = clock()
-        val plans = fr.vintedassistant.mobile.domain.EbayAutopilot.offers(eligible, repository.articles.first(), repository.ebayRows(), marks::lastOffer, now)
+        val plans = fr.vintedassistant.mobile.domain.EbayAutopilot.offers(eligible, forEbay(repository.articles.first()), repository.ebayRows(), marks::lastOffer, now)
         var offers = 0
         var buyers = 0
         val errors = mutableListOf<String>()
@@ -412,7 +517,7 @@ class EbayService(
     suspend fun applyBestOffer(on: Boolean, pct: Int, progress: (String) -> Unit = {}): Triple<Int, Int, List<String>> {
         vault.bestOffer = on
         vault.bestOfferPct = pct
-        val byId = repository.articles.first().associateBy { it.id }
+        val byId = forEbay(repository.articles.first()).associateBy { it.id }
         val groups = repository.ebayRows().filter { it.live && it.sku.isNotBlank() && it.externalId.isNotBlank() }.groupBy { it.sku }
         var done = 0
         var skipped = 0
@@ -465,10 +570,18 @@ class EbayService(
     suspend fun changePrice(articleId: Long, priceCents: Long) {
         val row = repository.ebayRows().firstOrNull { it.articleId == articleId && it.live } ?: throw EbayException("Pas d'annonce eBay en ligne pour cette fiche.")
         val group = repository.ebayRows().filter { it.live && it.sku == row.sku }
+        val byId = forEbay(repository.articles.first()).associateBy { it.id }
+        val pieces = group.mapNotNull { byId[it.articleId] }.filter { it.status != ArticleStatus.SOLD }
+        // Livraison offerte : jamais sous le coût + l'envoi + 1 €, d'où que vienne la baisse (automatisme, notification).
+        if (vault.freeShippingCents > 0 && pieces.isNotEmpty()) {
+            val minimum = pieces.maxOf { it.costCents } + 100
+            if (priceCents < minimum) throw EbayException(
+                "${fr.vintedassistant.mobile.domain.Money.formatEuros(priceCents)} est sous ton plancher eBay (coût + envoi + 1 € = " +
+                    "${fr.vintedassistant.mobile.domain.Money.formatEuros(minimum)}) : prix laissé tel quel.",
+            )
+        }
         if (vault.bestOffer) {
             // Offre directe active : prix et seuils changés ensemble (un seuil au-dessus du nouveau prix serait refusé).
-            val byId = repository.articles.first().associateBy { it.id }
-            val pieces = group.mapNotNull { byId[it.articleId] }.filter { it.status != ArticleStatus.SOLD }
             val terms = EbayBoost.bestOffer(priceCents, pieces, vault.bestOfferPct)
             client.reviseOffer(row.externalId) { o ->
                 val ps = o.optJSONObject("pricingSummary") ?: JSONObject().also { o.put("pricingSummary", it) }
