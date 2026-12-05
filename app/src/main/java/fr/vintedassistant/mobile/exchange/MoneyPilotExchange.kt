@@ -71,7 +71,7 @@ object MoneyPilotExchange {
         val commandes = JSONArray()
         orders.forEach { o ->
             commandes.put(JSONObject().put("id", o.id).put("date", day(o.orderedAt, zone).toString())
-                .put("fournisseur", o.supplier).put("montant", o.totalCents))
+                .put("fournisseur", o.supplier).put("montant", o.totalCents).put("recue", o.received))
         }
         val fournitures = JSONArray()
         supplies.forEach { s ->
@@ -81,6 +81,9 @@ object MoneyPilotExchange {
         val inStock = articles.filter { it.status.inStock }
         val stock = JSONObject().put("pieces", inStock.size).put("valeurCout", inStock.sumOf { it.costCents })
             .put("enLigne", inStock.count { it.status == ArticleStatus.ONLINE })
+            // Réassort payé mais pas encore livré : des pièces qui arrivent.
+            .put("enCommande", orders.filter { !it.received }.sumOf { o -> o.items.sumOf { it.quantity } })
+            .put("valeurEnCommande", orders.filter { !it.received }.sumOf { it.totalCents })
         return JSONObject().put("version", VERSION).put("app", "Étal").put("genere", now)
             .put("ventes", ventes).put("commandes", commandes).put("fournitures", fournitures).put("stock", stock)
     }

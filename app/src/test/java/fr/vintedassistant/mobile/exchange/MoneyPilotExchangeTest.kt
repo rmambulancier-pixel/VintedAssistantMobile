@@ -36,6 +36,13 @@ class MoneyPilotExchangeTest {
         assertFalse(ventes.getJSONObject(1).has("date"))
         assertEquals(86_99L, o.getJSONArray("commandes").getJSONObject(0).getLong("montant"))
         assertEquals(1, o.getJSONObject("stock").getInt("pieces"))
+        assertEquals(0, o.getJSONObject("stock").getInt("enCommande"))
+        val enRoute = MoneyPilotExchange.activite(emptyList(),
+            listOf(PurchaseOrder(8, "Nihaojewelry", "B2", ms("2026-12-04"), 28_31, 20_11, 0,
+                listOf(fr.vintedassistant.mobile.domain.PurchaseItem(1, 8, "Collier", null, 56, 12, 0, 0)), received = false)),
+            emptyList(), emptyList(), "x", utc)
+        assertEquals(12, enRoute.getJSONObject("stock").getInt("enCommande"))
+        assertFalse(enRoute.getJSONArray("commandes").getJSONObject(0).getBoolean("recue"))
         // Ni titres, ni acheteurs : MoneyPilot n'en a pas besoin.
         assertFalse(o.toString().contains("Collier"))
     }
