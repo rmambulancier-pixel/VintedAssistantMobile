@@ -120,6 +120,21 @@ fun VintedWebScreen(
     var watchPublish by remember { mutableStateOf<Long?>(null) }
     var hidden by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var hiddenSeen by remember { mutableStateOf("") }
+    // Dernier dressing ouvert : « Elle est en ligne » y cherche la nouvelle annonce.
+    var dressingUrl by rememberSaveable { mutableStateOf("") }
+    // Anciennes annonces peut-être restées en ligne (doublons) : relues après chaque changement.
+    var leftoverTick by remember { mutableStateOf(0) }
+    val leftovers = remember(leftoverTick) { VintedLeftovers.list(context) }
+    // Moment où la suppression de l'ancienne annonce a commencé : « Suivante » ignoré juste après (relevé du
+    // 5 décembre : un appui de trop sur « Elle est en ligne » a touché « Suivante », apparu à la même place).
+    var deleteSince by remember { mutableStateOf(0L) }
+    var confirmSkipDelete by remember { mutableStateOf(false) }
+    var checkDoubles by remember { mutableStateOf<List<VintedLeftovers.Entry>>(emptyList()) }
+    LaunchedEffect(currentUrl) {
+        // Boîte invisible de Vinted : propre à chaque page (même texte d'une suppression à l'autre).
+        hiddenSeen = ""
+        if (Regex("/member/\\d+").containsMatchIn(currentUrl)) dressingUrl = currentUrl.substringBefore('?')
+    }
     var unknownListings by remember { mutableStateOf<List<fr.vintedassistant.mobile.data.importer.ImportedListing>>(emptyList()) }
     var journal by remember { mutableStateOf(false) }
     var photosReady by remember { mutableStateOf(0) }
@@ -192,9 +207,18 @@ fun VintedWebScreen(
             delay(1500)
         }
         var ready = false
-        for (i in 0 until 40) {
-            if (web.evalJs(VintedPageScripts.formReady) == "1") { ready = true; break }
-            delay(300)
+        for (attempt in 0 until 2) {
+            for (i in 0 until 40) {
+                if (web.evalJs(VintedPageScripts.formReady) == "1") { ready = true; break }
+                delay(300)
+            }
+            if (ready) break
+            // Journal du 4 décembre : page « /session-refresh » (session Vinted renouvelée) au lieu du formulaire.
+            // Le formulaire est rouvert une fois, le temps que Vinted termine.
+            rec.put("reopenedFrom", IncidentLog.pathOf(currentUrl))
+            status = "Vinted renouvelle ta session : réouverture du formulaire « Vendre »…"
+            web.loadUrl(SELL)
+            delay(2_500)
         }
         rec.put("formReady", ready)
         if (!ready) {
@@ -289,41 +313,19 @@ fun VintedWebScreen(
         // Chaque essai est relu, et la méthode qui marche est notée.
         rec.put("priceProbe", web.evalJs(VintedPageScripts.priceProbe)?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: org.json.JSONObject.NULL)
         val comma = dot.replace('.', ',')
-        // Journal du 28/11 : une fois « NaN € » affiché, chaque essai s'ajoute à ce texte ; les seules réussites ont
-        // suivi un essai qui avait vidé le champ. Chaque essai part donc d'un champ vidé et relu vide.
-        suspend fun clearPrice(): String {
-            var shown = web.evalJs(VintedPageScripts.readPrice).orEmpty()
-            var n = 0
-            while (shown.isNotEmpty() && n < 3) {
-                web.evalJs(VintedPageScripts.setPrice("", 2)); delay(700)
-                shown = web.evalJs(VintedPageScripts.readPrice).orEmpty()
-                if (shown.isNotEmpty()) {
-                    web.evalJs(VintedPageScripts.priceStep("focus")); delay(350)
-                    web.evalJs(VintedPageScripts.priceStep("type", "")); delay(350)
-                    web.evalJs(VintedPageScripts.priceStep("blur")); delay(700)
-                    shown = web.evalJs(VintedPageScripts.readPrice).orEmpty()
-                }
-                n++
-            }
-            return shown
-        }
         fun good(shown: String): Boolean {
             val digits = shown.filter { it.isDigit() }
             // Le prix affiché doit correspondre à celui de la fiche (« 9,00 € » pour 9), pas seulement contenir un chiffre.
             return digits.isNotEmpty() && !shown.contains("NaN", ignoreCase = true) && !shown.contains("ERREUR") &&
                 digits.trimStart('0').startsWith((cents / 100).toString())
         }
-        // Méthode 5 : saisie en trois temps (focus, frappe, sortie) avec des pauses ; puis les anciennes méthodes.
-        // Journal du 4/12 (38 remplissages) : les deux seules réussites après un « NaN € » ont suivi un essai qui
-        // laissait le champ vide (et non « NaN »), et la réussite venait de l'essai juste après, méthode 3 ou 2.
-        // Depuis la 1.12, la méthode 3 laissait bien le champ vide, mais l'essai suivant était la méthode 0, qui
-        // échoue toujours. Ordre revu : après la méthode 3, de nouveau 3 puis 2, sans vider le champ entre les deux.
-        val tries = listOf(comma to 5, dot to 5, comma to 2, dot to 2, comma to 3, comma to 3, comma to 2, comma to 3, dot to 0, comma to 4, dot to 1)
-            .fold(mutableListOf<Pair<String, Int>>()) { acc, t -> if (acc.lastOrNull() == t && t.second != 3) acc else acc.apply { add(t) } }
-        var lastShown: String? = null
+        // Journal du 5 décembre : les « NaN € » venaient d'une double sortie du champ (voir SINGLE_BLUR). Chaque
+        // méthode remplace désormais tout le contenu du champ et n'en sort qu'une fois : plus besoin de le vider
+        // avant (le vider le faisait sortir une fois de plus). Méthode 5 (focus, frappe, sortie, avec des pauses)
+        // d'abord, les autres en secours.
+        val tries = listOf(comma to 5, dot to 5, comma to 2, comma to 3, comma to 0, comma to 4, dot to 1)
         for ((v, method) in tries) {
-            // Champ laissé vide par l'essai précédent : c'est l'état qui a précédé les réussites ; on ne le touche pas.
-            val before = if (lastShown == "") "" else clearPrice()
+            val before = web.evalJs(VintedPageScripts.readPrice).orEmpty()
             val set = if (method == 5) {
                 web.evalJs(VintedPageScripts.priceStep("focus")); delay(400)
                 web.evalJs(VintedPageScripts.priceStep("type", v)); delay(400)
@@ -331,7 +333,6 @@ fun VintedWebScreen(
             } else web.evalJs(VintedPageScripts.setPrice(v, method))
             delay(1_000)
             val shown = web.evalJs(VintedPageScripts.readPrice).orEmpty()
-            lastShown = shown
             priceTries.put(org.json.JSONObject().put("typed", v).put("method", method).put("before", before).put("set", set ?: "").put("shown", shown))
             if (good(shown)) { priceOk = true; rec.put("priceMethod", method); break }
             // Après un échec, portrait du champ pour comprendre ce que le composant a retenu.
@@ -432,6 +433,7 @@ fun VintedWebScreen(
         } else {
             phase = SeriesPhase.WAIT_DELETE
             sawOld = false
+            deleteSince = System.currentTimeMillis()
             status = "Nouvelle annonce enregistrée. Ouverture de l'ancienne : touche « Supprimer », entouré en orange, puis confirme."
             session.webView?.loadUrl(old)
         }
@@ -483,22 +485,14 @@ fun VintedWebScreen(
                     val a = article
                     if (web != null && a != null) {
                         val known = articles.orEmpty().mapNotNull { VintedLinks.itemId(it.vintedUrl) }.toSet()
-                        val wanted = fr.vintedassistant.mobile.domain.StockLedger.normalize(a.title)
-                        var found: String? = null
-                        for (i in 0 until 6) {
-                            delay(1500)
-                            if (phase != SeriesPhase.WAIT_PUBLISH) break
-                            found = readGrid(web)
-                                .filter { it.itemId !in known && fr.vintedassistant.mobile.domain.StockLedger.normalize(it.title) == wanted }
-                                .maxByOrNull { it.itemId }?.url
-                            if (found != null) break
-                        }
+                        status = "Recherche de la nouvelle annonce dans ton dressing…"
+                        val (found, seen) = findNewOnDressing(web, a.title, known, stillWanted = { phase == SeriesPhase.WAIT_PUBLISH })
                         if (phase == SeriesPhase.WAIT_PUBLISH) {
                             if (found != null) onNewListing(found)
                             else {
-                                status = "Nouvelle annonce non repérée dans le dressing. Ouvre-la, puis touche « Elle est en ligne »."
+                                status = "Nouvelle annonce pas encore dans le dressing. Ouvre-la, puis touche « Elle est en ligne »."
                                 log(IncidentLog.Kind.PUBLISH, false, "Retour au dressing après « Ajouter », nouvelle annonce non repérée",
-                                    org.json.JSONObject().put("title", a.title).put("known", known.size))
+                                    seen.put("title", a.title).put("known", known.size))
                             }
                         }
                     }
@@ -509,6 +503,9 @@ fun VintedWebScreen(
                 if (oldId != null && VintedLinks.itemId(currentUrl) == oldId) {
                     if (!sawOld) {
                         sawOld = true
+                        // Boîtes de Vinted rendues visibles dans la page (la confirmation de « Supprimer » restait parfois
+                        // transparente et bloquait les appuis).
+                        session.webView?.evaluateJavascript(VintedPageScripts.dialogFix, null)
                         // Bouton « Supprimer » amené à l'écran et entouré, seulement sur sa propre annonce. Jamais touché ici.
                         for (i in 0 until 8) {
                             delay(500)
@@ -534,7 +531,8 @@ fun VintedWebScreen(
         while (true) {
             delay(1200)
             val web = session.webView ?: continue
-            if (filling || importJob != null || loading || hidden != null) continue
+            // Pas pendant un remplissage ou un import ; une page encore « en chargement » n'empêche pas la boîte.
+            if (filling || importJob != null || hidden != null) continue
             val raw = web.evalJs(VintedPageScripts.hiddenModal).orEmpty()
             if (raw.isBlank()) { hiddenSeen = ""; continue }
             val o = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: continue
@@ -544,10 +542,49 @@ fun VintedWebScreen(
             log(IncidentLog.Kind.PAGE, true, "Boîte Vinted invisible affichée en fenêtre : " + o.optString("text").take(80), o)
         }
     }
+    if (confirmSkipDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmSkipDelete = false },
+            title = { Text("Ancienne annonce pas supprimée") },
+            text = {
+                Text(
+                    "L'ancienne annonce n'a pas encore été ouverte, donc pas supprimée. Si tu passes, elle restera en ligne en " +
+                        "double sur Vinted. Étal la garde dans la liste des anciennes annonces à supprimer.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSkipDelete = false
+                    sawOld = false
+                    session.webView?.loadUrl(oldUrl)
+                    status = "Ancienne annonce en cours d'ouverture : touche « Supprimer », entouré en orange, puis confirme."
+                }) { Text("Ouvrir l'ancienne") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    confirmSkipDelete = false
+                    log(IncidentLog.Kind.DELETE, false, "Ancienne annonce passée sans suppression",
+                        org.json.JSONObject().put("sawOld", false).put("oldId", VintedLinks.itemId(oldUrl) ?: 0))
+                    VintedLinks.itemId(oldUrl)?.let { VintedLeftovers.add(context, it, article?.title.orEmpty()); leftoverTick++ }
+                    next()
+                }) { Text("Passer quand même") }
+            },
+        )
+    }
+
     hidden?.let { o ->
         val buttons = o.optJSONArray("buttons") ?: org.json.JSONArray()
+        // Fermée sans choisir : la boîte de la page est fermée aussi (« Annuler »), sinon elle reste invisible
+        // par-dessus la page et chaque nouvel appui sur « Supprimer » semble ne rien faire.
+        fun closeHidden() {
+            val cancel = (0 until buttons.length()).map { buttons.getJSONObject(it) }
+                .firstOrNull { Regex("annuler|fermer|cancel|retour", RegexOption.IGNORE_CASE).containsMatchIn(it.optString("t")) }
+            if (cancel != null) session.webView?.evaluateJavascript(VintedPageScripts.clickModalButton(cancel.optInt("i")), null)
+            hiddenSeen = ""
+            hidden = null
+        }
         AlertDialog(
-            onDismissRequest = { hidden = null },
+            onDismissRequest = { closeHidden() },
             title = { Text("Vinted demande") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -560,6 +597,10 @@ fun VintedWebScreen(
                         OutlinedButton(
                             onClick = {
                                 session.webView?.evaluateJavascript(VintedPageScripts.clickModalButton(b.optInt("i")), null)
+                                // Suppression confirmée sur une ancienne annonce restée en double : elle quitte la liste.
+                                if (danger) VintedLinks.itemId(currentUrl)?.let { id ->
+                                    if (leftovers.any { it.id == id }) { VintedLeftovers.remove(context, id); leftoverTick++ }
+                                }
                                 hidden = null
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -568,7 +609,7 @@ fun VintedWebScreen(
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { hidden = null }) { Text("Fermer") } },
+            dismissButton = { TextButton(onClick = { closeHidden() }) { Text("Fermer") } },
         )
     }
 
@@ -579,7 +620,8 @@ fun VintedWebScreen(
         delay(2500)
         val web = session.webView ?: return@LaunchedEffect
         val known = articles.orEmpty().mapNotNull { VintedLinks.itemId(it.vintedUrl) }.toSet()
-        unknownListings = readGrid(web).filter { it.itemId !in known && !it.soldBadge }
+        val doubles = VintedLeftovers.ids(context)
+        unknownListings = readGrid(web).filter { it.itemId !in known && it.itemId !in doubles && !it.soldBadge }
     }
 
     if (reporting) {
@@ -631,11 +673,38 @@ fun VintedWebScreen(
                             // Passage à la main : la détection automatique de la nouvelle annonce a manqué.
                             log(IncidentLog.Kind.PUBLISH, false, "« Elle est en ligne » touché à la main" + (if (id == null) ", pas sur une page d'annonce" else ""))
                             if (id != null && id != VintedLinks.itemId(oldUrl)) onNewListing(currentUrl.substringBefore('?'))
-                            else status = "Ouvre la nouvelle annonce dans Vinted (ton dressing), puis touche à nouveau « Elle est en ligne »."
+                            else {
+                                // Pas sur une annonce : la nouvelle est cherchée dans le dressing (ouvert au besoin).
+                                val web = session.webView
+                                val a = article
+                                if (web != null && a != null && currentUrl.contains("/member/")) {
+                                    status = "Recherche de la nouvelle annonce dans ton dressing…"
+                                    scope.launch {
+                                        val known = articles.orEmpty().mapNotNull { VintedLinks.itemId(it.vintedUrl) }.toSet()
+                                        val (found, _) = findNewOnDressing(web, a.title, known, tries = 4, stillWanted = { phase == SeriesPhase.WAIT_PUBLISH })
+                                        if (phase != SeriesPhase.WAIT_PUBLISH) return@launch
+                                        if (found != null) onNewListing(found)
+                                        else status = "Toujours pas dans le dressing. Ouvre la nouvelle annonce, puis touche « Elle est en ligne »."
+                                    }
+                                } else if (web != null && dressingUrl.isNotBlank()) {
+                                    status = "Ouverture de ton dressing pour y chercher la nouvelle annonce…"
+                                    web.loadUrl(dressingUrl)
+                                } else {
+                                    status = "Ouvre la nouvelle annonce dans Vinted (ton dressing), puis touche à nouveau « Elle est en ligne »."
+                                }
+                            }
                         }) { Text("Elle est en ligne") }
                         SeriesPhase.WAIT_DELETE -> TextButton(onClick = {
+                            if (System.currentTimeMillis() - deleteSince < 2_500) {
+                                status = "Supprime d'abord l'ancienne annonce : bouton « Supprimer » entouré en orange."
+                                return@TextButton
+                            }
+                            if (!sawOld) { confirmSkipDelete = true; return@TextButton }
                             log(IncidentLog.Kind.DELETE, false, "« Suivante » touché à la main : sortie de l'ancienne annonce non détectée",
                                 org.json.JSONObject().put("sawOld", sawOld).put("oldId", VintedLinks.itemId(oldUrl) ?: 0))
+                            // Suppression pas vue : l'ancienne annonce est gardée « à vérifier » ; le contrôle des annonces l'effacera
+                            // de la liste si elle n'est plus en ligne.
+                            VintedLinks.itemId(oldUrl)?.let { VintedLeftovers.add(context, it, article?.title.orEmpty()); leftoverTick++ }
                             next()
                         }) { Text("Suivante") }
                         else -> Unit
@@ -664,6 +733,25 @@ fun VintedWebScreen(
                     ) { Text("« Supprimer » ne répond pas ? Ouvrir dans l'appli Vinted") }
                 }
             }
+            if (leftovers.isNotEmpty() && !inSeries) {
+                val first = leftovers.first()
+                androidx.compose.material3.Card(
+                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(8.dp)) {
+                        Text(
+                            "${leftovers.size} ancienne(s) annonce(s) peut-être encore en ligne en double : « ${first.title.take(50)} »" +
+                                (if (leftovers.size > 1) " et ${leftovers.size - 1} autre(s)" else "") + ". « Contrôler mes annonces » (dans ton dressing) vérifie.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row {
+                            TextButton(onClick = { session.webView?.loadUrl(first.url); status = "Si elle est en ligne, touche « Supprimer » puis confirme." }) { Text("Ouvrir") }
+                            TextButton(onClick = { VintedLeftovers.remove(context, first.id); leftoverTick++ }) { Text("Déjà supprimée") }
+                        }
+                    }
+                }
+            }
             Box {
                 OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -678,7 +766,7 @@ fun VintedWebScreen(
                     }
                 }
             }
-            check?.let { gap -> VintedCheckDialog(gap, onDismiss = { check = null }) { ids ->
+            check?.let { gap -> VintedCheckDialog(gap, checkDoubles, onOpenDouble = { url -> check = null; session.webView?.loadUrl(url) }, onDismiss = { check = null }) { ids ->
                 scope.launch {
                     context.container().articleRepository.forgetVinted(ids)
                     status = "${ids.size} fiche(s) retirée(s) de Vinted dans Étal. Elles restent en vente sur leurs autres plateformes."
@@ -720,9 +808,15 @@ fun VintedWebScreen(
                                         "exporte tes données (Réglages) et envoie-moi le ZIP."
                                 } else {
                                     val repo = context.container().articleRepository
+                                    // Anciennes annonces en double : celles qui ne sont plus en ligne quittent la liste ;
+                                    // les autres sont montrées à part, jamais comptées comme annonces à importer.
+                                    val doubles = VintedLeftovers.keepActive(context, read.map { it.itemId }.toSet())
+                                    leftoverTick++
+                                    checkDoubles = doubles
+                                    val kept = read.filter { r -> doubles.none { it.id == r.itemId } }
                                     check = fr.vintedassistant.mobile.domain.ListingCheck.vintedGap(
                                         repo.articles.first(), repo.platformListings.first(),
-                                        read.map { it.itemId }.toSet(), read.map { it.title },
+                                        kept.map { it.itemId }.toSet(), kept.map { it.title },
                                     )
                                 }
                             } catch (e: Exception) {

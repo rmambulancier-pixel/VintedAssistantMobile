@@ -146,6 +146,8 @@ private suspend fun waitForItems(web: WebView): Int {
 @Composable
 internal fun VintedCheckDialog(
     gap: fr.vintedassistant.mobile.domain.ListingCheck.VintedGap,
+    doubles: List<VintedLeftovers.Entry> = emptyList(),
+    onOpenDouble: (String) -> Unit = {},
     onDismiss: () -> Unit,
     onApply: (List<Long>) -> Unit,
 ) {
@@ -156,6 +158,20 @@ internal fun VintedCheckDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Actives sur Vinted et connues d'Étal : ${gap.matched}." + (if (gap.unknown > 0) " Inconnues d'Étal : ${gap.unknown} (« Importer » les relie)." else ""))
+                if (doubles.isNotEmpty()) {
+                    // Anciennes annonces restées en ligne après une republication : à supprimer, pas à importer.
+                    Text(
+                        "${doubles.size} ancienne(s) annonce(s) encore en ligne en double, à supprimer :",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    doubles.forEach { d ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(d.title.take(50), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { onOpenDouble(d.url) }) { Text("Ouvrir") }
+                        }
+                    }
+                }
                 if (gap.missing.isEmpty()) {
                     Text("Tout concorde : chaque fiche qu'Étal croit sur Vinted y est bien en ligne.")
                 } else {
@@ -184,6 +200,40 @@ internal fun VintedCheckDialog(
 
 internal suspend fun readGrid(web: WebView): List<ImportedListing> =
     web.evalJs(VintedPageScripts.grid)?.let { runCatching { PageImport.parseGrid(it) }.getOrNull() }.orEmpty()
+
+/**
+ * Cherche dans le dressing affiché la nouvelle annonce de la fiche [title] ([ListingCheck.newListing]), en relisant
+ * la grille toutes les 1,5 s, [tries] fois au plus (Vinted ajoute la nouvelle annonce au dressing avec un temps de
+ * retard). Renvoie son lien (null si rien de sûr) et ce qui a été lu, sans titre, pour le journal.
+ */
+internal suspend fun findNewOnDressing(
+    web: WebView,
+    title: String,
+    known: Set<Long>,
+    tries: Int = 12,
+    stillWanted: () -> Boolean = { true },
+): Pair<String?, org.json.JSONObject> {
+    var grid: List<ImportedListing> = emptyList()
+    var reads = 0
+    for (i in 0 until tries) {
+        kotlinx.coroutines.delay(1_500)
+        if (!stillWanted()) break
+        grid = readGrid(web).filter { !it.soldBadge }
+        reads++
+        val id = fr.vintedassistant.mobile.domain.ListingCheck.newListing(grid.map { it.itemId to it.title }, known, title)
+        if (id != null) {
+            return grid.first { it.itemId == id }.url to org.json.JSONObject().put("reads", reads).put("found", true)
+        }
+    }
+    val unknown = grid.filter { it.itemId !in known }
+    return null to org.json.JSONObject()
+        .put("reads", reads)
+        .put("cards", grid.size)
+        .put("unknown", unknown.size)
+        .put("newer", unknown.count { it.itemId > (known.maxOrNull() ?: 0L) })
+        .put("bestSimilarity", unknown.maxOfOrNull { fr.vintedassistant.mobile.domain.StockLedger.similarity(it.title, title) } ?: 0.0)
+        .put("unreadTitles", unknown.count { it.title.startsWith(fr.vintedassistant.mobile.domain.ListingCheck.UNREAD_TITLE) })
+}
 
 internal suspend fun runImport(
     context: Context,
@@ -253,8 +303,11 @@ internal suspend fun runImport(
     val createSold = repository.sales.first().isEmpty()
     var created = 0
     var soldUnknown = 0
+    // Anciennes annonces restées en double après une republication : jamais importées (elles écraseraient le lien
+    // de la fiche par celui du doublon).
+    val doubles = VintedLeftovers.ids(context)
     all.forEach { (listing, isSold) ->
-        if (listing.itemId in fix.skipItemIds) return@forEach
+        if (listing.itemId in fix.skipItemIds || listing.itemId in doubles) return@forEach
         val res = repository.vintedImports.upsertImported(listing, isSold, scan, taken, createSold, soldIds)
         if (res.created) created++
         if (res.articleId == 0L) soldUnknown++
@@ -263,7 +316,7 @@ internal suspend fun runImport(
     // 4. Détail de chaque annonce (description, marque, taille, état, photos).
     var detailed = 0
     var photos = 0
-    val toDetail = all.filter { it.first.itemId !in fix.skipItemIds }.take(MAX_DETAILED)
+    val toDetail = all.filter { it.first.itemId !in fix.skipItemIds && it.first.itemId !in doubles }.take(MAX_DETAILED)
     toDetail.forEachIndexed { index, (listing, isSold) ->
         progress("Fiche ${index + 1} / ${toDetail.size} : ${listing.title}")
         if (!loadAndWait(web, session, listing.url)) return@forEachIndexed

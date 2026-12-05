@@ -1010,3 +1010,37 @@ Trois options dans Réglages › eBay › Automatismes eBay, désactivées par d
   - les autres annonces ;
   - automatismes, avec la remise en ligne en plus.
 - Tests : `EbayBoostTest` (8). Rien n'a encore été essayé sur le vrai compte eBay : remise en ligne, offre directe, statistiques, limite de vente.
+
+## 1.38.1 (5 décembre 2026) : Vinted intégré, prix, nouvelle annonce, suppression
+
+Journal du 5 décembre, 18 h 32 :
+- 55 remplissages, dont 18 sans faute ;
+- prix bon 20 fois sur 47 ;
+- 11 incidents « Nouvelle annonce » ;
+- 3 incidents « Suppression de l'ancienne ».
+
+- **Prix, « NaN € »** :
+  - Cause trouvée dans les essais notés (méthode 5, priceTries).
+  - Chaque échec : valeur relue juste après la sortie du champ déjà mise en forme (« 5,00 € »), puis « NaN € ».
+  - Chaque réussite : valeur relue encore brute (« 5 »), puis « 5,00 € ».
+  - Le script sortait deux fois du champ : `e.blur()` (champ actif) puis un `focusout` envoyé en plus. La seconde sortie relisait « 5,00 € » et le composant de Vinted affichait « NaN € ». Quand le champ n'avait pas pris le focus, seul le `focusout` comptait et tout allait bien.
+  - Reproduit avec un champ simulé (jsdom) : deux sorties donnent « NaN € », une seule donne « 5,00 € ».
+  - Correction : une seule sortie du champ dans toutes les méthodes (`SINGLE_BLUR`) ; la méthode 3 n'appelle plus `onBlur` à la main ; plus de champ vidé entre deux essais (ce qui faisait encore sortir du champ) ; chaque essai remplace tout le contenu.
+  - Vérifié sur le champ simulé : méthodes 1, 2, 4 et 5, champ actif ou non, une seule sortie et « 5,00 € » ; reprise après « NaN € » réussie.
+- **Nouvelle annonce au retour au dressing** :
+  - Avant : titre identique exigé, 9 s d'attente.
+  - `ListingCheck.newListing` : annonce inconnue au titre proche (similarité d'au moins 0,75), la plus récente (une ancienne annonce restée en double a le même titre) ; sinon la seule inconnue plus récente que toutes les connues, si son titre ressemble un peu ou n'a pas pu être lu.
+  - Grille relue pendant 18 s (`findNewOnDressing`) ; en cas d'échec, le journal note ce qui a été lu, sans titre.
+  - « Elle est en ligne » hors d'une page d'annonce cherche dans le dressing, ou l'ouvre.
+- **Suppression de l'ancienne annonce** :
+  - La boîte de confirmation invisible est cherchée de nouveau à chaque page, et même pendant un chargement.
+  - Fermer la fenêtre Android sans choisir ferme aussi la boîte de la page (« Annuler ») : sinon elle restait invisible par-dessus la page et « Supprimer » semblait ne plus répondre.
+  - Boîtes rendues visibles (`dialogFix`) dès l'ouverture de l'ancienne annonce.
+- **« Suivante »** : ignoré pendant 2,5 s après le passage à la suppression (à 16 h 13, un appui de trop sur « Elle est en ligne », au même endroit, avait passé la suppression). Si l'ancienne annonce n'a jamais été ouverte, Étal demande « Ouvrir l'ancienne » ou « Passer quand même ».
+- **Anciennes annonces en double** (`VintedLeftovers`) :
+  - notées quand la suppression est passée ;
+  - affichées en haut de Vinted intégré (Ouvrir, Déjà supprimée) ;
+  - écartées de l'import et des annonces « inconnues » ;
+  - montrées à part dans « Contrôler mes annonces », qui retire de la liste celles qui ne sont plus en ligne.
+- **Formulaire « Vendre »** : après une page « /session-refresh », rouvert une fois au lieu d'abandonner après 12 s.
+- **Test** : `newListingIsFoundOnTheDressing`. Rien de tout cela n'a encore tourné sur la vraie page de Vinted.

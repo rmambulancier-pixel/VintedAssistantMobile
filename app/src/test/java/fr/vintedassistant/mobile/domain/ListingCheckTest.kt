@@ -54,4 +54,26 @@ class ListingCheckTest {
         assertEquals(null, plan.first { it.lead.id == 84L }.existingSku)
         assertEquals(listOf(EbayBulk.Merge("ETAL-73", listOf("ETAL-103"), 3)), EbayBulk.duplicates(a, rows))
     }
+
+    @Test
+    fun newListingIsFoundOnTheDressing() {
+        val title = "Bracelet Ange Gardien Acier Inoxydable Doré Ajustable Neuf"
+        val known = setOf(10984843849L, 11096913927L) // annonces déjà reliées à des fiches
+        // Titre proche : la plus récente des inconnues (une ancienne annonce restée en double a le même titre).
+        val grid = listOf(
+            11098850475L to "Bracelet Ange Gardien Acier Inoxydable Doré Ajustable Neuf",
+            10929410272L to "Bracelet Ange Gardien Acier Inoxydable Doré Ajustable Neuf",
+            10984843849L to "Bracelet Jonc Ouvert Maille Grain de Café",
+        )
+        assertEquals(11098850475L, ListingCheck.newListing(grid, known, title))
+        // Titre illisible sur la carte : la seule inconnue plus récente que toutes les connues.
+        val unread = listOf(11098850475L to ListingCheck.UNREAD_TITLE + "11098850475", 10984843849L to "Bracelet Jonc")
+        assertEquals(11098850475L, ListingCheck.newListing(unread, known, title))
+        // Seule inconnue récente mais sans rapport avec la fiche : rien.
+        assertEquals(null, ListingCheck.newListing(listOf(11098850475L to "Collier tennis strass argenté"), known, title))
+        // Deux inconnues récentes sans titre lisible : pas de choix au hasard.
+        val two = listOf(11098850475L to ListingCheck.UNREAD_TITLE + "1", 11098850476L to ListingCheck.UNREAD_TITLE + "2")
+        assertEquals(null, ListingCheck.newListing(two, known, title))
+        assertEquals(null, ListingCheck.newListing(emptyList(), known, title))
+    }
 }

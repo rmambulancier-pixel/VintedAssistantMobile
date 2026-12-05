@@ -50,6 +50,15 @@ object VintedPageScripts {
         function vbDescribe(e){return [e.name,e.id,e.placeholder,e.getAttribute('aria-label'),e.getAttribute('data-testid'),vbLabel(e)].join(' ').toLowerCase();}
     """
 
+    /**
+     * Une seule sortie du champ prix. Le composant de Vinted met le prix en forme à la sortie (« 5 » devient
+     * « 5,00 € ») ; une deuxième sortie relit ce texte déjà mis en forme et affiche « NaN € ». Journal du 5 décembre
+     * (55 remplissages) : chaque échec suivait deux sorties (blur() du champ actif, puis focusout envoyé en plus),
+     * chaque réussite une seule (champ resté inactif, seul le focusout envoyé comptait).
+     */
+    private const val SINGLE_BLUR =
+        "if(document.activeElement===e){e.blur();}else{e.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));}"
+
     /** Remplit titre, description et prix du formulaire de vente affiché. */
     fun fill(title: String, description: String, price: String): String {
         val payload = JSONObject().put("title", title).put("description", description).put("price", price).toString()
@@ -349,7 +358,7 @@ object VintedPageScripts {
             e.dispatchEvent(new InputEvent('input',{bubbles:true,data:v,inputType:'insertFromPaste'}));
             e.dispatchEvent(new Event('change',{bubbles:true}));
           }else if(method===3){
-            // Appel direct du gestionnaire de saisie du composant (propriétés React de l'élément).
+            // Appel direct du gestionnaire de saisie du composant (propriétés React de l'élément), puis une seule sortie.
             const k=Object.keys(e).find(x=>x.startsWith('__reactProps'));
             const p=k&&e[k];
             if(!p||typeof p.onChange!=='function')return 'pas de gestionnaire';
@@ -357,8 +366,6 @@ object VintedPageScripts {
             const ev={target:e,currentTarget:e,type:'change',nativeEvent:new InputEvent('input',{data:v}),
               preventDefault(){},stopPropagation(){},persist(){},isDefaultPrevented(){return false;},isPropagationStopped(){return false;}};
             p.onChange(ev);
-            if(typeof p.onBlur==='function'){p.onBlur(Object.assign({},ev,{type:'blur'}));}
-            return 'ok';
           }else{
             // Frappe complète : keydown, keypress, beforeinput, input, keyup (certains masques de saisie lisent keypress).
             setter.call(e,'');
@@ -374,7 +381,7 @@ object VintedPageScripts {
               e.dispatchEvent(new KeyboardEvent('keyup',o));
             }
           }
-          e.blur();e.dispatchEvent(new FocusEvent('blur',{bubbles:false}));e.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));
+          $SINGLE_BLUR
           return 'ok';
         })($v,$method);
         """.trimIndent()
@@ -456,8 +463,7 @@ object VintedPageScripts {
             // Si React n'a pas repris la valeur (événement ignoré), appel direct de son gestionnaire.
             if(e.value!==v&&p&&typeof p.onChange==='function'){setter.call(e,v);p.onChange(ev('change'));}
           }else{
-            e.blur();
-            e.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));
+            $SINGLE_BLUR
           }
           return e.value;
         })($ph,$v);

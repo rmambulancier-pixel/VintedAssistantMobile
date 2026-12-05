@@ -55,7 +55,7 @@ object PageImport {
             if (result.containsKey(id)) continue
             val url = if (VintedLinks.itemId(raw) == id) raw else "https://www.vinted.fr/items/$id"
             // Une carte sans titre lisible reste comptée (contrôle des annonces) avec un titre provisoire.
-            val title = cleanTitle(o.optString("title")) ?: VintedLinks.titleFromUrl(url) ?: "Annonce Vinted n° $id"
+            val title = cleanTitle(o.optString("title")) ?: VintedLinks.titleFromUrl(url) ?: (fr.vintedassistant.mobile.domain.ListingCheck.UNREAD_TITLE + id)
             result[id] = ImportedListing(
                 itemId = id,
                 url = url,

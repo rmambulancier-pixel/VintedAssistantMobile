@@ -22,6 +22,29 @@ object ListingCheck {
                 same.filter { it.id != keep.id && it.status != ArticleStatus.SOLD }.map { it.id }
             }
 
+    /**
+     * Nouvelle annonce dans le dressing, au retour de « Ajouter » (relevé du 5 décembre : Vinted revient souvent au
+     * dressing au lieu d'ouvrir la nouvelle annonce). [grid] : annonces lues (numéro, titre). Renvoie la plus récente
+     * des annonces inconnues d'Étal dont le titre est proche de celui de la fiche (similarité d'au moins 0,75) ; sinon
+     * la seule inconnue plus récente que toutes les annonces connues (les numéros Vinted croissent), si son titre
+     * ressemble un peu à celui de la fiche ou n'a pas pu être lu. Null si rien n'est sûr.
+     */
+    fun newListing(grid: List<Pair<Long, String>>, known: Set<Long>, title: String): Long? {
+        val unknown = grid.filter { it.first !in known }.distinctBy { it.first }
+        if (unknown.isEmpty()) return null
+        val scored = unknown.map { it.first to StockLedger.similarity(it.second, title) }
+        scored.filter { it.second >= 0.75 }.maxByOrNull { it.first }?.let { return it.first }
+        val maxKnown = known.maxOrNull() ?: 0L
+        val newer = unknown.filter { it.first > maxKnown }
+        if (newer.size != 1) return null
+        val (id, cardTitle) = newer.single()
+        val unread = cardTitle.isBlank() || cardTitle.startsWith(UNREAD_TITLE)
+        return id.takeIf { unread || StockLedger.similarity(cardTitle, title) >= 0.4 }
+    }
+
+    /** Titre provisoire d'une carte du dressing dont le titre n'a pas pu être lu (voir PageImport.parseGrid). */
+    const val UNREAD_TITLE = "Annonce Vinted n° "
+
     /** Ce que l'appli croit en vente sur Vinted, comparé au dressing lu. */
     data class VintedGap(
         /** Fiches que l'appli croit en vente sur Vinted, absentes de la liste « Actifs » du dressing. */
