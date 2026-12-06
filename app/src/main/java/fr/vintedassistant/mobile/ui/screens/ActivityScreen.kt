@@ -98,16 +98,32 @@ fun ActivityScreen(
 ) {
     var pickForNotice by remember { mutableStateOf<Long?>(null) }
     pickForNotice?.let { noticeId ->
-        val choices = articles.orEmpty().filter { it.status.inStock }
+        // Relevé du 6 décembre : liste dans l'ordre de création, la pièce vendue était loin en bas. Désormais : recherche,
+        // pièces en ligne sur Vinted d'abord (la notification vient de Vinted), puis ordre alphabétique.
+        var query by remember(noticeId) { mutableStateOf("") }
+        val notice = notices.firstOrNull { it.id == noticeId }
+        val onVintedFirst = notice?.let { fr.vintedassistant.mobile.domain.SalePlatform.of(it.platform) == fr.vintedassistant.mobile.domain.SalePlatform.VINTED } ?: true
+        val words = fr.vintedassistant.mobile.domain.StockLedger.normalize(query).split(' ').filter { it.isNotBlank() }
+        // Une recherche montre aussi les pièces hors stock (déjà notée vendue, retirée…), avec leur état.
+        val choices = articles.orEmpty().filter { it.status.inStock || words.isNotEmpty() }
+            .filter { a -> val t = fr.vintedassistant.mobile.domain.StockLedger.normalize(a.title); words.all { t.contains(it) } }
+            .sortedWith(compareBy<Article>({ if (it.status.inStock) 0 else 1 }, { if (onVintedFirst && it.vintedUrl.isNotBlank()) 0 else 1 }, { it.title.lowercase(Locale.FRANCE) }))
         AlertDialog(
             onDismissRequest = { pickForNotice = null },
             title = { Text("Quel article est vendu ?") },
             text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    if (choices.isEmpty()) Text("Aucun article en stock.")
-                    choices.forEach { a ->
-                        TextButton(onClick = { pickForNotice = null; onHandled(noticeId); onOpenArticle(a.id) }) {
-                            Text("${a.title} • ${Money.formatEuros(a.priceCents)}")
+                Column {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = query, onValueChange = { query = it }, singleLine = true,
+                        label = { Text("Chercher (ange, doré…)") }, modifier = Modifier.fillMaxWidth(),
+                    )
+                    Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                        if (choices.isEmpty()) Text(if (query.isBlank()) "Aucun article en stock." else "Aucune pièce en stock ne correspond.")
+                        choices.forEach { a ->
+                            TextButton(onClick = { pickForNotice = null; onHandled(noticeId); onOpenArticle(a.id) }) {
+                                Text("${a.title} • ${Money.formatEuros(a.priceCents)}" + (if (a.vintedUrl.isNotBlank()) " • sur Vinted" else "") +
+                                    (if (!a.status.inStock) " • ${a.status.label}" else ""))
+                            }
                         }
                     }
                 }

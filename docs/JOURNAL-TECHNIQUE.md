@@ -1082,3 +1082,11 @@ Constat après 1.39.1 : l'Accueil montrait toujours les 3 annonces (22 et 26 jou
 - Cause réelle : la liste de l'Accueil (`computeDashboard`, `stagnant`) compte depuis la dernière date de visibilité **sur Vinted** de la fiche, au prix de la fiche. Ces 3 pièces ont quitté Vinted et sont en ligne sur eBay, publiées par Étal le 4 décembre : pour eBay, elles ont 2 jours. Le diagnostic de 1.39.1 (pièce ajoutée qui rajeunit l'annonce) était faux pour ce cas ; la correction reste juste et est gardée.
 - Correction : une fiche sans lien Vinted et en ligne ailleurs ne compte plus dans la stagnation Vinted. Sa stagnation se suit sur sa plateforme (relance eBay, annonces qui stagnent par plateforme). `computeDashboard(listings)` ; appelants : Accueil, rappel quotidien, widget.
 - Test : `dashboardFindsStagnantOnlineArticles` complété.
+
+## 1.39.3 (6 décembre 2026) : choix de l'article vendu depuis une notification
+
+Constat : vente Vinted du bracelet Ange gardien doré ; dans « Quel article est vendu ? », la pièce n'apparaissait pas (liste de tout le stock dans l'ordre de création, longue, sans recherche).
+
+- Champ de recherche (accents ignorés, tous les mots).
+- Ordre : pièces en stock d'abord, puis, pour une notification Vinted, celles en ligne sur Vinted, puis ordre alphabétique. Mention « sur Vinted ».
+- Une recherche montre aussi les pièces hors stock (déjà vendue, retirée), avec leur état : une vente déjà notée se voit.
