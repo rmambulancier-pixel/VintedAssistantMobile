@@ -44,6 +44,15 @@ class EbayBoostTest {
     }
 
     @Test
+    fun addedPieceDoesNotMakeTheListingYounger() {
+        // Ange gardien : annonce du 10 novembre, une pièce ajoutée le 4 décembre. Même annonce chez eBay.
+        val rows = listOf(row(1, "ETAL-1", at(10, 11), "111111111111"), row(2, "ETAL-1", at(4), "111111111111"))
+        val g = EbayBoost.groups(listOf(piece(1), piece(2)), rows).single()
+        assertEquals(at(10, 11), g.since)
+        assertEquals(EbayBoost.Action.RELIST, EbayBoost.advise(g, at(6)).action)
+    }
+
+    @Test
     fun adviceFollowsTheLadderWithoutStats() {
         val p = listOf(piece(1))
         fun g(since: Long, relist: Long = 0, drop: Long = 0, interested: Boolean = false, price: Long = 1000) =

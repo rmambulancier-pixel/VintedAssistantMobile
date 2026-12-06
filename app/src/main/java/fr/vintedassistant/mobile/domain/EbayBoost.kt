@@ -87,7 +87,9 @@ object EbayBoost {
                 Group(
                     sku = sku, offerId = head.externalId, listingId = listingId, pieces = pieces, rows = g,
                     priceCents = g.firstNotNullOfOrNull { it.priceCents } ?: pieces.first().priceCents,
-                    since = maxOf(g.maxOf { it.publishedAt }, relist, drop),
+                    // L'âge de l'annonce eBay : sa ligne la plus ancienne. Une pièce ajoutée à l'annonce ne la rajeunit pas
+                    // (même annonce chez eBay) ; une remise en ligne remet toutes les lignes à la date du jour.
+                    since = maxOf(g.minOf { it.publishedAt }, relist, drop),
                     lastRelist = relist, lastDrop = drop,
                     interested = listingId != null && listingId in interested,
                     stats = listingId?.let { stats[it] },

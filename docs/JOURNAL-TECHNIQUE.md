@@ -1065,3 +1065,12 @@ Demande : passer la boutique eBay en livraison gratuite, prix ronds en « ,90 »
 - **Prix des nouvelles annonces** (`ebayPrice`) : palier « ,90 » port compris (publication, envoi groupé, automatisme). Un prix changé sur une fiche devient le palier port compris sur eBay.
 - **Écran** : Republier › eBay › « Livraison offerte » (calcul, paliers, Appliquer ; Activer chez eBay si la condition n'a pas pu être changée ; Revenir au port payant).
 - **Tests** : `EbayPricingTest` (7). Rien n'a encore tourné sur le vrai compte : lecture et modification de la condition d'expédition, changement des prix.
+
+## 1.39.1 (6 décembre 2026) : annonces eBay qui stagnent sans être relancées
+
+Constat : l'Accueil signalait 3 annonces eBay qui stagnent (22 et 26 jours), alors que Republier › eBay disait « rien à relancer ».
+
+- Cause : deux horloges. L'Accueil compte depuis la plus ancienne pièce de l'annonce ; la relance comptait depuis la plus récente (`EbayBoost.groups`, `maxOf(publishedAt)`). Une pièce ajoutée à une annonce existante (« Ajouter les N pièces à l'annonce eBay ») rajeunissait toute l'annonce, alors que chez eBay c'est la même annonce, avec la même date.
+- Correction : l'âge d'une annonce eBay part de sa ligne la plus ancienne (`minOf`), ou de la dernière remise en ligne ou baisse. Une remise en ligne remet toutes les lignes à la date du jour, rien ne change de ce côté.
+- Test : `addedPieceDoesNotMakeTheListingYounger`.
+- Vinted intégré, journal du 6 décembre (1.39.0) : série de 4 sans faute sur le prix (premier essai à chaque fois), 4 nouvelles annonces repérées seules, 3 anciennes supprimées par la fenêtre de confirmation. Sur la 4ᵉ, le secours « Supprimer ne répond pas » a été touché sans boîte détectée : le secours note désormais un relevé de la page (boîtes ouvertes, boutons) pour en lire la cause.

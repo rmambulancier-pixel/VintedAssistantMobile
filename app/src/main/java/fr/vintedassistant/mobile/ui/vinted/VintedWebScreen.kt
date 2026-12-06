@@ -723,7 +723,13 @@ fun VintedWebScreen(
                     // Secours : si « Supprimer » ne répond pas ici, l'ancienne annonce s'ouvre dans l'appli Vinted.
                     OutlinedButton(
                         onClick = {
-                            log(IncidentLog.Kind.DELETE, false, "« Supprimer » ne répond pas : ancienne annonce ouverte dans l'appli Vinted")
+                            // Relevé de la page au moment du secours (boîtes ouvertes, bouton « Supprimer ») : la cause se lit dans le journal.
+                            val web = session.webView
+                            if (web != null) web.evaluateJavascript(VintedPageScripts.diagnostic) { raw ->
+                                val page = VintedPageScripts.decode(raw)?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+                                log(IncidentLog.Kind.DELETE, false, "« Supprimer » ne répond pas : ancienne annonce ouverte dans l'appli Vinted",
+                                    org.json.JSONObject().put("sawOld", sawOld).put("hiddenSeen", hiddenSeen.take(80)).put("page", page ?: "illisible"))
+                            } else log(IncidentLog.Kind.DELETE, false, "« Supprimer » ne répond pas : ancienne annonce ouverte dans l'appli Vinted")
                             try {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(oldUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                 status = "Supprime l'ancienne annonce dans l'appli Vinted, reviens ici, puis touche « Suivante »."
