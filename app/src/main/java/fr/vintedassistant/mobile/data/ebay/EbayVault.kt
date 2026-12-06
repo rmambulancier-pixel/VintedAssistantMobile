@@ -96,6 +96,11 @@ class EbayVault(context: Context) {
         get() = prefs.getString("sync_report", "").orEmpty()
         set(v) = prefs.edit().putString("sync_report", v).apply()
 
+    /** Dernier contrôle des annonces (relecture de chaque offre chez eBay), en millisecondes. */
+    var lastListingCheck: Long
+        get() = prefs.getLong("listing_check", 0)
+        set(v) = prefs.edit().putLong("listing_check", v).apply()
+
     /** La connexion en cours inclut la lecture des statistiques (affichages, visites). */
     var statsGranted: Boolean
         get() = prefs.getBoolean("stats", false)

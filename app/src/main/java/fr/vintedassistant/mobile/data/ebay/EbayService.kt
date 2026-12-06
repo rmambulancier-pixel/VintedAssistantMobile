@@ -8,6 +8,9 @@ import fr.vintedassistant.mobile.domain.ArticleStatus
 import fr.vintedassistant.mobile.domain.DAY_MS
 import fr.vintedassistant.mobile.domain.Ebay
 import fr.vintedassistant.mobile.domain.EbayBoost
+import fr.vintedassistant.mobile.domain.EbayCheck
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
@@ -438,7 +441,7 @@ class EbayService(
      * d'annonce). Si eBay refuse de la republier, Étal ne la montre plus en ligne et la note pour la republier au
      * prochain passage. Renvoie le lien de la nouvelle annonce.
      */
-    suspend fun relist(sku: String, marks: Marks): String {
+    suspend fun relist(sku: String, marks: Marks): String = listingLock.withLock {
         val rows = repository.ebayRows().filter { it.live && it.sku == sku }
         val head = rows.firstOrNull { it.externalId.isNotBlank() } ?: throw EbayException("Annonce eBay $sku introuvable dans Étal.")
         val price = head.priceCents ?: repository.articles.first().firstOrNull { it.id == head.articleId }?.priceCents ?: 0L
@@ -455,7 +458,7 @@ class EbayService(
         }
         val url = Ebay.listingUrl(listingId)
         repository.ebayRelisted(sku, url)
-        return url
+        url
     }
 
     /**
@@ -604,7 +607,7 @@ class EbayService(
     var lastNewSaleIds: List<Long> = emptyList()
         private set
 
-    suspend fun sync(): String {
+    suspend fun sync(check: Boolean = true): String {
         lastNewSaleIds = emptyList()
         if (!vault.connected) return "eBay non connecté."
         val now = clock()
@@ -617,7 +620,10 @@ class EbayService(
             val rows = repository.ebayRows().filter { (line.sku.isNotBlank() && it.sku == line.sku) || it.url.endsWith("/" + line.listingId) }
             val byId = articles.associateBy { it.id }
             val candidates = rows.mapNotNull { byId[it.articleId] }.distinctBy { it.id }.filter { it.status != ArticleStatus.SOLD }
+            val group = rows.map { it.articleId }.toSet()
             for (unit in 1..line.quantity) {
+                // Déjà enregistrée (par une synchronisation, ou à la main pendant le « Paiement en attente »).
+                if (repository.adoptEbaySale(group, line.marker(unit), line.createdAt, line.priceCents)) continue
                 val target = candidates.firstOrNull { it.id !in used } ?: break
                 if (repository.recordEbaySale(target.id, line.priceCents, line.buyer, line.marker(unit), line.createdAt)) {
                     newSales++
@@ -642,8 +648,82 @@ class EbayService(
             adjusted++
         }
         vault.lastOrderSync = now
-        val report = "eBay : $newSales vente(s) enregistrée(s)" + (if (adjusted > 0) ", $adjusted annonce(s) ajustée(s)" else "") + "."
+        var report = "eBay : $newSales vente(s) enregistrée(s)" + (if (adjusted > 0) ", $adjusted annonce(s) ajustée(s)" else "") + "."
+        if (check && now - vault.lastListingCheck >= CHECK_EVERY_MS) {
+            val check = runCatching { checkListings() }.getOrNull()
+            if (check != null && lastReview.any { it.verdict != EbayCheck.Verdict.OK }) report += " " + check
+        }
         vault.lastSyncReport = report
         return report
+    }
+
+    /** Une relance (retrait puis republication) et un contrôle ne doivent jamais se croiser. */
+    private val listingLock = Mutex()
+
+    /** Dernier contrôle des annonces, pour la comparaison eBay du stock. */
+    var lastReview: List<EbayCheck.Review> = emptyList()
+        private set
+
+    /**
+     * Contrôle des annonces : chaque offre qu'Étal croit en ligne est relue chez eBay. Terminée : ses fiches sortent
+     * d'eBay dans Étal (elles restent en vente ailleurs, ou repassent en brouillon). Plus de pièces sur eBay que
+     * dans Étal : quantité baissée. Moins : signalé, à aligner d'un appui ([align]). Ne publie jamais rien.
+     */
+    suspend fun checkListings(): String = listingLock.withLock {
+        if (!vault.connected) return@withLock "eBay non connecté."
+        val articles = repository.articles.first().associateBy { it.id }
+        val live = repository.ebayRows().filter { it.live && it.externalId.isNotBlank() }
+        val reviews = mutableListOf<EbayCheck.Review>()
+        var errors = 0
+        for ((offerId, group) in live.groupBy { it.externalId }) {
+            val pieces = group.count { articles[it.articleId]?.let { a -> a.status != ArticleStatus.SOLD } == true }
+            val offer = try {
+                retrying { client.offer(offerId) }
+            } catch (e: EbayException) {
+                if (e.code == 404) null else { errors++; continue }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errors++
+                continue
+            }
+            val state = EbayCheck.state(offer)
+            val verdict = EbayCheck.verdict(state, pieces)
+            val sku = group.first().sku
+            when (verdict) {
+                EbayCheck.Verdict.ENDED -> group.forEach { repository.removeFrom(it.articleId, "eBay") }
+                EbayCheck.Verdict.TOO_MANY -> runCatching {
+                    if (pieces > 0 && sku.isNotBlank()) client.setQuantity(sku, offerId, pieces)
+                    else if (pieces <= 0) {
+                        client.withdraw(offerId)
+                        group.forEach { repository.removeFrom(it.articleId, "eBay") }
+                    }
+                }.onFailure { errors++ }
+                else -> Unit
+            }
+            val title = group.firstNotNullOfOrNull { articles[it.articleId]?.takeIf { a -> a.status != ArticleStatus.SOLD } }?.title
+                ?: articles[group.first().articleId]?.title.orEmpty()
+            reviews += EbayCheck.Review(offerId, sku, title, pieces, state?.available, verdict)
+        }
+        lastReview = reviews
+        vault.lastListingCheck = clock()
+        EbayCheck.report(reviews, errors)
+    }
+
+    /** Quantité eBay remontée au nombre de pièces qu'Étal a pour cette annonce (après « moins de pièces sur eBay »). */
+    suspend fun align(offerId: String): String = listingLock.withLock {
+        val articles = repository.articles.first().associateBy { it.id }
+        val group = repository.ebayRows().filter { it.live && it.externalId == offerId }
+        val pieces = group.count { articles[it.articleId]?.let { a -> a.status != ArticleStatus.SOLD } == true }
+        val sku = group.firstOrNull()?.sku.orEmpty()
+        if (pieces <= 0 || sku.isBlank()) throw EbayException("Plus aucune pièce à proposer pour cette annonce.")
+        retrying { client.setQuantity(sku, offerId, pieces) }
+        lastReview = lastReview.map { if (it.offerId == offerId) it.copy(available = pieces, pieces = pieces, verdict = EbayCheck.Verdict.OK) else it }
+        if (pieces > 1) "Annonce eBay alignée : $pieces pièces proposées." else "Annonce eBay alignée : 1 pièce proposée."
+    }
+
+    companion object {
+        /** Contrôle des annonces pendant la synchronisation : au plus toutes les deux heures. */
+        const val CHECK_EVERY_MS = 2 * 60 * 60 * 1000L
     }
 }

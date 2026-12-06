@@ -115,6 +115,14 @@ class StockActions(
     val saleActions: SaleActions = SaleActions(),
     /** Ouvre l'écran Ventes sur une liste (colis à préparer, en route, perdus…). */
     val openSales: (SalesFilter) -> Unit = {},
+    /** Annonce absente de la plateforme : elle sort des annonces en ligne d'Étal (les fiches restent). */
+    val listingGone: (articleIds: List<Long>, platform: String) -> Unit = { _, _ -> },
+    /** Relecture des annonces eBay (null : eBay non connecté). Rend le compte rendu et le détail par annonce. */
+    val checkEbay: ((onResult: (String, List<fr.vintedassistant.mobile.domain.EbayCheck.Review>) -> Unit) -> Unit)? = null,
+    /** Quantité eBay remontée au nombre de pièces d'Étal. */
+    val alignEbay: (offerId: String, onResult: (String, List<fr.vintedassistant.mobile.domain.EbayCheck.Review>) -> Unit) -> Unit = { _, _ -> },
+    /** Dernier contrôle eBay connu. */
+    val ebayReview: () -> List<fr.vintedassistant.mobile.domain.EbayCheck.Review> = { emptyList() },
 )
 
 @Composable
@@ -139,7 +147,12 @@ fun StockScreen(
     var takeOver by remember { mutableStateOf<Triple<Article, StockLot, Article>?>(null) }
     var copyFor by remember { mutableStateOf<StockProduct?>(null) }
     var blindRelaunch by remember { mutableStateOf<Article?>(null) }
+    var comparePlatform by remember { mutableStateOf<fr.vintedassistant.mobile.domain.SalePlatform?>(null) }
     val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE) }
+
+    comparePlatform?.let { p ->
+        PlatformCompareDialog(p, articles.orEmpty(), actions, onDismiss = { comparePlatform = null })
+    }
 
     linkProduct?.let { product ->
         ArticlePickerDialog(
@@ -318,7 +331,7 @@ fun StockScreen(
             item { CircularProgressIndicator() }
             return@LazyColumn
         }
-        item { StockSummary(stock, articles, sales, onPick = { view = it; jump++ }, onSales = actions.openSales) }
+        item { StockSummary(stock, articles, sales, onPick = { view = it; jump++ }, onSales = actions.openSales, onCompare = { comparePlatform = it }) }
         item {
             val sheets = remember(stock, sales) { fr.vintedassistant.mobile.domain.StockRegister.build(stock, sales) }
             val toFix = sheets.count { it.issues.isNotEmpty() || !it.balanced }
@@ -463,7 +476,14 @@ fun StockScreen(
 
 /** Bilan pièce par pièce, en blocs qui ne se recouvrent pas : chez moi, en réassort, en route, terminées. */
 @Composable
-private fun StockSummary(stock: StockOverview, articles: List<Article>, sales: List<Sale>, onPick: (StockView) -> Unit = {}, onSales: (SalesFilter) -> Unit = {}) {
+private fun StockSummary(
+    stock: StockOverview,
+    articles: List<Article>,
+    sales: List<Sale>,
+    onPick: (StockView) -> Unit = {},
+    onSales: (SalesFilter) -> Unit = {},
+    onCompare: (fr.vintedassistant.mobile.domain.SalePlatform) -> Unit = {},
+) {
     val today = remember { java.time.LocalDate.now() }
     val board = remember(stock, sales) { StockBoard.build(stock, sales, today) }
     val orderDate = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE) }
@@ -497,21 +517,19 @@ private fun StockSummary(stock: StockOverview, articles: List<Article>, sales: L
                     hint = if (board.online > 0) "affiché ${Money.formatEuros(board.onSaleValueCents)}" else null,
                     onClick = { onPick(StockView.ONLINE) },
                 )
-                if (board.online > 0 && where.perPlatform.isNotEmpty()) {
-                    Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        where.perPlatform.forEach { (p, n) -> PlatformCount(p, n) }
-                    }
-                    if (where.multi > 0 || where.nowhere > 0) {
-                        Text(
-                            listOfNotNull(
-                                where.multi.takeIf { it > 0 }?.let { "$it pièce(s) sur plusieurs plateformes à la fois" },
-                                where.nowhere.takeIf { it > 0 }?.let { "$it en ligne sans annonce connue" },
-                            ).joinToString(" ; ") + ".",
-                            Modifier.padding(start = 16.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (where.nowhere > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
-                        )
-                    }
+                val tallies = remember(articles, live) { fr.vintedassistant.mobile.domain.PlatformTally.of(articles, live) }
+                if (tallies.isNotEmpty()) {
+                    PlatformTiles(tallies, Modifier.padding(start = 16.dp, top = 2.dp), onOpen = onCompare)
+                    Text(
+                        listOfNotNull(
+                            where.multi.takeIf { it > 0 }?.let { if (it > 1) "$it pièces sont sur plusieurs plateformes à la fois." else "1 pièce est sur plusieurs plateformes à la fois." },
+                            where.nowhere.takeIf { it > 0 }?.let { "$it en ligne sans annonce connue." },
+                            "Touche une plateforme pour comparer avec ses annonces.",
+                        ).joinToString(" "),
+                        Modifier.padding(start = 16.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (where.nowhere > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                    )
                 }
                 if (board.reserved > 0) SummaryLine("Réservées", board.reserved, onClick = { onPick(StockView.RESERVED) })
                 SummaryLine("Vendues, colis à préparer", board.toShip, highlight = board.toShip > 0, warn = true, onClick = { onSales(SalesFilter.TO_SHIP) })
@@ -765,7 +783,7 @@ private fun ProductCard(
 /** Pastille d'une plateforme avec le nombre de pièces qui y sont en vente (« eBay 6 »). */
 @Composable
 internal fun PlatformCount(platform: fr.vintedassistant.mobile.domain.SalePlatform, count: Int) {
-    val c = fr.vintedassistant.mobile.ui.EtalColors.platform(platform)
+    val c = platformTint(platform)
     androidx.compose.material3.Surface(color = c.copy(alpha = 0.14f), contentColor = c, shape = androidx.compose.foundation.shape.RoundedCornerShape(50)) {
         Text("${platform.label} $count", Modifier.padding(horizontal = 10.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
     }
@@ -796,50 +814,44 @@ private fun ColumnScope.StockFooter(
     onLink: () -> Unit,
     onSheet: (() -> Unit)? = null,
 ) {
-    onSheet?.let { TextButton(onClick = it) { Text("Fiche stock de ce bijou") } }
     if (product == null) {
-        Text("Aucun achat rattaché", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-        Row {
-            TextButton(onClick = onLink) { Text("Rattacher un achat") }
-            if (article.status == ArticleStatus.SOLD) TextButton(onClick = onRelaunch) { Text("Remettre en vente") }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Aucun achat rattaché", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+            FooterLink("Rattacher", onLink)
+            if (article.status == ArticleStatus.SOLD) FooterLink("Remettre en vente", onRelaunch)
         }
         return
     }
     // D'où vient la fiche : commande et coût, modifiable si le rattachement est faux.
-    product.lots.firstOrNull { it.itemId == article.purchaseItemId }?.let { lot ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Achat : commande du ${dateFormat.format(Date(lot.orderedAt))}, ${Money.formatEuros(lot.landedUnitCents)}",
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall,
-            )
-            TextButton(onClick = onLink) { Text("Changer d'achat") }
-        }
+    val lot = product.lots.firstOrNull { it.itemId == article.purchaseItemId }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            lot?.let { "Achat du ${dateFormat.format(Date(it.orderedAt))} · ${Money.formatEuros(it.landedUnitCents)}" } ?: "Achat rattaché",
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+        )
+        onSheet?.let { FooterLink("Fiche stock", it) }
+        FooterLink("Changer", onLink)
     }
     if (article.status != ArticleStatus.SOLD) return
-    if (product.notListed == 0 && product.inTransit > 0) {
-        Text(
-            "${product.inTransit} en réassort : mise en vente possible à l'arrivée.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        return
+    // Bijou vendu : peut-on le remettre en vente avec une autre pièce du même achat ?
+    val other = product.forSale + product.drafts
+    val (text, relaunch) = when {
+        product.notListed > 0 -> "Encore ${product.notListed} en stock, pas encore en vente." to true
+        product.inTransit > 0 -> "${product.inTransit} en réassort : remise en vente possible à l'arrivée." to false
+        other > 0 -> "Plus de pièce libre : les autres ont déjà une fiche ($other)." to false
+        else -> "Plus aucune pièce en stock pour ce bijou." to false
     }
-    if (product.notListed > 0) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "Encore ${product.notListed} en stock, pas encore en vente",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold,
+            text, Modifier.weight(1f).padding(vertical = 8.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (relaunch || product.inTransit > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            fontWeight = if (relaunch) FontWeight.Bold else FontWeight.Normal,
         )
-        Button(onClick = onRelaunch) { Text("Remettre en vente") }
-    } else {
-        val other = product.forSale + product.drafts
-        Text(
-            if (other > 0) "Plus de pièce libre : les autres ont déjà une fiche ($other)." else "Plus aucune pièce en stock pour ce bijou.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline,
-        )
+        if (relaunch) FooterLink("Remettre en vente", onRelaunch)
     }
 }
 
@@ -991,6 +1003,7 @@ fun ProvideLivePlatforms(content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(LocalLivePlatforms provides map, LocalLiveListings provides live, content = content)
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ArticleRow(
     article: Article,
@@ -999,33 +1012,88 @@ fun ArticleRow(
     onClick: () -> Unit,
 ) {
     ElevatedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            PhotoThumb(article.photos.firstOrNull())
-            Column(Modifier.weight(1f)) {
-                Text(article.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                val details = listOf(article.brand, article.size, article.condition).filter { it.isNotBlank() }.joinToString(" • ")
-                if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PhotoThumb(article.photos.firstOrNull(), size = 72.dp, corner = 12.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "${Money.formatEuros(article.priceCents)} • marge ${Money.formatEuros(article.marginCents)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (article.marginCents >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    article.title, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
-                val on = LocalLivePlatforms.current[article.id].orEmpty()
+                val details = listOf(article.brand, article.size, article.condition).filter { it.isNotBlank() }.joinToString(" · ")
+                if (details.isNotEmpty()) {
+                    Text(
+                        details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(Money.formatEuros(article.priceCents), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        "marge ${Money.formatEuros(article.marginCents)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (article.marginCents >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                }
+                val on = LocalLivePlatforms.current[article.id].orEmpty().distinct()
                 // Vues et favoris viennent de Vinted : affichés seulement si la fiche y est encore en ligne.
                 val onVinted = on.any { fr.vintedassistant.mobile.domain.SalePlatform.of(it) == fr.vintedassistant.mobile.domain.SalePlatform.VINTED }
                 val stats = if (!onVinted) "" else listOfNotNull(
-                    article.favoritesCount?.let { "$it favori(s) Vinted" },
-                    article.viewsCount?.let { "$it vue(s)" },
-                ).joinToString(" • ")
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(article.status.label + if (stats.isNotEmpty()) " • $stats" else "", style = MaterialTheme.typography.labelSmall)
-                    on.forEach { fr.vintedassistant.mobile.ui.PlatformBadge(it) }
+                    article.favoritesCount?.let { if (it > 1) "$it favoris" else "$it favori" },
+                    article.viewsCount?.let { if (it > 1) "$it vues" else "$it vue" },
+                ).joinToString(" · ")
+                // Statut affiché quand les pastilles ne le disent pas déjà (en ligne sur au moins une plateforme).
+                val showStatus = article.status != ArticleStatus.ONLINE || on.isEmpty()
+                if (showStatus || on.isNotEmpty() || stats.isNotEmpty()) {
+                    androidx.compose.foundation.layout.FlowRow(
+                        Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (showStatus) StatusPill(article.status, unknownPlace = article.status == ArticleStatus.ONLINE && on.isEmpty())
+                        on.forEach { fr.vintedassistant.mobile.ui.PlatformBadge(it) }
+                        if (stats.isNotEmpty()) {
+                            Text("Vinted : $stats", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
-                footer?.invoke(this)
             }
             trailing?.invoke()
         }
+        footer?.let {
+            HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), content = it)
+        }
     }
+}
+
+/** Statut d'une fiche en petite pastille : « Brouillon », « Réservé », « Vendu »… */
+@Composable
+private fun StatusPill(status: ArticleStatus, unknownPlace: Boolean = false) {
+    val color = when {
+        unknownPlace -> MaterialTheme.colorScheme.error
+        status == ArticleStatus.SOLD -> MaterialTheme.colorScheme.secondary
+        status == ArticleStatus.RESERVED -> MaterialTheme.colorScheme.tertiary
+        status == ArticleStatus.ONLINE -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.outline
+    }
+    androidx.compose.material3.Surface(color = color.copy(alpha = 0.12f), contentColor = color, shape = androidx.compose.foundation.shape.RoundedCornerShape(50)) {
+        Text(
+            if (unknownPlace) "En ligne : où ?" else status.label,
+            Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/** Petit bouton texte des pieds de fiche : moins haut qu'un bouton, assez grand pour le doigt. */
+@Composable
+private fun FooterLink(text: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+        modifier = Modifier.heightIn(min = 36.dp),
+    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
 
 /** « Collier … (Or) » devient « [Or] Collier … » : la variante reste visible quand le nom est coupé. */

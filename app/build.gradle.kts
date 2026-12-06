@@ -15,8 +15,8 @@ android {
         applicationId = "fr.vintedassistant.mobile"
         minSdk = 26
         targetSdk = 37
-        versionCode = 109
-        versionName = "1.40.0"
+        versionCode = 110
+        versionName = "1.41.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Clé de débogage fixe, versionnée : chaque APK de test a la même signature et
@@ -30,6 +30,8 @@ android {
         }
     }
     buildFeatures { compose = true }
+    // Captures d'écran sur la JVM (Robolectric) : les ressources Android doivent être disponibles aux tests.
+    testOptions { unitTests { isIncludeAndroidResources = true } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -39,6 +41,20 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+// Captures d'écran (Robolectric + Roborazzi) : seulement avec -Petal.screens=true, pour regarder un écran avant
+// de le livrer. Jamais en CI : ces tests sont exclus des tests habituels.
+val etalScreens = providers.gradleProperty("etal.screens").orNull == "true"
+tasks.withType<Test>().configureEach {
+    if (etalScreens) {
+        systemProperty("roborazzi.test.record", "true")
+        // Robolectric télécharge Android (gros fichiers) : miroir de Maven Central si besoin (limite par adresse IP).
+        providers.gradleProperty("etal.mirror").orNull?.let { systemProperty("robolectric.dependency.repo.url", it) }
+        providers.gradleProperty("etal.backup").orNull?.let { systemProperty("etal.backup", it) }
+        filter { includeTestsMatching("*ScreensTest*") }
+    } else {
+        exclude("**/ScreensTest*")
     }
 }
 // Schéma de la base exporté et versionné : indispensable pour écrire et tester les migrations.
@@ -73,6 +89,14 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    // Captures d'écran sur la JVM (voir etal.screens plus haut).
+    testImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.81.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.81.0")
+    // Activité de test des captures : seulement quand on les prend, jamais dans l'APK livré.
+    if (etalScreens) debugImplementation("androidx.compose.ui:ui-test-manifest")
     // Vraie implémentation de org.json pour les tests JVM (celle d'Android n'existe pas hors appareil).
     testImplementation("org.json:json:20240303")
 

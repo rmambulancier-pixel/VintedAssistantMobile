@@ -1,47 +1,105 @@
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import fr.vintedassistant.mobile.domain.DashboardStats
-import fr.vintedassistant.mobile.domain.Finance
-import fr.vintedassistant.mobile.domain.Money
-import fr.vintedassistant.mobile.ui.MessageCard
-import fr.vintedassistant.mobile.ui.SectionTitle
-import fr.vintedassistant.mobile.ui.StatRow
-import fr.vintedassistant.mobile.ui.daysLabel
-import java.util.Locale
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import fr.vintedassistant.mobile.domain.DataAudit
-import fr.vintedassistant.mobile.ui.container
-import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import fr.vintedassistant.mobile.domain.Article
 import fr.vintedassistant.mobile.domain.Charts
+import fr.vintedassistant.mobile.domain.DashboardStats
+import fr.vintedassistant.mobile.domain.DataAudit
+import fr.vintedassistant.mobile.domain.EbayBulk
+import fr.vintedassistant.mobile.domain.MultiListing
+import fr.vintedassistant.mobile.domain.PlatformTally
 import fr.vintedassistant.mobile.domain.Restock
-import fr.vintedassistant.mobile.ui.PhotoThumb
 import fr.vintedassistant.mobile.domain.Sale
+import fr.vintedassistant.mobile.domain.SalePlatform
 import fr.vintedassistant.mobile.domain.ShippingDeadline
-import fr.vintedassistant.mobile.reminders.ShippingReminder
+import fr.vintedassistant.mobile.domain.ShippingStatus
+import fr.vintedassistant.mobile.domain.StaleListings
+import fr.vintedassistant.mobile.domain.StockBoard
+import fr.vintedassistant.mobile.domain.StockOverview
+import fr.vintedassistant.mobile.exchange.MoneyPilotExchange
+import fr.vintedassistant.mobile.ui.MessageCard
+import fr.vintedassistant.mobile.ui.container
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val FICHE_ID = Regex("#(\\d+)")
 
+private val DUE_DAY = java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.FRANCE)
+
+/**
+ * « À faire » de l'accueil : seulement ce qui demande une action, avec son nombre. Une ligne n'apparaît que si
+ * elle compte quelque chose ; rien à faire : « Tout est à jour ».
+ */
+data class HomeTodo(
+    /** Colis à préparer, dont [urgent] à déposer aujourd'hui ou au prochain jour ouvré, et [late] en retard. */
+    val toShip: Int = 0,
+    val urgent: Int = 0,
+    val late: Int = 0,
+    /** Dernier jour pour déposer le colis le plus pressé. */
+    val firstDue: java.time.LocalDate? = null,
+    /** Pièces reçues sans fiche, et brouillons pas encore publiés. */
+    val toList: Int = 0,
+    /** Pièces vendues encore en ligne sur une autre plateforme. */
+    val removals: Int = 0,
+    /** Annonces en ligne depuis longtemps sans vendre (toutes plateformes). */
+    val stale: Int = 0,
+    /** Points à vérifier : contrôle des données et cohérence du stock. */
+    val checks: Int = 0,
+    /** Écarts relevés par MoneyPilot (achats payés absents d'Étal, montants différents, échange coupé). */
+    val bank: Int = 0,
+) {
+    val empty: Boolean get() = toShip + toList + removals + stale + checks + bank == 0
+}
+
+private enum class HomeDialog { REMOVALS, STALE, CHECKS, BANK }
+
+/**
+ * Accueil : la salutation, le mois en un coup d'œil, ce qu'il y a à faire, l'évolution des ventes, le stock par
+ * plateforme et les bijoux qui rapportent. Le détail de chaque point s'ouvre d'un appui.
+ */
 @Composable
 fun DashboardScreen(
     stats: DashboardStats?,
@@ -57,102 +115,61 @@ fun DashboardScreen(
     restock: List<Restock.Advice> = emptyList(),
     onOpenPurchases: () -> Unit = {},
     monthlyGoalEuros: Int = 0,
-    board: fr.vintedassistant.mobile.domain.StockBoard? = null,
-    stock: fr.vintedassistant.mobile.domain.StockOverview? = null,
+    board: StockBoard? = null,
+    stock: StockOverview? = null,
     onOpenStock: () -> Unit = {},
     onOpenGrowth: () -> Unit = {},
+    articles: List<Article> = emptyList(),
+    /** Points du contrôle de cohérence (onglet Stock). */
+    issues: Int = 0,
+    /** Null : calculé ici à partir des données de l'appli (les captures d'écran le fournissent). */
+    todo: HomeTodo? = null,
+    now: Long = System.currentTimeMillis(),
 ) {
-    var openFinding by remember { mutableStateOf<String?>(null) }
-    val now = System.currentTimeMillis()
-    val dues = sales.mapNotNull { ShippingDeadline.due(it, now) }
-    val urgent = dues.count { it.urgent }
-    LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    var dialog by remember { mutableStateOf<HomeDialog?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val actionable = remember(findings) { findings.filterNot { it.title.startsWith("Ventes sans date") } }
+    val t = todo ?: rememberHomeTodo(articles, sales, actionable, issues, board, stats?.stagnant?.size ?: 0, now, refresh)
+    val close: () -> Unit = { dialog = null; refresh += 1 }
+
+    when (dialog) {
+        HomeDialog.REMOVALS -> HomeDetailDialog("À retirer ailleurs", close) { RemovalsCard(onOpenArticle, framed = false) }
+        HomeDialog.STALE -> HomeDetailDialog("Annonces qui stagnent", close) {
+            StaleListingsCard(onOpenArticle, framed = false)
+            val vinted = stats?.stagnant?.size ?: 0
+            if (vinted > 0) {
+                Text(
+                    if (vinted > 1) "Vinted : $vinted annonces en ligne depuis longtemps, à republier ou à baisser."
+                    else "Vinted : 1 annonce en ligne depuis longtemps, à republier ou à baisser.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedButton(onClick = { close(); onOpenRepublish() }, modifier = Modifier.fillMaxWidth()) { Text("Ouvrir Republier") }
+            }
+        }
+        HomeDialog.CHECKS -> FindingsDialog(actionable, issues, onDismiss = close, onOpenArticle = { close(); onOpenArticle(it) },
+            onOpenSales = { close(); onOpenSales() }, onOpenStock = { close(); onOpenStock() })
+        HomeDialog.BANK -> HomeDetailDialog("Banque (MoneyPilot)", close) { MoneyPilotCard(sales, framed = false) }
+        null -> Unit
+    }
+
+    LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         message?.let { item { MessageCard(it, onDismissMessage) } }
         if (stats == null) {
             item { CircularProgressIndicator(Modifier.padding(16.dp)) }
             return@LazyColumn
         }
-        if (urgent > 0) {
-            item {
-                Card(
-                    onClick = onOpenSales,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        ShippingReminder.message(urgent, dues.count { it.late }) ?: "",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(12.dp),
-                    )
-                }
-            }
-        }
-        val actionable = findings.filterNot { it.title.startsWith("Ventes sans date") }
-        if (actionable.isNotEmpty()) {
-            item { SectionTitle("À vérifier (${actionable.sumOf { it.lines.size }})") }
-            items(actionable, key = { "finding-${it.title}" }) { f ->
-                ElevatedCard(onClick = { openFinding = if (openFinding == f.title) null else f.title }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("${f.title} : ${f.lines.size}", style = MaterialTheme.typography.titleSmall)
-                        if (openFinding == f.title) {
-                            f.lines.take(30).forEach { line ->
-                                val id = FICHE_ID.find(line)?.groupValues?.get(1)?.toLongOrNull()
-                                if (id != null) {
-                                    TextButton(onClick = { onOpenArticle(id) }) { Text(line, style = MaterialTheme.typography.bodySmall) }
-                                } else {
-                                    Text(line, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            if (f.title == DataAudit.ONLINE_UNKNOWN) {
-                                // Annonces publiées depuis l'appli de la plateforme : les relier en une fois.
-                                val ids = f.lines.mapNotNull { FICHE_ID.find(it)?.groupValues?.get(1)?.toLongOrNull() }
-                                val ctx = androidx.compose.ui.platform.LocalContext.current
-                                val sc = androidx.compose.runtime.rememberCoroutineScope()
-                                OutlinedButton(onClick = {
-                                    sc.launch { ids.forEach { id -> runCatching { ctx.container().articleRepository.syncListing(id, "Leboncoin", "", null) } } }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("Toutes en vente sur Leboncoin") }
-                                Text("Sinon, ouvrez chaque fiche : « Mise en vente » → plateforme → « C'est publié ».", style = MaterialTheme.typography.labelSmall)
-                            }
-                            if (f.title == DataAudit.SHARED_VINTED) {
-                                val ctx = androidx.compose.ui.platform.LocalContext.current
-                                val sc = androidx.compose.runtime.rememberCoroutineScope()
-                                OutlinedButton(onClick = {
-                                    sc.launch { runCatching { ctx.container().articleRepository.fixSharedVintedLinks() } }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("Corriger : une seule fiche par annonce") }
-                                Text(
-                                    "La fiche vendue garde l'annonce (la vente vient d'elle). L'autre perd le lien Vinted et reste en vente sur ses autres plateformes.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                            if (f.title.startsWith("Ventes sans fiche")) {
-                                OutlinedButton(onClick = onOpenSales, modifier = Modifier.fillMaxWidth()) { Text("Corriger dans Ventes : « Rattacher à un achat »") }
-                            }
-                            if (f.lines.size > 30) Text("… et ${f.lines.size - 30} autre(s).", style = MaterialTheme.typography.bodySmall)
-                        } else {
-                            Text("Appuie pour voir le détail.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-                        }
-                    }
-                }
-            }
-        }
-        item { fr.vintedassistant.mobile.ui.GreetingHeader(now, toShip = sales.count { it.shippingStatus == fr.vintedassistant.mobile.domain.ShippingStatus.TO_SHIP }) }
+        item { fr.vintedassistant.mobile.ui.GreetingHeader(now, toShip = t.toShip) }
         item { HeroCard(stats, monthlyGoalEuros, sales, now) }
-        item { MoneyPilotCard(sales) }
-        item { RemovalsCard(onOpenArticle) }
-        item { StaleListingsCard(onOpenArticle) }
-        // Gagner plus : l'argent qui dort hors vitrine, en une ligne, et l'accès aux quatre leviers.
-        stock?.let { st ->
-            val show = fr.vintedassistant.mobile.domain.Growth.showcase(st, emptyList(), sales, now)
-            val waiting = st.notListed + st.inTransit + (board?.drafts ?: 0)
-            item {
-                androidx.compose.material3.Button(onClick = onOpenGrowth, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        if (waiting > 0) "Gagner plus : $waiting pièce(s) hors vitrine ≈ " +
-                            fr.vintedassistant.mobile.domain.Money.formatEuros(waiting * show.medianPriceCents)
-                        else "Gagner plus : prix, rachat, relances",
-                    )
-                }
-            }
+        item {
+            TodoCard(
+                t,
+                onShip = onOpenSales,
+                onList = onOpenStock,
+                onRemovals = { dialog = HomeDialog.REMOVALS },
+                onStale = { dialog = HomeDialog.STALE },
+                onChecks = { if (actionable.isNotEmpty()) dialog = HomeDialog.CHECKS else onOpenStock() },
+                onBank = { dialog = HomeDialog.BANK },
+            )
         }
         item {
             val daily = remember(sales, now / 3_600_000) { Charts.daily(sales, 30, now) }
@@ -161,36 +178,227 @@ fun DashboardScreen(
             val prevMonth = remember(sales, now / 3_600_000) { Charts.daily(sales, 60, now).take(30).sumOf { it.revenueCents } }
             RevenueChart(daily, monthly, prevWeek, prevMonth)
         }
+        if (board != null) {
+            item {
+                val live = LocalLiveListings.current
+                val tallies = remember(articles, live) { PlatformTally.of(articles, live) }
+                HomeStockCard(board, stats.potentialMarginCents, tallies, onOpenStock)
+            }
+        }
         item {
-            val top = remember(sales, stock, contributionRateBp) { Charts.topProducts(stock, sales, contributionRateBp) }
+            val top = remember(sales, stock, contributionRateBp) { Charts.topProducts(stock, sales, contributionRateBp).take(3) }
             TopProductsCard(top, stats.totalNetCents + stats.totalSuppliesCents, restock, onOpenPurchases)
         }
-        if (stats.categories.isNotEmpty()) item { CategoryDonut(stats.categories) }
-        if (board != null) item { StockBar(board, stats.potentialMarginCents, stats.stagnant.size, onOpenStock) }
-        if (stats.stagnant.isNotEmpty()) {
-            item { SectionTitle("Annonces qui stagnent (${stats.stagnant.size})") }
-            items(stats.stagnant.take(10), key = { "stagnant-${it.article.id}" }) { s ->
-                ArticleRow(s.article, trailing = {
-                    Column {
-                        Text(daysLabel(s.daysOnline), style = MaterialTheme.typography.labelMedium)
-                        s.suggestedPriceCents?.let {
-                            Text("→ ${Money.formatEuros(it)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }) { onOpenArticle(s.article.id) }
-            }
-            item {
-                OutlinedButton(onClick = onOpenRepublish, modifier = Modifier.fillMaxWidth()) { Text("Republier ou baisser les prix") }
+        item {
+            Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                TextButton(onClick = onOpenGrowth) { Text("Gagner plus : prix, rachats, relances") }
+                Text(
+                    "Étal ${appVersion(LocalContext.current)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
-        item {
-            Text(
-                "Version ${appVersion(androidx.compose.ui.platform.LocalContext.current)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp),
+    }
+}
+
+/** Les nombres de « À faire », lus dans les données de l'appli (annonces, rappels « plus tard », MoneyPilot). */
+@Composable
+private fun rememberHomeTodo(
+    articles: List<Article>,
+    sales: List<Sale>,
+    findings: List<DataAudit.Finding>,
+    issues: Int,
+    board: StockBoard?,
+    stagnantVinted: Int,
+    now: Long,
+    refresh: Int,
+): HomeTodo {
+    val context = LocalContext.current
+    val c = remember { context.container() }
+    val rows by remember { c.articleRepository.platformListings }.collectAsState(initial = emptyList())
+    val removals = remember(articles, rows, refresh) {
+        EbayBulk.removals(articles, MultiListing.withVinted(rows, articles), ebayAutomatic = c.ebay.vault.connected).size
+    }
+    val prefs = remember { snoozes(context) }
+    val stale = remember(articles, rows, now / 3_600_000, refresh) {
+        val freeShip = c.ebay.vault.freeShippingCents
+        StaleListings.find(articles, rows, now, extraCost = { if (it == SalePlatform.EBAY) freeShip else 0L }) { l ->
+            maxOf(l.publishedAt, prefs.getLong(StaleListings.markKey(l), 0))
+        }.size
+    }
+    val orders by remember { c.purchaseRepository.orders }.collectAsState(initial = emptyList())
+    val supplies by remember { c.supplies.items }.collectAsState(initial = emptyList())
+    var bank by remember { mutableIntStateOf(0) }
+    LaunchedEffect(sales.size, orders.size, supplies.size, refresh) {
+        bank = withContext(Dispatchers.IO) {
+            runCatching {
+                val l = MoneyPilotExchange.read(context)
+                when {
+                    l.etat == "absent" -> 0
+                    l.banque == null -> 1
+                    else -> MoneyPilotExchange.bilan(l.banque, sales, orders, supplies, java.time.LocalDate.now()).let { it.sansCommande.size + it.ecarts.size }
+                }
+            }.getOrDefault(0)
+        }
+    }
+    val dues = remember(sales, now / 60_000) { sales.mapNotNull { ShippingDeadline.due(it, now) } }
+    return HomeTodo(
+        toShip = sales.count { it.shippingStatus == ShippingStatus.TO_SHIP },
+        urgent = dues.count { it.urgent },
+        late = dues.count { it.late },
+        firstDue = dues.minOfOrNull { it.lastDay },
+        toList = (board?.toList ?: 0) + (board?.drafts ?: 0),
+        removals = removals,
+        stale = stale + stagnantVinted,
+        checks = findings.sumOf { it.lines.size } + issues,
+        bank = bank,
+    )
+}
+
+/** Carte « À faire » : une ligne par sujet, avec son nombre ; un appui ouvre le détail ou l'écran concerné. */
+@Composable
+private fun TodoCard(
+    t: HomeTodo,
+    onShip: () -> Unit,
+    onList: () -> Unit,
+    onRemovals: () -> Unit,
+    onStale: () -> Unit,
+    onChecks: () -> Unit,
+    onBank: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Text("À faire", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
+            if (t.empty) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(32.dp))
+                    Column {
+                        Text("Tout est à jour", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text("Aucun colis en attente, rien à retirer ni à vérifier.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
+                }
+                return@Column
+            }
+            data class Item(val count: Int, val title: String, val detail: String, val color: Color, val onClick: () -> Unit)
+            val items = listOfNotNull(
+                Item(
+                    t.toShip, "Colis à préparer",
+                    when {
+                        t.late > 0 -> "dont ${t.late} en retard : à déposer au plus vite"
+                        t.urgent > 0 -> "dont ${t.urgent} à déposer aujourd'hui ou au prochain jour ouvré"
+                        else -> t.firstDue?.let { "dans les délais, premier dépôt au plus tard ${it.format(DUE_DAY)}" } ?: "dans les délais"
+                    },
+                    if (t.late > 0 || t.urgent > 0) scheme.error else scheme.secondary, onShip,
+                ).takeIf { t.toShip > 0 },
+                Item(t.removals, "À retirer ailleurs", "vendues, encore en ligne sur une autre plateforme", scheme.error, onRemovals).takeIf { t.removals > 0 },
+                Item(t.toList, "À mettre en vente", "reçues ou en brouillon, pas encore en ligne", scheme.primary, onList).takeIf { t.toList > 0 },
+                Item(t.stale, "Annonces qui stagnent", "en ligne depuis longtemps sans vendre", scheme.tertiary, onStale).takeIf { t.stale > 0 },
+                Item(t.checks, "Points à vérifier", "doublons, liens, ventes à rattacher", scheme.tertiary, onChecks).takeIf { t.checks > 0 },
+                Item(t.bank, "Banque", "écart entre MoneyPilot et Étal", scheme.primary, onBank).takeIf { t.bank > 0 },
             )
+            items.forEachIndexed { i, it ->
+                if (i > 0) HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = scheme.outlineVariant.copy(alpha = 0.5f))
+                TodoRow(it.count, it.title, it.detail, it.color, it.onClick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodoRow(count: Int, title: String, detail: String, color: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Text("$count", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = color)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Détail d'une ligne de « À faire », dans une boîte qui défile. */
+@Composable
+private fun HomeDetailDialog(title: String, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } },
+    )
+}
+
+/** Points à vérifier du contrôle des données, chacun avec son détail et sa correction quand elle existe. */
+@Composable
+private fun FindingsDialog(
+    findings: List<DataAudit.Finding>,
+    issues: Int,
+    onDismiss: () -> Unit,
+    onOpenArticle: (Long) -> Unit,
+    onOpenSales: () -> Unit,
+    onOpenStock: () -> Unit,
+) {
+    var open by remember { mutableStateOf(findings.singleOrNull()?.title) }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    HomeDetailDialog("Points à vérifier", onDismiss) {
+        findings.forEach { f ->
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            Text(
+                "${f.title} : ${f.lines.size}",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.fillMaxWidth().clickable { open = if (open == f.title) null else f.title }.padding(vertical = 6.dp),
+            )
+            if (open != f.title) {
+                Text("Touche pour voir le détail.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                return@forEach
+            }
+            f.lines.take(30).forEach { line ->
+                val id = FICHE_ID.find(line)?.groupValues?.get(1)?.toLongOrNull()
+                if (id != null) TextButton(onClick = { onOpenArticle(id) }) { Text(line, style = MaterialTheme.typography.bodySmall) }
+                else Text(line, style = MaterialTheme.typography.bodySmall)
+            }
+            if (f.lines.size > 30) Text("… et ${f.lines.size - 30} autre(s).", style = MaterialTheme.typography.bodySmall)
+            if (f.title == DataAudit.ONLINE_UNKNOWN) {
+                // Annonces publiées depuis l'appli de la plateforme : les relier en une fois.
+                val ids = f.lines.mapNotNull { FICHE_ID.find(it)?.groupValues?.get(1)?.toLongOrNull() }
+                OutlinedButton(onClick = {
+                    scope.launch { ids.forEach { id -> runCatching { ctx.container().articleRepository.syncListing(id, "Leboncoin", "", null) } } }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Toutes en vente sur Leboncoin") }
+                Text("Sinon, ouvre chaque fiche : « Mise en vente », la plateforme, puis « C'est publié ».", style = MaterialTheme.typography.labelSmall)
+            }
+            if (f.title == DataAudit.SHARED_VINTED) {
+                OutlinedButton(onClick = {
+                    scope.launch { runCatching { ctx.container().articleRepository.fixSharedVintedLinks() } }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Corriger : une seule fiche par annonce") }
+                Text(
+                    "La fiche vendue garde l'annonce (la vente vient d'elle). L'autre perd le lien Vinted et reste en vente sur ses autres plateformes.",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+            if (f.title.startsWith("Ventes sans fiche")) {
+                OutlinedButton(onClick = onOpenSales, modifier = Modifier.fillMaxWidth()) { Text("Corriger dans Ventes : « Rattacher à un achat »") }
+            }
+        }
+        if (issues > 0) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            OutlinedButton(onClick = onOpenStock, modifier = Modifier.fillMaxWidth()) {
+                Text(if (issues > 1) "Voir les $issues points du stock" else "Voir le point du stock")
+            }
         }
     }
 }

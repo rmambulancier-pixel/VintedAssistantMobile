@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * retirent toutes seules (synchronisation) et n'apparaissent pas ici.
  */
 @Composable
-fun RemovalsCard(onOpenArticle: (Long) -> Unit) {
+fun RemovalsCard(onOpenArticle: (Long) -> Unit, framed: Boolean = true) {
     val context = LocalContext.current
     val repo = remember { context.container().articleRepository }
     val ebay = remember { context.container().ebay }
@@ -43,10 +43,11 @@ fun RemovalsCard(onOpenArticle: (Long) -> Unit) {
     val rows by repo.platformListings.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val items = EbayBulk.removals(articles, MultiListing.withVinted(rows, articles), ebayAutomatic = ebay.vault.connected)
-    if (items.isEmpty()) return
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("À retirer ailleurs (${items.size})", style = MaterialTheme.typography.titleSmall)
+    if (items.isEmpty()) {
+        if (!framed) Text("Plus rien à retirer : chaque pièce vendue est hors ligne partout.", style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             Text("Vendues, mais encore en ligne sur une autre plateforme : retire-les pour ne pas vendre deux fois la même pièce.",
                 style = MaterialTheme.typography.bodySmall)
             items.take(12).forEach { r ->
@@ -69,6 +70,15 @@ fun RemovalsCard(onOpenArticle: (Long) -> Unit) {
                 }
             }
             if (items.size > 12) Text("Et ${items.size - 12} autre(s) : ouvre leurs fiches depuis Stock.", style = MaterialTheme.typography.labelSmall)
+    }
+    if (!framed) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = body)
+        return
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("À retirer ailleurs (${items.size})", style = MaterialTheme.typography.titleSmall)
+            body()
         }
     }
 }

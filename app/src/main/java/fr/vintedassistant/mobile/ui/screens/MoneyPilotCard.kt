@@ -34,7 +34,7 @@ private val DAY = DateTimeFormatter.ofPattern("dd/MM")
  * achats de stock payés mais pas enregistrés ici. Rien ne s'affiche si MoneyPilot n'est pas installé.
  */
 @Composable
-fun MoneyPilotCard(sales: List<Sale>) {
+fun MoneyPilotCard(sales: List<Sale>, framed: Boolean = true) {
     val ctx = LocalContext.current
     val c = ctx.container()
     val orders by c.purchaseRepository.orders.collectAsState(emptyList())
@@ -43,9 +43,7 @@ fun MoneyPilotCard(sales: List<Sale>) {
     LaunchedEffect(sales.size, orders.size, supplies.size) { lecture = withContext(Dispatchers.IO) { MoneyPilotExchange.read(ctx) } }
     val l = lecture ?: return
     if (l.etat == "absent") return
-    ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Banque (MoneyPilot)", style = MaterialTheme.typography.titleSmall)
+    val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = body@{
             val b = l.banque
             if (b == null) {
                 Text("L'échange est coupé dans MoneyPilot : « Relier Étal » sur son accueil, ou Plus, Sécurité.",
@@ -53,7 +51,7 @@ fun MoneyPilotCard(sales: List<Sale>) {
                 TextButton(onClick = {
                     ctx.packageManager.getLaunchIntentForPackage(MoneyPilotExchange.MONEYPILOT_PACKAGE)?.let(ctx::startActivity)
                 }) { Text("Ouvrir MoneyPilot") }
-                return@Column
+                return@body
             }
             val bilan = remember(b, sales, orders, supplies) { MoneyPilotExchange.bilan(b, sales, orders, supplies, LocalDate.now()) }
             if (bilan.encaisseMois.isEmpty()) Text("Aucun virement de plateforme arrivé ce mois-ci.", style = MaterialTheme.typography.bodySmall)
@@ -75,6 +73,15 @@ fun MoneyPilotCard(sales: List<Sale>) {
                     "${Money.formatEuros(o.totalCents)} dans Étal, ${Money.formatEuros(debit)} débités (change, frais).",
                     style = MaterialTheme.typography.bodySmall)
             }
+    }
+    if (!framed) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = body)
+        return
+    }
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Banque (MoneyPilot)", style = MaterialTheme.typography.titleSmall)
+            body()
         }
     }
 }

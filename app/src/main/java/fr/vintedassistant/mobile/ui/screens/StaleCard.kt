@@ -39,7 +39,7 @@ fun snoozes(context: Context): android.content.SharedPreferences = context.getSh
  * Prix noté (Leboncoin) ou appliqué par l'API (eBay) ; « Plus tard » repousse d'une semaine.
  */
 @Composable
-fun StaleListingsCard(onOpenArticle: (Long) -> Unit) {
+fun StaleListingsCard(onOpenArticle: (Long) -> Unit, framed: Boolean = true) {
     val context = LocalContext.current
     val repo = remember { context.container().articleRepository }
     val articles by repo.articles.collectAsState(initial = emptyList())
@@ -55,10 +55,8 @@ fun StaleListingsCard(onOpenArticle: (Long) -> Unit) {
         maxOf(l.publishedAt, prefs.getLong(StaleListings.markKey(l), 0))
     }
     if (items.isEmpty()) return
-    ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Annonces qui stagnent (${items.size})", style = MaterialTheme.typography.titleSmall)
-            Text("En ligne depuis longtemps sans vendre. Leviers proposés par les plateformes elles-mêmes : le prix, et la remontée payante de Leboncoin.",
+    val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+            Text("Leboncoin et eBay, en ligne depuis longtemps sans vendre. Leviers proposés par les plateformes elles-mêmes : le prix, et la remontée payante de Leboncoin.",
                 style = MaterialTheme.typography.bodySmall)
             info?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
             items.take(8).forEach { it ->
@@ -95,6 +93,15 @@ fun StaleListingsCard(onOpenArticle: (Long) -> Unit) {
                     }) { Text("Plus tard") }
                 }
             }
+    }
+    if (!framed) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = body)
+        return
+    }
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Annonces qui stagnent (${items.size})", style = MaterialTheme.typography.titleSmall)
+            body()
         }
     }
 }

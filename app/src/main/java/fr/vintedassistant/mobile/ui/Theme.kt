@@ -101,7 +101,7 @@ fun VintedTheme(themeMode: Int = 0, dynamicColor: Boolean = false, content: @Com
 @Composable
 fun PlatformBadge(platform: String, modifier: Modifier = Modifier) {
     val p = SalePlatform.of(platform)
-    val c = EtalColors.platform(p)
+    val c = fr.vintedassistant.mobile.ui.screens.platformTint(p)
     Surface(color = c.copy(alpha = 0.14f), contentColor = c, shape = RoundedCornerShape(50), modifier = modifier) {
         Text(p.label, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
     }

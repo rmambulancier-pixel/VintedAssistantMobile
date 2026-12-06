@@ -143,6 +143,8 @@ fun GrowthScreen(
 
         // 3. Rachat
         item { Text("3. Racheter ce qui se vend", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+        // Ce qui se vend, par type de bijou : de quoi choisir les rachats (déplacé de l'accueil).
+        stats?.categories?.takeIf { it.isNotEmpty() }?.let { cats -> item { CategoryDonut(cats) } }
         if (plan.isEmpty()) {
             item { Text("Rien à recommander : le stock couvre le rythme de vente des 60 derniers jours.", style = MaterialTheme.typography.bodySmall) }
         } else {

@@ -266,7 +266,7 @@ object Ebay {
         val priceCents: Long, val buyer: String, val createdAt: Long, val cancelled: Boolean,
     ) {
         /** Repère noté dans la vente, pour ne jamais l'enregistrer deux fois. */
-        fun marker(unit: Int) = "eBay commande $orderId/$lineItemId#$unit"
+        fun marker(unit: Int) = "${EbayCheck.ORDER_MARK}$orderId/$lineItemId#$unit"
     }
 
     fun parseOrders(json: String): List<OrderLine> {

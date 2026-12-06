@@ -946,6 +946,30 @@ class RepositoryTest {
         assertEquals(1, repo.ebayRows().count { it.live })
     }
 
+    /**
+     * Relevé du 6 décembre : commande eBay « Paiement en attente », invisible pour l'API, notée à la main sur une
+     * fiche du lot. Une fois payée, la commande reçoit le repère de la vente manuelle : pas de seconde vente.
+     */
+    @Test
+    fun ebayOrderAdoptsTheSaleNotedByHand() = runBlocking {
+        val ids = (1..3).map { repo.add(fr.vintedassistant.mobile.domain.NewArticle("Collier tennis", 81, 1384)) }
+        repo.ebayPublished(ids, "ETAL-94", "offer94", "https://www.ebay.fr/itm/801000829647", 1384)
+        val ordered = now
+        now += 3_600_000
+        repo.recordSale(ids[1], SaleValidation.Valid(925, 0, "joseph laranjeira", platform = "eBay"))
+        val group = repo.ebayRows().filter { it.sku == "ETAL-94" }.map { it.articleId }.toSet()
+        assertTrue(repo.adoptEbaySale(group, "eBay commande 9/9#1", ordered, 925))
+        assertTrue(repo.sales.first().single().notes.contains("eBay commande 9/9#1"))
+        // Synchronisation suivante : déjà connue, rien de neuf ; la vente reste unique, sur la fiche choisie à la main.
+        assertTrue(repo.adoptEbaySale(group, "eBay commande 9/9#1", ordered, 925))
+        assertTrue(!repo.recordEbaySale(ids[0], 925, "josephangelo.laranje", "eBay commande 9/9#1", ordered))
+        assertEquals(1, repo.sales.first().size)
+        assertEquals(ids[1], repo.sales.first().single().articleId)
+        assertEquals(2, repo.articles.first().count { it.status == ArticleStatus.ONLINE })
+        // Une autre commande du même lot, jamais notée : elle est à enregistrer.
+        assertTrue(!repo.adoptEbaySale(group, "eBay commande 10/10#1", ordered, 1384))
+    }
+
     /** Même annonce Vinted sur deux fiches (relevé du 4 décembre) : la vendue la garde, l'autre reste sur eBay seulement. */
     @Test
     fun sharedVintedLinkIsRepairedWithoutLosingOtherListings() = runBlocking {

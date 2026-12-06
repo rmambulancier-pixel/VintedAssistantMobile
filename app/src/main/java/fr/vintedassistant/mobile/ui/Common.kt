@@ -89,13 +89,20 @@ fun openFile(context: Context, uri: Uri, mimeType: String) {
     }
 }
 
+/**
+ * Source des vignettes : null dans l'appli (photos de l'appareil), fournie par les captures d'écran sur la JVM,
+ * qui n'ont pas le conteneur de l'application.
+ */
+val LocalPhotoSource = androidx.compose.runtime.staticCompositionLocalOf<(suspend (String, Int) -> Bitmap?)?> { null }
+
 @Composable
-fun PhotoThumb(fileName: String?, size: Dp = 64.dp, modifier: Modifier = Modifier) {
+fun PhotoThumb(fileName: String?, size: Dp = 64.dp, modifier: Modifier = Modifier, corner: Dp = 8.dp) {
     val context = LocalContext.current
+    val source = LocalPhotoSource.current
     val bitmap by produceState<Bitmap?>(initialValue = null, fileName) {
-        value = fileName?.let { context.container().photoStore.thumbnail(it, 320) }
+        value = fileName?.let { name -> if (source != null) source(name, 320) else context.container().photoStore.thumbnail(name, 320) }
     }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(corner)
     val current = bitmap
     if (current != null) {
         Image(
@@ -121,9 +128,10 @@ fun PhotoThumb(fileName: String?, size: Dp = 64.dp, modifier: Modifier = Modifie
 @Composable
 fun PhotoThumbAny(names: List<String>, fallback: String, size: Dp = 52.dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val source = LocalPhotoSource.current
     val bitmap by produceState<Bitmap?>(initialValue = null, names) {
-        val store = context.container().photoStore
-        value = names.firstNotNullOfOrNull { store.thumbnail(it, 320) }
+        value = if (source != null) names.firstNotNullOfOrNull { source(it, 320) }
+        else context.container().photoStore.let { store -> names.firstNotNullOfOrNull { store.thumbnail(it, 320) } }
     }
     val shape = RoundedCornerShape(8.dp)
     val current = bitmap

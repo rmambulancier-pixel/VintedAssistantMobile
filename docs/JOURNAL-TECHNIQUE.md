@@ -1140,3 +1140,64 @@ Tests :
 - `RepositoryTest` (+4, 2 complétés).
 
 Rien n'a encore tourné sur les vraies données.
+
+## 1.41.0 (6 décembre 2026) : accueil sobre, fiches du stock lisibles, annonces comptées comme chaque plateforme, contrôle eBay
+
+Relevé du 6 décembre (sauvegarde, export, journal Vinted intégré, captures des trois plateformes) :
+- fiches du stock : pastille « eBay » écrite en lettres verticales, grands blancs, pied de fiche sur trois lignes ;
+- bilan du stock : « Vinted 7, Leboncoin 9, eBay 30 » quand les plateformes affichaient 6 articles actifs, 8 annonces et 10 annonces « En cours ». Le 30 d'eBay comptait les pièces (11 annonces dans Étal) ;
+- accueil : quinze blocs les uns sous les autres ;
+- une vente eBay « Paiement en attente » n'arrive pas dans Étal : l'API eBay (Fulfillment, getOrders) ne donne les commandes qu'une fois payées. Notée à la main entre-temps, la synchronisation l'aurait enregistrée une seconde fois sur une autre pièce du lot.
+
+Fiches du stock (`ArticleRow`, `StockFooter`) :
+- photo en haut, plus grande ; prix en gras, marge à côté ;
+- pastilles des plateformes et relevés Vinted (« Vinted : 13 favoris · 117 vues ») en `FlowRow` : elles passent à la ligne au lieu de s'écraser ;
+- statut affiché seulement quand les pastilles ne le disent pas (brouillon, réservé, vendu, en ligne sans annonce connue) ;
+- pied sur une ligne, sous un filet : « Achat du 13 oct. 2026 · 1,06 € », « Fiche stock », « Changer ».
+- pastilles éclaircies en thème sombre (`platformTint`).
+
+Annonces par plateforme (`PlatformTally`) :
+- comptées comme la plateforme les compte : une annonce eBay à plusieurs pièces compte une fois, deux fiches reliées à la même annonce Vinted aussi ;
+- cases Vinted, Leboncoin, eBay dans le bilan du stock et sur l'accueil (« 11 annonces, 30 pièces ») ;
+- toucher une case ouvre la comparaison : chaque annonce avec sa photo, son prix et sa date, « Ouvrir », « Fiche », « N'y est plus ». « N'y est plus » demande confirmation, sort l'annonce d'Étal et laisse la fiche en stock (en vente ailleurs, sinon brouillon) ;
+- Vinted : rappel de « Contrôler mes annonces » dans le dressing de Vinted intégré ;
+- Leboncoin : comparaison à la main (pas d'accès officiel).
+
+Contrôle eBay (`EbayCheck`, `EbayService.checkListings`) :
+- chaque offre qu'Étal croit en ligne est relue (GET offer) : statut, `listing.listingStatus`, `availableQuantity` ;
+- terminée, dépubliée ou introuvable : l'annonce sort d'Étal ;
+- plus de pièces sur eBay que dans Étal : quantité baissée ;
+- moins : signalé, avec « Aligner » (une commande pas encore payée réserve peut-être une pièce) ;
+- suspendue ou inactive : signalée, rien changé ;
+- fait pendant la synchronisation au plus toutes les deux heures, et à la demande depuis la comparaison eBay ;
+- un verrou empêche le contrôle de croiser une relance (retrait puis republication).
+
+Ventes eBay :
+- une commande qui arrive reprend la vente eBay notée à la main sur une fiche du même lot (même plateforme, sans repère, de la veille de la commande à dix jours après, la plus proche en prix) au lieu d'en créer une seconde (`EbayCheck.manualSaleFor`, `ArticleRepository.adoptEbaySale`) ;
+- synchronisation lancée au retour dans l'appli si la dernière date de plus de 10 minutes.
+
+Accueil (`DashboardScreen`) :
+- en-tête, carte du mois ;
+- une carte « À faire » : une ligne par sujet, seulement s'il compte quelque chose :
+  - colis à préparer, avec le premier délai ;
+  - à retirer ailleurs ;
+  - à mettre en vente ;
+  - annonces qui stagnent (toutes plateformes) ;
+  - points à vérifier ;
+  - écarts de banque ;
+  - sinon « Tout est à jour » ;
+- le détail s'ouvre dans une boîte (cartes existantes, `framed = false`) ;
+- puis l'évolution des ventes, le stock (barre, cases par plateforme, valeur d'achat, marge à venir, colis en route), les trois bijoux les plus rentables, « Gagner plus » en lien discret ;
+- la répartition par type de bijou passe dans « Gagner plus », partie rachats.
+
+Captures sur la JVM (Robolectric 4.18.1, Roborazzi 1.81.0) :
+- `ScreensTest` dessine l'accueil, le stock (clair et sombre), des fiches et la comparaison eBay avec les vraies données d'une sauvegarde : `./gradlew testDebugUnitTest -Petal.screens=true -Petal.backup=<sauvegarde décompressée>` ;
+- jamais en CI (exclu des tests habituels) ; les données ne sont pas versionnées ;
+- la bibliothèque graphique native de Robolectric doit être chargée depuis le fil du test (classes `java.nio` préchargées), sinon le processus s'arrête (`JniConstants: Class not found`).
+
+Tests :
+- `PlatformTallyTest` (3) ;
+- `EbayCheckTest` (3) ;
+- `RepositoryTest` (+1 : la vente notée à la main reprise par la commande).
+
+Pas vérifié sur le téléphone : l'appel eBay réel du contrôle (pas d'accès au compte ici).

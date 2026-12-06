@@ -139,8 +139,17 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             }
         }
     }
+    val resumeContext = androidx.compose.ui.platform.LocalContext.current
     LifecycleResumeEffect(Unit) {
         vm.refreshClock()
+        // Retour dans l'appli : les ventes eBay payées depuis la dernière synchronisation arrivent tout de suite,
+        // sans attendre le passage régulier (toutes les 30 minutes).
+        runCatching {
+            val ebay = resumeContext.container().ebay
+            if (ebay.vault.connected && System.currentTimeMillis() - ebay.vault.lastOrderSync > 10 * 60_000L) {
+                fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.now(resumeContext)
+            }
+        }
         onPauseOrDispose { }
     }
 
@@ -425,6 +434,8 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     onOpenPurchases = { overlayIndex = Overlay.PURCHASES.ordinal },
                     onOpenStock = { tabIndex = Tab.STOCK.ordinal },
                     onOpenGrowth = { overlayIndex = Overlay.GROWTH.ordinal },
+                    articles = articles.orEmpty(),
+                    issues = issues.size,
                 )
                 Tab.STOCK -> StockScreen(
                     articles = articles,
@@ -455,6 +466,10 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         openSheet = { key -> sheetKey = key; sheetFromRegister = false; overlayIndex = Overlay.SHEET.ordinal },
                         expressAll = { vm.startExpress { ids -> expressIds = ArrayList(ids); overlayIndex = Overlay.EXPRESS.ordinal } },
                         addToEbay = { templateId, itemIds, sku -> vm.addFreePiecesToEbay(templateId, itemIds, sku) },
+                        listingGone = vm::listingGone,
+                        checkEbay = if (appContext.container().ebay.vault.connected) vm::checkEbayListings else null,
+                        alignEbay = vm::alignEbay,
+                        ebayReview = { appContext.container().ebay.lastReview },
                     ),
                 )
                 Tab.REPUBLISH -> RepublishScreen(

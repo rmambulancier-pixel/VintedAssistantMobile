@@ -386,9 +386,64 @@ fun TopProductsCard(top: List<Charts.Top>, totalNetCents: Long, restock: List<Re
             val others = restock.filter { r -> top.none { it.key == r.key } }
             if (others.isNotEmpty()) {
                 Text(
-                    "À racheter aussi : " + others.joinToString { it.title.take(30) },
+                    "À racheter aussi : " + others.joinToString { o -> if (o.title.length > 34) o.title.take(32).trimEnd() + "…" else o.title.trim() },
                     style = MaterialTheme.typography.labelMedium, color = Viz.ROSE,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Stock de l'accueil : les pièces chez moi par état en une barre, les annonces par plateforme (comptées comme
+ * chaque plateforme les compte), la valeur d'achat et la marge à venir. Le détail est dans l'onglet Stock.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun HomeStockCard(board: StockBoard, potentialMarginCents: Long, tallies: List<fr.vintedassistant.mobile.domain.PlatformTally.Tally>, onOpenStock: () -> Unit) {
+    val parts = listOf(
+        Triple("En vente", board.online + board.reserved, Viz.BLUE),
+        Triple("Colis à préparer", board.toShip, Viz.ROSE),
+        Triple("À mettre en vente", board.toList + board.drafts, Viz.AMBER),
+    ).filter { it.second > 0 }
+    val total = board.inHand.coerceAtLeast(1)
+    val today = remember { java.time.LocalDate.now() }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    ElevatedCard(onClick = onOpenStock, modifier = Modifier.fillMaxWidth(), shape = CARD) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Mon stock", style = MaterialTheme.typography.titleMedium)
+                    Text(plural(board.inHand, "pièce") + " chez moi", style = MaterialTheme.typography.bodySmall, color = muted)
+                    board.orders.firstOrNull()?.takeIf { board.restocking > 0 }?.let { o ->
+                        Text("${board.restocking} en réassort : ${StockBoard.etaLabel(o, today)}", style = MaterialTheme.typography.bodySmall, color = muted)
+                    }
+                }
+                Text("Voir ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            if (parts.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    parts.forEach { (_, n, c) -> Box(Modifier.weight(n.toFloat() / total).height(12.dp).background(c)) }
+                }
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    parts.forEach { (label, n, c) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(c))
+                            Text("$label ", style = MaterialTheme.typography.bodySmall, color = muted)
+                            Text("$n", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            if (tallies.isNotEmpty()) PlatformTiles(tallies)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
+            Row(Modifier.fillMaxWidth()) {
+                Kpi("Valeur d'achat", Money.formatEuros(board.inHandCostCents), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                Kpi("Marge à venir", Money.formatEuros(potentialMarginCents), Viz.GREEN, Modifier.weight(1f))
+                Kpi("Colis en route", board.shipping.toString(), MaterialTheme.colorScheme.onSurface, Modifier.weight(0.8f))
             }
         }
     }

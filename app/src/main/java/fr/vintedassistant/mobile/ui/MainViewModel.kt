@@ -211,6 +211,53 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Annonce absente de la plateforme (comparaison du stock) : elle sort des annonces en ligne d'Étal. Les fiches
+     * restent en stock : en vente sur leurs autres plateformes, sinon en brouillon, prêtes à remettre en vente.
+     */
+    fun listingGone(articleIds: List<Long>, platform: String) = launchReporting("Impossible de mettre à jour l'annonce.") {
+        articleIds.forEach { repository.removeFrom(it, platform) }
+        val after = repository.articles.first().filter { it.id in articleIds }
+        val drafts = after.count { it.status == fr.vintedassistant.mobile.domain.ArticleStatus.DRAFT }
+        val label = SalePlatform.of(platform).label
+        _message.value = "Annonce $label sortie d'Étal." + when {
+            drafts == 0 -> " La pièce reste en vente ailleurs."
+            after.size == 1 -> " La fiche repasse en brouillon : remets-la en vente quand tu veux."
+            else -> " $drafts fiche(s) repassent en brouillon."
+        }
+    }
+
+    /** Relecture des annonces eBay : commandes d'abord (une vente n'est pas une annonce « terminée »), puis chaque offre. */
+    fun checkEbayListings(onResult: (String, List<fr.vintedassistant.mobile.domain.EbayCheck.Review>) -> Unit) {
+        viewModelScope.launch {
+            val ebay = appContext.container().ebay
+            val text = try {
+                ebay.sync(check = false)
+                ebay.checkListings()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "Contrôle eBay impossible : ${e.message ?: "erreur réseau"}."
+            }
+            onResult(text, ebay.lastReview)
+        }
+    }
+
+    /** Quantité eBay remontée au nombre de pièces qu'Étal a pour l'annonce [offerId]. */
+    fun alignEbay(offerId: String, onResult: (String, List<fr.vintedassistant.mobile.domain.EbayCheck.Review>) -> Unit) {
+        viewModelScope.launch {
+            val ebay = appContext.container().ebay
+            val text = try {
+                ebay.align(offerId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.message ?: "eBay a refusé le changement."
+            }
+            onResult(text, ebay.lastReview)
+        }
+    }
+
     /** Phrase qui dit ce qu'est devenue la pièce après une correction de vente. */
     private fun pieceText(o: fr.vintedassistant.mobile.data.ArticleRepository.PieceOutcome?): String {
         o ?: return ""

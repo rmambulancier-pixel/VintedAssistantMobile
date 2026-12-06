@@ -1,0 +1,201 @@
+package fr.vintedassistant.mobile.ui
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import fr.vintedassistant.mobile.data.ArticleRepository
+import fr.vintedassistant.mobile.data.PurchaseRepository
+import fr.vintedassistant.mobile.data.files.PhotoStore
+import fr.vintedassistant.mobile.data.legacy.LegacyInventoryImporter
+import fr.vintedassistant.mobile.data.local.VintedBoostDatabase
+import fr.vintedassistant.mobile.domain.Article
+import fr.vintedassistant.mobile.domain.PlatformListing
+import fr.vintedassistant.mobile.domain.PurchaseOrder
+import fr.vintedassistant.mobile.domain.Sale
+import fr.vintedassistant.mobile.ui.screens.ArticleRow
+import fr.vintedassistant.mobile.ui.screens.LocalLiveListings
+import fr.vintedassistant.mobile.ui.screens.LocalLivePlatforms
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.SQLiteMode
+import java.io.File
+
+/**
+ * Captures d'écran sur la JVM, pour regarder un écran avant de le livrer : `./gradlew testDebugUnitTest
+ * -Petal.screens=true -Petal.backup=<dossier d'une sauvegarde décompressée>`. Les images vont dans app/build/screens.
+ * Sans sauvegarde, rien n'est capturé. Jamais lancé en CI (exclu des tests habituels).
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@SQLiteMode(SQLiteMode.Mode.LEGACY)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp-xxhdpi", application = android.app.Application::class)
+class ScreensTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    data class Data(
+        val articles: List<Article>,
+        val sales: List<Sale>,
+        val listings: List<PlatformListing>,
+        val orders: List<PurchaseOrder>,
+        val photos: PhotoStore,
+    )
+
+    /** Données réelles d'une sauvegarde Étal décompressée (base + photos), jamais versionnées. */
+    private fun load(): Data {
+        // Bibliothèque graphique native chargée sur le fil du test d'abord : chargée depuis un fil d'arrière-plan
+        // (décodage des vignettes), elle ne trouve pas les classes Java et arrête le processus.
+        android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, java.io.ByteArrayOutputStream())
+        listOf(
+            "java.nio.Buffer", "java.nio.ByteBuffer", "java.nio.CharBuffer", "java.nio.ShortBuffer", "java.nio.IntBuffer",
+            "java.nio.LongBuffer", "java.nio.FloatBuffer", "java.nio.DoubleBuffer", "java.io.FileDescriptor", "java.lang.ref.Reference",
+        ).forEach { Class.forName(it, true, ClassLoader.getSystemClassLoader()) }
+        java.nio.FloatBuffer.allocate(1); java.nio.LongBuffer.allocate(1); java.nio.IntBuffer.allocate(1); java.nio.ShortBuffer.allocate(1)
+        java.nio.DoubleBuffer.allocate(1); java.nio.CharBuffer.allocate(1); java.nio.ByteBuffer.allocateDirect(1)
+        val dir = System.getProperty("etal.backup")?.let(::File)
+        assumeTrue("Pas de sauvegarde (-Petal.backup)", dir != null && File(dir, "db/vinted_boost.db").exists())
+        val db = context.getDatabasePath("screens.db")
+        db.parentFile?.mkdirs()
+        File(dir, "db/vinted_boost.db").copyTo(db, overwrite = true)
+        File(dir!!, "files/photos").listFiles()?.forEach { it.copyTo(File(File(context.filesDir, "photos").apply { mkdirs() }, it.name), overwrite = true) }
+        val database = VintedBoostDatabase.create(context, "screens.db")
+        val repo = ArticleRepository(database, LegacyInventoryImporter(context.getSharedPreferences("screens", Context.MODE_PRIVATE), database.articleDao()))
+        return runBlocking {
+            Data(repo.articles.first(), repo.sales.first(), repo.platformListings.first(), PurchaseRepository(database, null).orders.first(), PhotoStore(context))
+        }
+    }
+
+    private fun shot(name: String, dark: Boolean = false, data: Data, heightDp: Int = 915, content: @Composable () -> Unit) {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w412dp-h${heightDp}dp-xxhdpi")
+        val live = data.listings.filter { it.live }
+        compose.setContent {
+            VintedTheme(themeMode = if (dark) 2 else 1) {
+                CompositionLocalProvider(
+                    LocalPhotoSource provides { n, s -> data.photos.thumbnail(n, s) },
+                    LocalLivePlatforms provides live.groupBy({ it.articleId }, { it.platform }),
+                    LocalLiveListings provides live,
+                ) {
+                    Surface(color = MaterialTheme.colorScheme.background) { content() }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screens/$name.png")
+    }
+
+    private fun stock(data: Data, dark: Boolean, name: String) {
+        val overview = fr.vintedassistant.mobile.domain.StockLedger.build(data.orders, data.articles)
+        shot(name, dark = dark, data = data, heightDp = 2600) {
+            fr.vintedassistant.mobile.ui.screens.StockScreen(
+                articles = data.articles,
+                stock = overview,
+                message = null,
+                onDismissMessage = {},
+                modifier = Modifier,
+                actions = fr.vintedassistant.mobile.ui.screens.StockActions(
+                    openArticle = {}, openPurchases = {}, openVinted = {}, relaunch = { _, _ -> }, draftFromPurchase = {},
+                    link = { _, _ -> }, markReceived = {},
+                ),
+                sales = data.sales,
+            )
+        }
+    }
+
+    /** 6 décembre 2026, 13 h 10 à Paris : l'heure des captures envoyées ce jour-là. */
+    private val now = java.time.ZonedDateTime.of(2026, 12, 6, 13, 10, 0, 0, java.time.ZoneId.of("Europe/Paris")).toInstant().toEpochMilli()
+
+    private fun home(data: Data, dark: Boolean, name: String) {
+        val overview = fr.vintedassistant.mobile.domain.StockLedger.build(data.orders, data.articles)
+        val stats = fr.vintedassistant.mobile.domain.computeDashboard(
+            data.articles, data.sales, fr.vintedassistant.mobile.domain.DashboardSettings(0, 21, 10), now, listings = data.listings,
+        )
+        val board = fr.vintedassistant.mobile.domain.StockBoard.build(overview, data.sales)
+        val dues = data.sales.mapNotNull { fr.vintedassistant.mobile.domain.ShippingDeadline.due(it, now) }
+        val removals = fr.vintedassistant.mobile.domain.EbayBulk.removals(
+            data.articles, fr.vintedassistant.mobile.domain.MultiListing.withVinted(data.listings, data.articles), ebayAutomatic = true,
+        ).size
+        val stale = fr.vintedassistant.mobile.domain.StaleListings.find(data.articles, data.listings, now) { it.publishedAt }.size
+        val findings = fr.vintedassistant.mobile.domain.DataAudit.findings(data.articles, data.sales, overview, data.listings)
+            .filterNot { it.title.startsWith("Ventes sans date") }
+        val todo = fr.vintedassistant.mobile.ui.screens.HomeTodo(
+            toShip = data.sales.count { it.shippingStatus == fr.vintedassistant.mobile.domain.ShippingStatus.TO_SHIP },
+            urgent = dues.count { it.urgent }, late = dues.count { it.late }, firstDue = dues.minOfOrNull { it.lastDay },
+            toList = board.toList + board.drafts, removals = removals, stale = stale + stats.stagnant.size,
+            checks = findings.sumOf { it.lines.size },
+        )
+        shot(name, dark = dark, data = data, heightDp = 2900) {
+            fr.vintedassistant.mobile.ui.screens.DashboardScreen(
+                stats = stats, contributionRateBp = 0, message = null, onDismissMessage = {}, modifier = Modifier, onOpenArticle = {},
+                findings = findings, sales = data.sales, restock = fr.vintedassistant.mobile.domain.Restock.advise(overview, data.sales),
+                monthlyGoalEuros = 100, board = board, stock = overview, articles = data.articles, todo = todo, now = now,
+            )
+        }
+    }
+
+    @Test fun homeLight() = home(load(), false, "accueil")
+
+    @Test fun homeDark() = home(load(), true, "accueil-sombre")
+
+    @Test
+    fun compareEbay() {
+        val data = load()
+        val live = data.listings.filter { it.live }
+        org.robolectric.RuntimeEnvironment.setQualifiers("w412dp-h915dp-xxhdpi")
+        compose.setContent {
+            VintedTheme(themeMode = 1) {
+                CompositionLocalProvider(
+                    LocalPhotoSource provides { n, sz -> data.photos.thumbnail(n, sz) },
+                    LocalLivePlatforms provides live.groupBy({ it.articleId }, { it.platform }),
+                    LocalLiveListings provides live,
+                ) {
+                    fr.vintedassistant.mobile.ui.screens.PlatformCompareDialog(
+                        fr.vintedassistant.mobile.domain.SalePlatform.EBAY, data.articles,
+                        fr.vintedassistant.mobile.ui.screens.StockActions(
+                            openArticle = {}, openPurchases = {}, openVinted = {}, relaunch = { _, _ -> }, draftFromPurchase = {},
+                            link = { _, _ -> }, markReceived = {}, checkEbay = { _ -> },
+                        ),
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/screens/comparer-ebay.png")
+    }
+
+    /** Fiches en ligne sur plusieurs plateformes, avec les relevés Vinted (relevé du 6 décembre : pastille eBay en lettres verticales). */
+    @Test
+    fun stockRows() {
+        val data = load()
+        shot("fiches", data = data) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(7L, 4L, 2L, 57L, 56L).mapNotNull { id -> data.articles.firstOrNull { it.id == id } }.forEach { a -> ArticleRow(a) {} }
+            }
+        }
+    }
+
+    @Test fun stockLight() = stock(load(), false, "stock")
+
+    @Test fun stockDark() = stock(load(), true, "stock-sombre")
+}

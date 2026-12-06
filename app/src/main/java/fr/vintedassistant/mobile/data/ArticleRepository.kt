@@ -168,6 +168,20 @@ class ArticleRepository(
             .forEach { listingDao.upsert(it.copy(url = listingUrl, publishedAt = now)) }
     }
 
+    /**
+     * Commande eBay déjà enregistrée à la main (voir [fr.vintedassistant.mobile.domain.EbayCheck.manualSaleFor]) :
+     * la vente reçoit le repère de la commande, rien d'autre ne change. Vrai si la commande est déjà connue.
+     */
+    suspend fun adoptEbaySale(articleIds: Set<Long>, marker: String, orderedAt: Long, priceCents: Long): Boolean = db.withTransaction {
+        val all = saleDao.getAll()
+        if (all.any { it.notes.contains(marker) }) return@withTransaction true
+        val manual = fr.vintedassistant.mobile.domain.EbayCheck.manualSaleFor(all.map { it.toDomain() }, articleIds, orderedAt, priceCents)
+            ?: return@withTransaction false
+        val entity = all.first { it.id == manual.id }
+        saleDao.update(entity.copy(notes = listOf(entity.notes, marker).filter { it.isNotBlank() }.joinToString(" • ")))
+        true
+    }
+
     /** Vente eBay lue dans les commandes : enregistrée une seule fois (repère dans la note). Renvoie vrai si nouvelle. */
     suspend fun recordEbaySale(articleId: Long, priceCents: Long, buyer: String, marker: String, soldAt: Long): Boolean = db.withTransaction {
         if (saleDao.getAll().any { it.notes.contains(marker) }) return@withTransaction false

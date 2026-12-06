@@ -19,15 +19,18 @@ class VintedBoostApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        RepublishReminder.createChannel(this)
-        fr.vintedassistant.mobile.reminders.ShippingReminder.schedule(this)
-        fr.vintedassistant.mobile.reminders.AutoBackup.schedule(this)
-        watchWidget()
+        // Une tâche planifiée qui échoue (WorkManager indisponible, coffre illisible) ne doit jamais empêcher l'appli de s'ouvrir.
+        runCatching { RepublishReminder.createChannel(this) }
+        runCatching { fr.vintedassistant.mobile.reminders.ShippingReminder.schedule(this) }
+        runCatching { fr.vintedassistant.mobile.reminders.AutoBackup.schedule(this) }
+        runCatching { watchWidget() }
         // eBay : synchronisation régulière, et immédiate après une vente enregistrée ailleurs.
-        container.articleRepository.onSaleRecorded = { fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.now(this) }
-        if (container.ebay.vault.connected) {
-            fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.schedule(this)
-            fr.vintedassistant.mobile.data.ebay.EbayAutopilotWorker.schedule(this)
+        runCatching {
+            container.articleRepository.onSaleRecorded = { fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.now(this) }
+            if (container.ebay.vault.connected) {
+                fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.schedule(this)
+                fr.vintedassistant.mobile.data.ebay.EbayAutopilotWorker.schedule(this)
+            }
         }
     }
 
