@@ -8,7 +8,7 @@ import org.json.JSONObject
  */
 object EbayCheck {
     /** Ce qu'eBay dit d'une offre : publiée ou non, état de l'annonce, quantité proposée. */
-    data class State(val published: Boolean, val listingStatus: String, val available: Int?, val onHold: Boolean)
+    data class State(val published: Boolean, val listingStatus: String, val available: Int?, val onHold: Boolean, val priceCents: Long? = null)
 
     enum class Verdict(val label: String) {
         /** En ligne avec autant de pièces qu'Étal en a. */
@@ -32,6 +32,8 @@ object EbayCheck {
             listingStatus = listing?.optString("listingStatus").orEmpty(),
             available = if (offer.has("availableQuantity")) offer.optInt("availableQuantity") else null,
             onHold = listing?.optBoolean("listingOnHold") == true,
+            // Prix changé directement sur eBay (prix conseillés, relevé du 6 décembre) : Étal le reprend.
+            priceCents = offer.optJSONObject("pricingSummary")?.optJSONObject("price")?.optString("value")?.let { Money.parseEuros(it) },
         )
     }
 

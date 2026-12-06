@@ -35,6 +35,8 @@ class EbayCheckTest {
         // Quantité absente de la réponse : rien à comparer.
         assertEquals(EbayCheck.Verdict.OK, verdict(offer("PUBLISHED", "ACTIVE"), 3))
         assertNull(EbayCheck.state(null))
+        val repriced = offer("PUBLISHED", "ACTIVE", 1).put("pricingSummary", JSONObject().put("price", JSONObject().put("value", "9.69").put("currency", "EUR")))
+        assertEquals(969L, EbayCheck.state(repriced)!!.priceCents)
     }
 
     @Test

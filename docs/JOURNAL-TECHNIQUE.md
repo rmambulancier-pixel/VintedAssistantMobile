@@ -1217,3 +1217,7 @@ Choix validé avec l'utilisateur : une fiche par pièce reste le modèle (coût 
 - Envoi du suivi à eBay : inutile avec les bordereaux achetés sur eBay (eBay a déjà le numéro et le transmet à l'acheteur). Pas fait.
 
 Tests : `ListingHandoverTest` (2, dont le doublon eBay), `RepositoryTest` (+1).
+
+## 1.42.1 (6 décembre 2026) : prix changés sur eBay repris par Étal
+
+Relevé du 6 décembre : l'utilisateur applique les « prix conseillés » d'eBay directement sur eBay. Étal gardait l'ancien prix eBay : la comparaison l'affichait, et une baisse automatique serait partie de l'ancien prix (jusqu'à remonter le prix au-dessus de celui choisi sur eBay). Le contrôle des annonces lit maintenant `pricingSummary.price` et reprend le prix d'eBay pour toutes les pièces de l'annonce. Test : `EbayCheckTest` complété.

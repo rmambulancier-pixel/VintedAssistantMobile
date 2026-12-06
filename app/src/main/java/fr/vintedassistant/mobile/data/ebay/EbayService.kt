@@ -675,6 +675,7 @@ class EbayService(
         val live = repository.ebayRows().filter { it.live && it.externalId.isNotBlank() }
         val reviews = mutableListOf<EbayCheck.Review>()
         var errors = 0
+        var repriced = 0
         for ((offerId, group) in live.groupBy { it.externalId }) {
             val pieces = group.count { articles[it.articleId]?.let { a -> a.status != ArticleStatus.SOLD } == true }
             val offer = try {
@@ -689,6 +690,11 @@ class EbayService(
             }
             val state = EbayCheck.state(offer)
             val verdict = EbayCheck.verdict(state, pieces)
+            // Prix changé sur eBay : Étal prend le prix d'eBay (sinon une baisse automatique partirait de l'ancien prix).
+            state?.priceCents?.takeIf { p -> p > 0 && verdict != EbayCheck.Verdict.ENDED && group.any { it.priceCents != p } }?.let { p ->
+                group.forEach { repository.setListingPrice(it.articleId, "eBay", p) }
+                repriced++
+            }
             val sku = group.first().sku
             when (verdict) {
                 EbayCheck.Verdict.ENDED -> group.forEach { repository.removeFrom(it.articleId, "eBay") }
@@ -707,7 +713,7 @@ class EbayService(
         }
         lastReview = reviews
         vault.lastListingCheck = clock()
-        EbayCheck.report(reviews, errors)
+        EbayCheck.report(reviews, errors) + if (repriced > 0) " Prix changé sur eBay repris dans Étal : $repriced annonce(s)." else ""
     }
 
     /** Quantité eBay remontée au nombre de pièces qu'Étal a pour cette annonce (après « moins de pièces sur eBay »). */
