@@ -93,10 +93,13 @@ fun ActivityScreen(
     onHandled: (Long) -> Unit,
     onAllHandled: () -> Unit,
     onOpenArticle: (Long) -> Unit,
-    onAssist: (Long, Int) -> Unit,
+    /** Baisse conseillée aux personnes qui ont mis un favori (Réglages). */
+    priceDropPercent: Int = 10,
     onOpenSales: () -> Unit = {},
 ) {
     var pickForNotice by remember { mutableStateOf<Long?>(null) }
+    // Article choisi à la main pour un message, une offre ou un favori que la notification ne permettait pas de reconnaître.
+    var chosen by remember { mutableStateOf<Map<Long, Long>>(emptyMap()) }
     pickForNotice?.let { noticeId ->
         // Relevé du 6 décembre : liste dans l'ordre de création, la pièce vendue était loin en bas. Désormais : recherche,
         // pièces en ligne sur Vinted d'abord (la notification vient de Vinted), puis ordre alphabétique.
@@ -110,7 +113,7 @@ fun ActivityScreen(
             .sortedWith(compareBy<Article>({ if (it.status.inStock) 0 else 1 }, { if (onVintedFirst && it.vintedUrl.isNotBlank()) 0 else 1 }, { it.title.lowercase(Locale.FRANCE) }))
         AlertDialog(
             onDismissRequest = { pickForNotice = null },
-            title = { Text("Quel article est vendu ?") },
+            title = { Text(if (notice?.kind == VintedEventKind.SALE) "Quel article est vendu ?" else "Quel article ?") },
             text = {
                 Column {
                     androidx.compose.material3.OutlinedTextField(
@@ -120,7 +123,10 @@ fun ActivityScreen(
                     Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
                         if (choices.isEmpty()) Text(if (query.isBlank()) "Aucun article en stock." else "Aucune pièce en stock ne correspond.")
                         choices.forEach { a ->
-                            TextButton(onClick = { pickForNotice = null; onHandled(noticeId); onOpenArticle(a.id) }) {
+                            TextButton(onClick = {
+                                pickForNotice = null
+                                if (notice?.kind == VintedEventKind.SALE) { onHandled(noticeId); onOpenArticle(a.id) } else chosen = chosen + (noticeId to a.id)
+                            }) {
                                 Text("${a.title} • ${Money.formatEuros(a.priceCents)}" + (if (a.vintedUrl.isNotBlank()) " • sur Vinted" else "") +
                                     (if (!a.status.inStock) " • ${a.status.label}" else ""))
                             }
@@ -183,7 +189,9 @@ fun ActivityScreen(
             }
         }
         items(notices, key = { it.id }) { notice ->
-            val article = notice.articleId?.let { byId[it] }
+            val article = (notice.articleId ?: chosen[notice.id])?.let { byId[it] }
+            // Message, offre, favori : la réponse est prête dans la carte, à copier ; rien n'est envoyé à ta place.
+            val prepared = article?.let { fr.vintedassistant.mobile.domain.QuickReply.prepare(notice.kind, notice.title, notice.text, it, priceDropPercent) }
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -196,10 +204,26 @@ fun ActivityScreen(
                     }
                     if (notice.title.isNotBlank()) Text(notice.title, style = MaterialTheme.typography.titleSmall)
                     if (notice.text.isNotBlank()) Text(notice.text, style = MaterialTheme.typography.bodyMedium)
-                    article?.let { Text("Article reconnu : ${it.title} (${Money.formatEuros(it.priceCents)})", style = MaterialTheme.typography.bodySmall) }
+                    article?.let { Text("Article : ${it.title} (${Money.formatEuros(it.priceCents)})", style = MaterialTheme.typography.bodySmall) }
+                    prepared?.let { p ->
+                        androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f), shape = MaterialTheme.shapes.small) {
+                            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(p.heading, style = MaterialTheme.typography.titleSmall)
+                                Text(p.message, style = MaterialTheme.typography.bodyMedium)
+                                Button(onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Réponse", p.message))
+                                    onHandled(notice.id)
+                                    if (notice.platform == "Vinted") openVinted(context, article.vintedUrl) else openSellerApp(context, notice.platform)
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Copier et ouvrir ${notice.platform.substringBefore(' ')}") }
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (article == null && notice.kind == VintedEventKind.SALE) {
-                            TextButton(onClick = { pickForNotice = notice.id }) { Text("Choisir l'article vendu") }
+                        if (article == null && notice.kind in setOf(VintedEventKind.SALE, VintedEventKind.MESSAGE, VintedEventKind.OFFER, VintedEventKind.FAVORITE)) {
+                            TextButton(onClick = { pickForNotice = notice.id }) {
+                                Text(if (notice.kind == VintedEventKind.SALE) "Choisir l'article vendu" else "Choisir l'article")
+                            }
                         }
                         if (notice.kind == VintedEventKind.SHIPPING) {
                             TextButton(onClick = { onHandled(notice.id); onOpenSales() }) { Text("Ventes à expédier") }
@@ -208,10 +232,7 @@ fun ActivityScreen(
                             when (notice.kind) {
                                 VintedEventKind.SHIPPING -> {}
                                 VintedEventKind.SALE -> TextButton(onClick = { onHandled(notice.id); onOpenArticle(article.id) }) { Text("Enregistrer la vente") }
-                                VintedEventKind.OFFER -> TextButton(onClick = { onHandled(notice.id); onAssist(article.id, 1) }) { Text("Conseil d'offre") }
-                                VintedEventKind.MESSAGE -> TextButton(onClick = { onHandled(notice.id); onAssist(article.id, 0) }) { Text("Préparer la réponse") }
-                                VintedEventKind.FAVORITE -> TextButton(onClick = { onHandled(notice.id); onAssist(article.id, 2) }) { Text("Message favori") }
-                                VintedEventKind.OTHER -> TextButton(onClick = { onHandled(notice.id); onOpenArticle(article.id) }) { Text("Fiche") }
+                                else -> TextButton(onClick = { onHandled(notice.id); onOpenArticle(article.id) }) { Text("Fiche") }
                             }
                         }
                         TextButton(onClick = {

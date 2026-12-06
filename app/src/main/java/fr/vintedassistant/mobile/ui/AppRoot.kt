@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
@@ -50,7 +49,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import fr.vintedassistant.mobile.ui.editor.ArticleEditorScreen
 import fr.vintedassistant.mobile.ui.screens.ActivityScreen
-import fr.vintedassistant.mobile.ui.screens.AssistantScreen
 import fr.vintedassistant.mobile.ui.screens.DashboardScreen
 import fr.vintedassistant.mobile.ui.screens.ExpressScreen
 import fr.vintedassistant.mobile.ui.screens.RepublishScreen
@@ -67,7 +65,6 @@ enum class Tab(val label: String, val icon: ImageVector) {
     STOCK("Stock", Icons.AutoMirrored.Filled.List),
     REPUBLISH("Republier", Icons.Filled.Refresh),
     SALES("Ventes", Icons.Filled.ShoppingCart),
-    ASSISTANT("Assistant", Icons.Filled.Face),
 }
 
 const val EXTRA_SHORTCUT = "etal_shortcut"
@@ -96,8 +93,6 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     var editorId by rememberSaveable { mutableLongStateOf(-1L) }
     var editorSession by rememberSaveable { mutableIntStateOf(0) }
     var overlayIndex by rememberSaveable { mutableIntStateOf(Overlay.NONE.ordinal) }
-    var assistantArticle by rememberSaveable { mutableStateOf<Long?>(null) }
-    var assistantTab by rememberSaveable { mutableIntStateOf(0) }
     var vintedArticle by rememberSaveable { mutableStateOf<Long?>(null) }
     // Republication en série : fiches à republier l'une après l'autre dans Vinted intégré.
     var vintedQueue by rememberSaveable { mutableStateOf<ArrayList<Long>>(ArrayList()) }
@@ -220,7 +215,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.VINTED && overlay != Overlay.SUPPLIER && overlay != Overlay.LEBONCOIN) {
         close()
     }
-    val tab = Tab.entries[tabIndex]
+    val tab = Tab.entries.getOrElse(tabIndex) { Tab.HOME }
     val unread = notices.count { !it.handled }
     var supplierUrl by remember { mutableStateOf<String?>(null) }
     // Contrôle de cohérence : refait à chaque changement des fiches, ventes ou achats. Les points jugés corrects
@@ -282,7 +277,6 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                             selected = t == tab,
                             onClick = {
                                 tabIndex = t.ordinal
-                                if (t == Tab.ASSISTANT) { assistantArticle = null; assistantTab = 0 }
                                 vm.refreshClock()
                             },
                             icon = {
@@ -326,12 +320,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 onAllHandled = vm::markAllNoticesHandled,
                 onOpenArticle = { close(); openEditor(it) },
                 onOpenSales = { tabIndex = Tab.SALES.ordinal; close() },
-                onAssist = { id, subTab ->
-                    assistantArticle = id
-                    assistantTab = subTab
-                    tabIndex = Tab.ASSISTANT.ordinal
-                    close()
-                },
+                priceDropPercent = settings.priceDropPercent,
             )
             Overlay.PURCHASES -> PurchasesScreen(
                 articles = articles,
@@ -499,14 +488,6 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     onDismissMessage = vm::dismissMessage,
                     requestedFilter = salesFilter,
                     onFilterConsumed = { salesFilter = null },
-                )
-                Tab.ASSISTANT -> AssistantScreen(
-                    articles = articles,
-                    aiEnabled = settings.aiEnabled,
-                    priceDropPercent = settings.priceDropPercent,
-                    modifier = modifier,
-                    initialArticleId = assistantArticle,
-                    initialTab = assistantTab,
                 )
             }
         }

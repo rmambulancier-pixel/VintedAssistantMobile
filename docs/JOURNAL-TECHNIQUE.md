@@ -1225,3 +1225,11 @@ Relevé du 6 décembre : l'utilisateur applique les « prix conseillés » d'eBa
 ## 1.42.2 (6 décembre 2026) : « Banque » ne reste plus dans « À faire » pour un écart de change
 
 Relevé du 6 décembre : « Banque, 1 écart » permanent sur l'accueil pour la commande Nihaojewelry du 10 novembre (34,03 € dans Étal, 33,49 € débités : change et frais). Rien à faire de ce côté. `MoneyPilotExchange.Bilan.notables` : seuls les écarts d'au moins 1 € et 3 % de la commande comptent dans « À faire » ; les autres restent visibles dans le détail.
+
+## 1.43.0 (6 décembre 2026) : plus d'onglet Assistant, la réponse arrive avec la notification
+
+Retour de l'utilisateur : l'onglet Assistant ne servait à rien (choisir l'article à la main, copier, ouvrir Vinted, coller). Choix validé : le retirer, et préparer la réponse là où le message arrive.
+
+- Barre du bas : Accueil, Stock, Republier, Ventes. `AssistantScreen` supprimé ; un onglet mémorisé hors liste revient à l'Accueil.
+- Activité des plateformes (la cloche) : pour un message, une offre ou un favori dont l'article est reconnu, la carte montre la réponse préparée (`QuickReply` : réponse au message, contre-offre calculée sur le prix plancher, message aux favoris) et « Copier et ouvrir Vinted ». Article non reconnu : « Choisir l'article », puis la réponse s'affiche.
+- Rien n'est envoyé à la place de l'utilisateur.
