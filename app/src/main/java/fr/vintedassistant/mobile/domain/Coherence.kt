@@ -9,9 +9,13 @@ package fr.vintedassistant.mobile.domain
  *   (bracelet ange argenté, 19 novembre) ;
  * - **coloris contradictoire** : le titre de la fiche annonce un métal ou une couleur que la ligne d'achat n'a
  *   pas (« rose poudré et or » sur une ligne « Argent + Rose »).
+ * Et, depuis le 6 décembre :
+ * - **même vente enregistrée deux fois** : même plateforme, même acheteur, même jour (bracelet ange doré, mushu42) ;
+ * - **lot mélangé** : dans un même lot d'achat, des fiches disent « doré » et d'autres « argenté » (lots ange
+ *   XLJ459 et XLY459, fiches au mauvais lot) : le stock de chaque lot est faux.
  */
 object Coherence {
-    enum class Kind { DUPLICATE_PIECE, DUPLICATE_SALE, VARIANT_MISMATCH }
+    enum class Kind { DUPLICATE_PIECE, DUPLICATE_SALE, VARIANT_MISMATCH, MIXED_LOT }
 
     data class Issue(
         val kind: Kind,
@@ -20,15 +24,17 @@ object Coherence {
         val articleId: Long?,
         /** DUPLICATE_PIECE : brouillon qui tient la pièce ; DUPLICATE_SALE : vente à supprimer. */
         val otherId: Long?,
-        /** DUPLICATE_PIECE : ligne d'achat à récupérer. */
+        /** DUPLICATE_PIECE : ligne d'achat à récupérer ; MIXED_LOT : lot où la fiche irait. */
         val itemId: Long? = null,
+        /** DUPLICATE_SALE : l'autre vente de la paire (l'utilisateur choisit celle à supprimer). */
+        val pairId: Long? = null,
     ) {
         /** Clé stable, pour qu'un point jugé correct par l'utilisateur ne revienne plus. */
         val key: String get() = "${kind.name}:$articleId:${otherId ?: itemId ?: 0}"
     }
 
-    /** Ligne d'achat : identifiant et nom du fournisseur (avec le coloris entre parenthèses). */
-    data class Line(val itemId: Long, val name: String)
+    /** Ligne d'achat : identifiant, nom du fournisseur (avec le coloris entre parenthèses), pièces reçues sans fiche. */
+    data class Line(val itemId: Long, val name: String, val remaining: Int = 0)
 
     private val METALS = listOf("dore" to "or", "or" to "or", "argente" to "argent", "argent" to "argent")
     private val COLORS = listOf("rose", "vert", "bleu", "noir", "blanc", "rouge", "violet")
@@ -42,6 +48,9 @@ object Coherence {
         val colors = COLORS.filter { c -> w.any { it == c || it == c + "s" || it == c + "e" || it == c + "es" } }.toSet()
         return metals to colors
     }
+
+    /** Le métal que dit un titre : « or » (doré, plaqué or) ou « argent », null s'il n'en dit aucun ou les deux. */
+    fun metalOf(text: String): String? = tones(text).first.singleOrNull()
 
     /** Coloris d'une ligne fournisseur : le texte entre les dernières parenthèses (« Argent + Rose »). */
     fun variantOf(lineName: String): String = Regex("""\(([^()]*)\)\s*$""").find(lineName)?.groupValues?.get(1).orEmpty()
@@ -102,6 +111,24 @@ object Coherence {
             )
         }
 
+        // 2 bis. Même vente enregistrée deux fois (6 décembre, mushu42 : deux bracelets ange pour une seule vente).
+        val byBuyer = counted.filter { it.buyer.isNotBlank() }.groupBy { SalePlatform.of(it.platform) to it.buyer.trim().lowercase() }
+        for ((_, list) in byBuyer) {
+            val sorted = list.sortedBy { it.id }
+            for (i in sorted.indices) for (j in i + 1 until sorted.size) {
+                val a = sorted[i]; val b = sorted[j]
+                if (a.id in seen || b.id in seen || !SaleRules.lookDuplicate(a, b)) continue
+                seen += a.id; seen += b.id
+                out += Issue(
+                    Kind.DUPLICATE_SALE,
+                    "Deux ventes à ${b.buyer.trim()} sur ${SalePlatform.of(b.platform).label} à moins de deux jours d'écart : « ${a.title.take(45)} » " +
+                        "(${Money.formatEuros(a.salePriceCents)}) et « ${b.title.take(45)} » (${Money.formatEuros(b.salePriceCents)}). " +
+                        "Une seule vente reçue : supprime celle qui est en trop, sa pièce revient en stock. Un lot de deux pièces : garde les deux.",
+                    b.articleId, b.id, pairId = a.id,
+                )
+            }
+        }
+
         // 3. Coloris contradictoire entre le titre et la ligne d'achat (fiches encore en stock).
         for (a in articles.filter { it.status.inStock && it.purchaseItemId != null }) {
             val line = lineOf[a.purchaseItemId] ?: continue
@@ -111,6 +138,51 @@ object Coherence {
                     "« ${a.title.take(60)} » : le titre et la commande ne disent pas le même coloris " +
                         "(commande : « ${variantOf(line.name)} »). Regarde le bijou, puis touche « Corriger ».",
                     a.id, null, a.purchaseItemId,
+                )
+            }
+        }
+        // 4. Lot mélangé : des fiches « dorées » et « argentées » dans le même lot d'achat.
+        val byLot = articles.filter { it.purchaseItemId != null && it.status != ArticleStatus.WITHDRAWN }.groupBy { it.purchaseItemId!! }
+        val metalCount = byLot.mapValues { (_, l) -> l.mapNotNull { metalOf(it.title) }.groupingBy { it }.eachCount() }
+        val pairs = HashSet<Set<Long>>()
+        for ((itemId, list) in byLot) {
+            val counts = metalCount[itemId].orEmpty()
+            if (counts.size < 2) continue
+            val line = lineOf[itemId]
+            val lineMetal = line?.let { metalOf(variantOf(it.name)) }
+            val top = counts.values.maxOrNull() ?: 0
+            val main = lineMetal ?: counts.entries.singleOrNull { it.value == top }?.key
+            val siblings = lines.filter { it.itemId != itemId && line != null && StockLedger.similarity(it.name, line.name) >= 0.8 }
+            if (main == null) {
+                // Autant de l'un que de l'autre : impossible de dire laquelle est au mauvais lot.
+                out += Issue(
+                    Kind.MIXED_LOT,
+                    "Lot mélangé : ${list.joinToString { "« ${it.title.take(35)} »" }} sont dans le même lot d'achat, mais disent doré et argenté. " +
+                        "Regarde le code NH… sur le sachet de chaque pièce, puis corrige le titre ou le lot.",
+                    list.first().id, null, null,
+                )
+                continue
+            }
+            for (a in list) {
+                val m = metalOf(a.title) ?: continue
+                if (m == main) continue
+                // Lot voisin du même bijou (nom fournisseur proche, fiches au titre proche) où ce métal domine,
+                // sinon qui a des pièces sans fiche. Les noms fournisseur génériques (« Bracelet en acier… ») ne suffisent pas.
+                val sameJewel = { x: Article -> StockLedger.similarity(x.title, a.title) >= 0.6 }
+                val home = siblings.firstOrNull { s ->
+                    val c = metalCount[s.itemId].orEmpty()
+                    (c[m] ?: 0) > 0 && (c[m] ?: 0) >= (c.values.maxOrNull() ?: 0) && byLot[s.itemId].orEmpty().any(sameJewel)
+                } ?: siblings.firstOrNull { it.remaining > 0 && byLot[it.itemId].orEmpty().any(sameJewel) }
+                val partner = home?.let { h -> byLot[h.itemId].orEmpty().firstOrNull { metalOf(it.title) == main && sameJewel(it) } }
+                if (partner != null && !pairs.add(setOf(a.id, partner.id))) continue
+                val word = { x: String -> if (x == "or") "doré" else "argenté" }
+                out += Issue(
+                    Kind.MIXED_LOT,
+                    "Lot mélangé : « ${a.title.take(45)} » dit ${word(m)}, alors que les autres pièces de son lot disent ${word(main)}." +
+                        (if (partner != null) " « ${partner.title.take(45)} » est dans le cas inverse : leurs lots sont sans doute inversés."
+                        else if (home != null) " Le lot voisin du même bijou (${home.remaining} pièce(s) sans fiche) est sans doute le sien."
+                        else "") + " Vérifie le code NH… sur le sachet.",
+                    a.id, partner?.id, home?.itemId,
                 )
             }
         }

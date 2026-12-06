@@ -27,11 +27,13 @@ data class StockBoard(
     val onSaleValueCents: Long,
     val restockCostCents: Long,
     val orders: List<Arrival>,
+    /** Pièces vendues dont le colis s'est perdu en route : sorties du stock, à part des ventes terminées. */
+    val lostParcels: Int = 0,
 ) {
     /** Pièces en main : tout ce qui est physiquement chez l'utilisateur. */
     val inHand: Int get() = toList + drafts + online + reserved + toShip
     val sold: Int get() = toShip + shipping + done
-    val total: Int get() = inHand + restocking + shipping + done + withdrawn
+    val total: Int get() = inHand + restocking + shipping + done + withdrawn + lostParcels
 
     /** Commande fournisseur attendue. */
     data class Arrival(val orderRef: String, val orderedAt: Long, val pieces: Int, val costCents: Long, val eta: LocalDate?, val etaText: String)
@@ -41,11 +43,12 @@ data class StockBoard(
             val saleOf = sales.filter { it.articleId != null && it.shippingStatus != ShippingStatus.CANCELLED }
                 .groupBy { it.articleId!! }.mapValues { (_, l) -> l.maxByOrNull { it.soldAt }!! }
             val all = stock.products.flatMap { it.articles } + stock.unlinked
-            var toShip = 0; var shipping = 0; var done = 0
+            var toShip = 0; var shipping = 0; var done = 0; var lost = 0
             all.filter { it.status == ArticleStatus.SOLD }.forEach { a ->
                 when (saleOf[a.id]?.shippingStatus) {
                     ShippingStatus.TO_SHIP -> toShip++
                     ShippingStatus.SHIPPED -> shipping++
+                    ShippingStatus.LOST -> lost++
                     else -> done++
                 }
             }
@@ -71,6 +74,7 @@ data class StockBoard(
                 onSaleValueCents = all.filter { it.status == ArticleStatus.ONLINE || it.status == ArticleStatus.RESERVED }.sumOf { it.priceCents },
                 restockCostCents = stock.inTransitValueCents,
                 orders = arrivals,
+                lostParcels = lost,
             )
         }
 

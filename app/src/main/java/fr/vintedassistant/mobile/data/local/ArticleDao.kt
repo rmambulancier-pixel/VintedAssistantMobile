@@ -98,6 +98,10 @@ interface SaleDao {
     @Query("UPDATE sales SET cost_cents = :costCents WHERE article_id = :articleId AND (date_known = 0 OR cost_cents = 0)")
     suspend fun syncCostForImported(articleId: Long, costCents: Long): Int
 
+    /** Correction de lot : le coût des ventes de la pièce devient celui de son vrai lot. */
+    @Query("UPDATE sales SET cost_cents = :costCents WHERE article_id = :articleId")
+    suspend fun syncCost(articleId: Long, costCents: Long): Int
+
     @Query("UPDATE sales SET article_id = NULL WHERE article_id = :articleId")
     suspend fun detachArticle(articleId: Long): Int
 }

@@ -1090,3 +1090,53 @@ Constat : vente Vinted du bracelet Ange gardien doré ; dans « Quel article est
 - Champ de recherche (accents ignorés, tous les mots).
 - Ordre : pièces en stock d'abord, puis, pour une notification Vinted, celles en ligne sur Vinted, puis ordre alphabétique. Mention « sur Vinted ».
 - Une recherche montre aussi les pièces hors stock (déjà vendue, retirée), avec leur état : une vente déjà notée se voit.
+
+## 1.40.0 (6 décembre 2026) : ventes annulées, doublons, mauvaises pièces, colis perdus, lots mélangés
+
+Demande : corriger les ventes annulées ou les erreurs de lot, et un stock juste sur toutes les pages (ventes en cours, annulations, expédiées, pertes).
+
+Constats (écran Ventes du 6 décembre, données du 4 décembre) :
+- deux ventes « Ange gardien doré » à mushu42 le même jour pour une seule vente reçue (coûts 0,61 € et 0,77 € : une fiche de chaque lot) ;
+- lots ange XLJ459 et XLY459 mélangés : une fiche « argenté » dans le lot dont les autres pièces disent doré, une fiche « doré » dans l'autre ;
+- 27 ventes « Expédiée », dont certaines déposées le 5 novembre : « 28 colis en route » sur l'Accueil ;
+- règles du dépôt :
+  - `deleteSale` laissait la fiche « Vendu » : la pièce disparaissait du stock ;
+  - rétablir une vente annulée ne repassait pas la fiche « Vendu » ;
+  - `moveSale` remettait l'ancienne fiche en brouillon même encore en ligne, sans rouvrir son annonce ;
+  - aucun écran pour supprimer une vente, changer sa pièce ou corriger son prix (la note « à corriger si une offre a été acceptée » ne menait nulle part).
+
+Règles (`ArticleRepository`) :
+- `releasePiece` : une vente qui ne tient plus sa pièce (annulée, supprimée, déplacée) la rend au stock. L'annonce de la plateforme de la vente est rouverte, la fiche passe « En ligne » s'il lui reste une annonce, sinon « Brouillon ». Rien ne change si une autre vente comptée tient encore la pièce.
+- `takePiece` : une vente qui reprend une pièce (rétablie, déplacée) exige qu'elle soit libre. Une pièce revendue entre-temps : refus expliqué.
+- `setShippingStatus` gère l'annulation et le rétablissement.
+- `deleteSale` rend la pièce et efface le bordereau.
+- `moveSale` : la nouvelle pièce passe « Vendu » avec son coût, l'ancienne revient (à l'import, l'annonce n'est pas rouverte : l'import sait ce qui est en ligne).
+- `moveSaleToLot` : la bonne pièce n'a pas de fiche ; une fiche est créée dans son lot, au titre de l'annonce vendue.
+- `markLost` (nouvel état « Colis perdu ») : la pièce reste sortie et la vente compte pour ce qui a été touché ; le prix d'origine est gardé dans la note.
+- `updateSale` : prix, frais, acheteur.
+- `settleDeliveries` : une vente « Expédiée » sans nouvelle 10 jours après le dépôt passe « Livrée », avec une note. Fait au démarrage et au rappel quotidien. `shippedAt` remonte maintenant dans `Sale`.
+- Erreur de lot : `swapLinks`, et `link` quand une pièce vendue change de lot, donnent à ses ventes le coût du vrai lot (`syncCost`).
+
+Contrôle de cohérence (`Coherence`, `SaleRules`) :
+- même vente enregistrée deux fois : même plateforme, même acheteur, moins de 2 jours d'écart, même prix ou bijou proche. L'utilisateur compare les deux et supprime l'une, ou garde les deux (vrai lot) ;
+- lot mélangé : un même lot d'achat a des fiches « doré » et « argenté ». Étal propose d'échanger les lots avec la fiche inverse du lot voisin du même bijou, ou de passer la fiche dans le lot voisin s'il a des pièces libres. Sans majorité, il demande de regarder le code NH… du sachet.
+
+Pages :
+- Ventes :
+  - filtres À expédier, En route, Livrées, Annulées, Colis perdus, À corriger ;
+  - bouton « Corriger » : état du colis, prix/frais/acheteur, « Ce n'est pas la bonne pièce » (fiches en stock et pièces sans fiche, avec le code du lot), vente annulée ou article retourné, colis perdu, rétablir, supprimer ;
+  - chaque correction dit avant de partir ce que devient la pièce, et après ce qui a été fait.
+- Stock :
+  - lignes « Colis à préparer », « En route », « Terminées », « Colis perdus » ouvrent la liste des ventes ;
+  - contrôle de cohérence avec doublons et lots mélangés.
+- Registre : état « Vendue, colis perdu » (groupe « Manquantes ou perdues »).
+- Tableau du stock : colis perdus à part.
+- Fiche vendue : sa vente et où la corriger.
+- Rapport : ventes par état ; « Vendu sans vente » ne compte que les ventes comptées.
+
+Tests :
+- `SaleRulesTest` (3) ;
+- `CoherenceTest` (+4) ;
+- `RepositoryTest` (+4, 2 complétés).
+
+Rien n'a encore tourné sur les vraies données.

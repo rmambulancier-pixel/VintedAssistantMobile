@@ -24,7 +24,8 @@ object DataAudit {
                 dup.map { (id, list) -> "annonce $id : fiches ${list.joinToString { "#${it.id} « ${it.title.take(50)} » (${it.status.label})" }}" },
             )
         }
-        val soldWithoutSale = articles.filter { it.status == ArticleStatus.SOLD && sales.none { s -> s.articleId == it.id } }
+        // Une vente annulée ne tient plus la pièce : une fiche « Vendu » sans vente comptée est une erreur.
+        val soldWithoutSale = articles.filter { it.status == ArticleStatus.SOLD && sales.none { s -> s.articleId == it.id && s.counted } }
         if (soldWithoutSale.isNotEmpty()) {
             out += Finding("Fiches « Vendu » sans vente enregistrée", soldWithoutSale.map { "#${it.id} « ${it.title.take(60)} »" })
         }
@@ -90,6 +91,7 @@ object DataAudit {
         appendLine()
         val dated = sales.filter { it.dateKnown }
         appendLine("VENTES (${sales.size}) : ${Money.formatEuros(sales.sumOf { it.salePriceCents })}")
+        ShippingStatus.entries.forEach { st -> sales.count { it.shippingStatus == st }.takeIf { it > 0 }?.let { appendLine("- ${st.label.lowercase()} : $it") } }
         appendLine("- datées : ${dated.size}, sans date : ${sales.size - dated.size}")
         dated.groupBy { Instant.ofEpochMilli(it.soldAt).atZone(zone).toLocalDate().withDayOfMonth(1) }.toSortedMap().forEach { (month, list) ->
             appendLine("- ${month.year}-${month.monthValue.toString().padStart(2, '0')} : ${list.size} vente(s), ${Money.formatEuros(list.sumOf { it.salePriceCents })}")

@@ -234,4 +234,5 @@ fun SaleEntity.toDomain() = Sale(
     platform = platform,
     payment = payment,
     packagingCents = packagingCents,
+    shippedAt = shippedAt,
 )

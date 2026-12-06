@@ -7,7 +7,10 @@ enum class ShippingStatus(val label: String) {
     TO_SHIP("À expédier"),
     SHIPPED("Expédiée"),
     DELIVERED("Livrée"),
-    CANCELLED("Annulée");
+    /** Vente annulée ou article retourné : ne compte plus, la pièce revient en stock. */
+    CANCELLED("Annulée"),
+    /** Colis perdu en route : la pièce ne revient pas ; la vente compte pour ce qui a été réellement touché. */
+    LOST("Colis perdu");
 
     companion object {
         fun fromLabel(label: String): ShippingStatus = entries.firstOrNull { it.label == label } ?: TO_SHIP
@@ -56,10 +59,38 @@ data class Sale(
     val payment: String = "",
     /** Emballage parti dans le colis (pochette…), au prix de revient. */
     val packagingCents: Long = 0,
+    /** Date du dépôt du colis (« Colis déposé : expédiée »), null si inconnue. */
+    val shippedAt: Long? = null,
 ) {
     val counted: Boolean get() = shippingStatus != ShippingStatus.CANCELLED
     val paymentLabel: String get() = payment.ifBlank { SalePlatform.of(platform).payment }
     val onVinted: Boolean get() = SalePlatform.of(platform) == SalePlatform.VINTED
+}
+
+/** Règles de suivi des ventes, partagées par toutes les pages (ventes, stock, registre, tableau de bord). */
+object SaleRules {
+    /**
+     * Jours après le dépôt du colis au-delà desquels une vente « Expédiée » passe « Livrée » d'office : sans quoi
+     * les colis livrés depuis longtemps restent « en route » (28 colis le 6 décembre, certains déposés le 5 novembre).
+     * Un colis qui n'est jamais arrivé se signale avec « Colis perdu ».
+     */
+    const val PRESUMED_DELIVERED_DAYS = 10
+
+    fun presumedDelivered(s: Sale, now: Long): Boolean =
+        s.shippingStatus == ShippingStatus.SHIPPED && now - (s.shippedAt ?: s.soldAt) >= PRESUMED_DELIVERED_DAYS * DAY_MS
+
+    /**
+     * Deux ventes qui sont sans doute la même vente enregistrée deux fois : même plateforme, même acheteur,
+     * à moins de deux jours d'écart, même prix ou bijou proche. Un vrai lot (deux pièces achetées ensemble)
+     * y ressemble aussi : c'est l'utilisateur qui tranche.
+     */
+    fun lookDuplicate(a: Sale, b: Sale): Boolean {
+        if (a.id == b.id || !a.counted || !b.counted) return false
+        if (a.buyer.isBlank() || !a.buyer.trim().equals(b.buyer.trim(), ignoreCase = true)) return false
+        if (SalePlatform.of(a.platform) != SalePlatform.of(b.platform)) return false
+        if (kotlin.math.abs(a.soldAt - b.soldAt) > 2 * DAY_MS) return false
+        return a.salePriceCents == b.salePriceCents || StockLedger.similarity(a.title, b.title) >= 0.6
+    }
 }
 
 /** Calculs financiers. Taux exprimés en points de base : 1230 = 12,30 %. */

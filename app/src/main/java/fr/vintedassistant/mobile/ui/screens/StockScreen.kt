@@ -111,6 +111,10 @@ class StockActions(
     val openSheet: (String) -> Unit = {},
     /** Pièces sans fiche d'un bijou déjà sur eBay : une fiche par pièce, ajoutées à l'annonce [sku]. */
     val addToEbay: (templateId: Long, itemIds: List<Long>, sku: String) -> Unit = { _, _, _ -> },
+    /** Corrections de vente (vente en double…), les mêmes que sur l'écran Ventes. */
+    val saleActions: SaleActions = SaleActions(),
+    /** Ouvre l'écran Ventes sur une liste (colis à préparer, en route, perdus…). */
+    val openSales: (SalesFilter) -> Unit = {},
 )
 
 @Composable
@@ -126,6 +130,7 @@ fun StockScreen(
 ) {
     var view by rememberSaveable { mutableStateOf(StockView.ONLINE) }
     var confirmSale by remember { mutableStateOf<fr.vintedassistant.mobile.domain.Coherence.Issue?>(null) }
+    var mixedLot by remember { mutableStateOf<fr.vintedassistant.mobile.domain.Coherence.Issue?>(null) }
     var fixVariant by remember { mutableStateOf<fr.vintedassistant.mobile.domain.Coherence.Issue?>(null) }
     var modelFilter by remember { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -247,12 +252,24 @@ fun StockScreen(
         )
     }
     confirmSale?.let { issue ->
-        AlertDialog(
+        if (issue.pairId != null) {
+            DuplicateSaleDialog(issue, sales, articles.orEmpty(), stock, actions.saleActions, onDismiss = { confirmSale = null })
+        } else AlertDialog(
             onDismissRequest = { confirmSale = null },
             title = { Text("Supprimer la vente en double ?") },
-            text = { Text(issue.text + "\n\nLa vente la plus ancienne est gardée ; celle créée à l'import est supprimée.") },
+            text = { Text(issue.text + "\n\nLa vente la plus ancienne est gardée ; celle créée à l'import est supprimée. Sa pièce revient en stock si aucune autre vente ne la tient.") },
             confirmButton = { TextButton(onClick = { issue.otherId?.let(actions.deleteSale); confirmSale = null }) { Text("Supprimer") } },
             dismissButton = { TextButton(onClick = { confirmSale = null }) { Text("Annuler") } },
+        )
+    }
+    mixedLot?.let { issue ->
+        MixedLotDialog(
+            issue, articles.orEmpty(), stock,
+            onSwap = { a, b -> actions.swap(a, b) },
+            onLink = { a, lot -> actions.link(a, lot) },
+            onOpen = { id -> actions.openArticle(id) },
+            onIgnore = { actions.ignoreIssue(issue.key) },
+            onDismiss = { mixedLot = null },
         )
     }
 
@@ -279,6 +296,7 @@ fun StockScreen(
                         }
                         fr.vintedassistant.mobile.domain.Coherence.Kind.DUPLICATE_SALE -> confirmSale = issue
                         fr.vintedassistant.mobile.domain.Coherence.Kind.VARIANT_MISMATCH -> fixVariant = issue
+                        fr.vintedassistant.mobile.domain.Coherence.Kind.MIXED_LOT -> mixedLot = issue
                     }
                 })
             }
@@ -300,7 +318,7 @@ fun StockScreen(
             item { CircularProgressIndicator() }
             return@LazyColumn
         }
-        item { StockSummary(stock, articles, sales, onPick = { view = it; jump++ }) }
+        item { StockSummary(stock, articles, sales, onPick = { view = it; jump++ }, onSales = actions.openSales) }
         item {
             val sheets = remember(stock, sales) { fr.vintedassistant.mobile.domain.StockRegister.build(stock, sales) }
             val toFix = sheets.count { it.issues.isNotEmpty() || !it.balanced }
@@ -445,7 +463,7 @@ fun StockScreen(
 
 /** Bilan pièce par pièce, en blocs qui ne se recouvrent pas : chez moi, en réassort, en route, terminées. */
 @Composable
-private fun StockSummary(stock: StockOverview, articles: List<Article>, sales: List<Sale>, onPick: (StockView) -> Unit = {}) {
+private fun StockSummary(stock: StockOverview, articles: List<Article>, sales: List<Sale>, onPick: (StockView) -> Unit = {}, onSales: (SalesFilter) -> Unit = {}) {
     val today = remember { java.time.LocalDate.now() }
     val board = remember(stock, sales) { StockBoard.build(stock, sales, today) }
     val orderDate = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE) }
@@ -496,7 +514,7 @@ private fun StockSummary(stock: StockOverview, articles: List<Article>, sales: L
                     }
                 }
                 if (board.reserved > 0) SummaryLine("Réservées", board.reserved, onClick = { onPick(StockView.RESERVED) })
-                SummaryLine("Vendues, colis à préparer", board.toShip, highlight = board.toShip > 0, warn = true)
+                SummaryLine("Vendues, colis à préparer", board.toShip, highlight = board.toShip > 0, warn = true, onClick = { onSales(SalesFilter.TO_SHIP) })
             }
             HorizontalDivider()
             SummaryBlock(
@@ -520,9 +538,10 @@ private fun StockSummary(stock: StockOverview, articles: List<Article>, sales: L
                 detail = null,
                 accent = MaterialTheme.colorScheme.secondary,
             ) {
-                SummaryLine("Colis à préparer", board.toShip, hint = "encore chez moi")
-                SummaryLine("En route vers l'acheteur", board.shipping, hint = "expédiées")
-                SummaryLine("Terminées", board.done, hint = "livrées")
+                SummaryLine("Colis à préparer", board.toShip, hint = "encore chez moi", onClick = { onSales(SalesFilter.TO_SHIP) })
+                SummaryLine("En route vers l'acheteur", board.shipping, hint = "expédiées", onClick = { onSales(SalesFilter.SHIPPED) })
+                SummaryLine("Terminées", board.done, hint = "livrées", onClick = { onSales(SalesFilter.DELIVERED) })
+                if (board.lostParcels > 0) SummaryLine("Colis perdus", board.lostParcels, hint = "pièces sorties du stock", onClick = { onSales(SalesFilter.LOST) })
             }
             if (board.neverReceived > 0 || board.withdrawn > 0) {
                 HorizontalDivider()
@@ -1072,8 +1091,9 @@ private fun IssuesCard(issues: List<fr.vintedassistant.mobile.domain.Coherence.I
                     Text(
                         when (issue.kind) {
                             fr.vintedassistant.mobile.domain.Coherence.Kind.DUPLICATE_PIECE -> "Récupérer la pièce"
-                            fr.vintedassistant.mobile.domain.Coherence.Kind.DUPLICATE_SALE -> "Supprimer la vente en double"
+                            fr.vintedassistant.mobile.domain.Coherence.Kind.DUPLICATE_SALE -> if (issue.pairId != null) "Comparer les deux ventes" else "Supprimer la vente en double"
                             fr.vintedassistant.mobile.domain.Coherence.Kind.VARIANT_MISMATCH -> "Corriger"
+                            fr.vintedassistant.mobile.domain.Coherence.Kind.MIXED_LOT -> "Corriger le lot"
                         },
                     )
                 }

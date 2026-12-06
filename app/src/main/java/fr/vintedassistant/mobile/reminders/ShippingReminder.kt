@@ -100,6 +100,8 @@ class ShippingReminderWorker(context: Context, params: WorkerParameters) : Corou
         val container = (applicationContext as VintedBoostApp).container
         val settings = container.settingsStore.current()
         val repo = container.articleRepository
+        // Colis expédiés sans nouvelle depuis longtemps : livrés d'office avant de compter quoi que ce soit.
+        runCatching { repo.settleDeliveries() }
         val sales = repo.sales.first()
         val articles = repo.articles.first()
         val orders = container.purchaseRepository.orders.first()

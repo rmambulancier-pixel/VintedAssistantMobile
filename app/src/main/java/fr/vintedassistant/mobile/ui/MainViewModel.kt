@@ -126,6 +126,15 @@ class MainViewModel(
             } catch (e: Exception) {
                 // Non bloquant.
             }
+            // Colis expédiés sans nouvelle depuis longtemps : livrés d'office (sinon « en route » pour toujours).
+            try {
+                val n = repository.settleDeliveries()
+                if (n > 0) _message.value = "$n vente(s) expédiée(s) depuis plus de ${fr.vintedassistant.mobile.domain.SaleRules.PRESUMED_DELIVERED_DAYS} jours passée(s) « Livrée »."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Non bloquant.
+            }
             // Remise en ordre des imports des versions précédentes (sans effet si déjà fait).
             try {
                 val r = repository.vintedImports.cleanUpImportedData()
@@ -202,8 +211,70 @@ class MainViewModel(
         }
     }
 
-    fun setShippingStatus(saleId: Long, status: ShippingStatus) =
-        launchSafely("Impossible de changer le statut d'expédition.") { repository.setShippingStatus(saleId, status) }
+    /** Phrase qui dit ce qu'est devenue la pièce après une correction de vente. */
+    private fun pieceText(o: fr.vintedassistant.mobile.data.ArticleRepository.PieceOutcome?): String {
+        o ?: return ""
+        val t = "« ${o.title.take(50)} »"
+        return when {
+            o.stillSold -> " $t reste vendue : une autre vente la tient."
+            o.status == fr.vintedassistant.mobile.domain.ArticleStatus.ONLINE ->
+                " $t revient en stock" + (o.livePlatforms.distinct().takeIf { it.isNotEmpty() }?.let { ", en vente sur ${it.joinToString(", ")} : vérifie que l'annonce y est bien en ligne." } ?: ", en vente.")
+            o.status == fr.vintedassistant.mobile.domain.ArticleStatus.DRAFT -> " $t revient en stock, en brouillon : remets-la en vente."
+            else -> " $t : ${o.status.label.lowercase()}."
+        }
+    }
+
+    /** Comme [launchSafely], mais une règle refusée (pièce revendue, plus en stock…) donne son explication. */
+    private fun launchReporting(errorMessage: String, block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalStateException) {
+                _message.value = e.message ?: errorMessage
+            } catch (e: Exception) {
+                _message.value = errorMessage
+            }
+        }
+    }
+
+    fun setShippingStatus(saleId: Long, status: ShippingStatus) = launchReporting("Impossible de changer l'état du colis.") {
+        val before = repository.getSale(saleId)?.shippingStatus
+        val o = repository.setShippingStatus(saleId, status)
+        when {
+            status == ShippingStatus.CANCELLED -> _message.value = "Vente annulée : elle ne compte plus." + pieceText(o)
+            before == ShippingStatus.CANCELLED.label -> _message.value = "Vente rétablie" + (o?.let { " : « ${it.title.take(50)} » est de nouveau vendue." } ?: ".")
+        }
+    }
+
+    fun cancelSale(saleId: Long) = setShippingStatus(saleId, ShippingStatus.CANCELLED)
+
+    fun deleteSale(saleId: Long) = launchReporting("Suppression impossible.") {
+        val o = repository.deleteSale(saleId)
+        _message.value = "Vente supprimée." + pieceText(o)
+    }
+
+    fun markLost(saleId: Long, receivedCents: Long) = launchReporting("Impossible d'enregistrer le colis perdu.") {
+        repository.markLost(saleId, receivedCents)
+        _message.value = "Colis perdu enregistré : la pièce reste sortie du stock, la vente compte pour " +
+            "${fr.vintedassistant.mobile.domain.Money.formatEuros(receivedCents)}."
+    }
+
+    fun updateSale(saleId: Long, priceCents: Long, feesCents: Long, buyer: String) = launchReporting("Vente non modifiée.") {
+        repository.updateSale(saleId, priceCents, feesCents, buyer)
+        _message.value = "Vente corrigée : ${fr.vintedassistant.mobile.domain.Money.formatEuros(priceCents)}."
+    }
+
+    fun moveSale(saleId: Long, articleId: Long) = launchReporting("Changement de pièce impossible.") {
+        val o = repository.moveSale(saleId, articleId)
+        _message.value = "Vente passée sur la bonne pièce." + pieceText(o)
+    }
+
+    fun moveSaleToLot(saleId: Long, itemId: Long) = launchReporting("Changement de pièce impossible.") {
+        val o = repository.moveSaleToLot(saleId, itemId)
+        _message.value = "Fiche créée pour la pièce vendue, vente passée dessus." + pieceText(o)
+    }
 
     fun attachLabel(saleId: Long, uri: Uri) = launchSafely("Bordereau non enregistré : PDF, JPEG ou PNG de 15 Mo maximum.") {
         repository.attachLabel(saleId, uri)
@@ -357,10 +428,7 @@ class MainViewModel(
     }
 
     /** Vente en double repérée par le contrôle de cohérence : supprimée après confirmation de l'utilisateur. */
-    fun deleteDuplicateSale(saleId: Long) = launchSafely("Suppression impossible.") {
-        repository.deleteSale(saleId)
-        _message.value = "Vente en double supprimée."
-    }
+    fun deleteDuplicateSale(saleId: Long) = deleteSale(saleId)
 
     /**
      * La pièce d'un achat est prise par une autre fiche (souvent un brouillon en double) : [articleId] la récupère.

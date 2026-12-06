@@ -243,6 +243,26 @@ fun ArticleEditorScreen(articleId: Long, sessionKey: String, aiEnabled: Boolean,
                     SectionTitle("Vente")
                     Button(onClick = { saleDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Marquer comme vendu") }
                 }
+                if (current != null && current.status == ArticleStatus.SOLD) {
+                    // Pièce vendue : la vente qui la tient, et où la corriger (annulation, retour, doublon, mauvaise pièce).
+                    val allSales by androidx.compose.runtime.remember { context.container().articleRepository.sales }.collectAsStateWithLifecycle(initialValue = emptyList())
+                    val mine = allSales.filter { it.articleId == current.id }.sortedByDescending { it.soldAt }
+                    SectionTitle("Vente")
+                    if (mine.isEmpty()) {
+                        Text("Fiche « Vendu » sans vente enregistrée : enregistre la vente, ou remets la fiche en vente si elle ne l'est pas.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                    val day = androidx.compose.runtime.remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, java.util.Locale.FRANCE) }
+                    mine.forEach { s ->
+                        Text(
+                            "Vendue le ${day.format(java.util.Date(s.soldAt))} sur ${s.platform}, ${Money.formatEuros(s.salePriceCents)}" +
+                                (if (s.buyer.isNotBlank()) " à ${s.buyer}" else "") + " • colis : ${s.shippingStatus.label.lowercase()}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Text("Vente annulée, article retourné, vente en double ou mauvaise pièce : onglet Ventes, bouton « Corriger » de la vente.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Spacer(Modifier.height(32.dp))
         }

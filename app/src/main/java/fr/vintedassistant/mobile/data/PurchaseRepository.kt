@@ -163,12 +163,17 @@ class PurchaseRepository(
         dao.setReceived(orderId, received)
     }
 
-    /** Rattache un article à un produit acheté : son coût d'achat devient le coût de revient unitaire. */
+    /**
+     * Rattache un article à un produit acheté : son coût d'achat devient le coût de revient unitaire. Une pièce vendue
+     * qui change de lot (erreur de lot corrigée) : ses ventes prennent aussi le coût du vrai lot.
+     */
     suspend fun link(articleId: Long, itemId: Long) = db.withTransaction {
         val item = dao.getItem(itemId) ?: return@withTransaction
         val article = articleDao.getById(articleId) ?: return@withTransaction
+        val moved = article.purchaseItemId != null && article.purchaseItemId != itemId
         articleDao.update(article.copy(costCents = item.landedUnitCents, purchaseItemId = itemId, updatedAt = clock()))
-        saleDao.syncCostForImported(articleId, item.landedUnitCents)
+        if (moved && article.status == ArticleStatus.SOLD.label) saleDao.syncCost(articleId, item.landedUnitCents)
+        else saleDao.syncCostForImported(articleId, item.landedUnitCents)
     }
 
     /** Échange les lignes d'achat de deux fiches (coloris inversés) ; chacune prend le coût de sa nouvelle ligne. */
@@ -180,8 +185,9 @@ class PurchaseRepository(
         val itemB = b.purchaseItemId?.let { dao.getItem(it) }
         articleDao.update(a.copy(purchaseItemId = itemB?.id, costCents = itemB?.landedUnitCents ?: a.costCents, updatedAt = now))
         articleDao.update(b.copy(purchaseItemId = itemA?.id, costCents = itemA?.landedUnitCents ?: b.costCents, updatedAt = now))
-        itemB?.let { saleDao.syncCostForImported(articleA, it.landedUnitCents) }
-        itemA?.let { saleDao.syncCostForImported(articleB, it.landedUnitCents) }
+        // Lots inversés : les ventes des pièces déjà vendues prennent le coût de leur vrai lot.
+        itemB?.let { saleDao.syncCost(articleA, it.landedUnitCents) }
+        itemA?.let { saleDao.syncCost(articleB, it.landedUnitCents) }
     }
 
     /**

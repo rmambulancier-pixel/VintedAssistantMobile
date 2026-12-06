@@ -59,7 +59,7 @@ class ArticleRepository(
     /** Import des annonces Vinted (pages ouvertes, export de données) : dans sa propre classe, voir [VintedImports]. */
     val vintedImports: VintedImports = VintedImports(
         db, photoStore, clock,
-        moveSale = { saleId, toArticleId, now -> moveSaleInTransaction(saleId, toArticleId, now) },
+        moveSale = { saleId, toArticleId, now -> moveSaleInTransaction(saleId, toArticleId, now, fromImport = true) },
         deleteArticle = { id -> delete(id) },
     )
 
@@ -462,28 +462,119 @@ class ArticleRepository(
     }
 
     /**
-     * Change le statut d'expédition. Une vente annulée remet l'article en vente
-     * (en ligne s'il avait été publié, sinon en brouillon).
+     * Ce qu'une correction de vente a fait de la pièce, pour le dire à l'utilisateur : titre, nouvel état,
+     * plateformes où elle est de nouveau en ligne. [stillSold] : une autre vente tient encore la pièce.
      */
-    suspend fun setShippingStatus(saleId: Long, status: ShippingStatus) = db.withTransaction {
-        val sale = saleDao.getById(saleId) ?: return@withTransaction
+    data class PieceOutcome(val title: String, val status: ArticleStatus, val livePlatforms: List<String>, val stillSold: Boolean = false)
+
+    private suspend fun outcomeOf(articleId: Long): PieceOutcome? {
+        val a = articleDao.getById(articleId) ?: return null
+        val live = listingDao.forArticle(articleId).filter { it.removedAt == null }.map { it.platform }
+        return PieceOutcome(a.title, ArticleStatus.fromLabel(a.status), live)
+    }
+
+    private fun countedLabel(label: String) = label != ShippingStatus.CANCELLED.label
+
+    private fun dayText(ms: Long): String =
+        java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.FRANCE))
+
+    /**
+     * La vente [saleId] ne tient plus la pièce [articleId] (annulée, supprimée, déplacée) : la pièce revient en stock,
+     * sauf si une autre vente comptée la tient encore. [reopen] : l'annonce de la plateforme de la vente est rouverte
+     * (la pièce n'a pas quitté cette annonce, ou la plateforme la remet en ligne après une annulation).
+     * En ligne s'il lui reste une annonce, sinon brouillon (prête à remettre en vente).
+     */
+    private suspend fun releasePiece(articleId: Long, platform: String, reopen: Boolean, now: Long, saleId: Long): PieceOutcome? {
+        val article = articleDao.getById(articleId) ?: return null
+        val held = saleDao.forArticle(articleId).any { it.id != saleId && countedLabel(it.shippingStatus) }
+        if (held) return outcomeOf(articleId)?.copy(stillSold = true)
+        if (article.status != ArticleStatus.SOLD.label) return outcomeOf(articleId)
+        if (reopen) listingDao.get(articleId, platform)?.let { row -> if (row.removedAt != null) listingDao.upsert(row.copy(removedAt = null)) }
+        val live = listingDao.forArticle(articleId).filter { it.removedAt == null }
+        // Fiche Vinted d'avant le suivi par plateforme (lien sans ligne) : toujours en ligne.
+        val legacyVinted = article.vintedUrl.isNotBlank() && listingDao.get(articleId, "Vinted") == null
+        val back = if (live.isNotEmpty() || legacyVinted) ArticleStatus.ONLINE else ArticleStatus.DRAFT
+        articleDao.update(article.copy(status = back.label, updatedAt = now))
+        return PieceOutcome(article.title, back, live.map { it.platform } + if (legacyVinted) listOf("Vinted") else emptyList())
+    }
+
+    /** La vente [sale] reprend la pièce [articleId] : elle doit être libre ; elle passe « Vendu », hors de l'annonce de la vente. */
+    private suspend fun takePiece(sale: SaleEntity, articleId: Long, now: Long) {
+        val article = articleDao.getById(articleId) ?: throw IllegalStateException("Fiche introuvable")
+        val other = saleDao.forArticle(articleId).firstOrNull { it.id != sale.id && countedLabel(it.shippingStatus) }
+        check(other == null) {
+            "« ${article.title.take(40)} » a été revendue depuis (vente du ${dayText(other!!.soldAt)}) : " +
+                "change d'abord la pièce de cette vente (« Ce n'est pas la bonne pièce »)."
+        }
+        persistVintedIfNeeded(article)
+        listingDao.markRemoved(articleId, sale.platform, now)
+        if (article.status != ArticleStatus.SOLD.label) articleDao.update(article.copy(status = ArticleStatus.SOLD.label, updatedAt = now))
+    }
+
+    /**
+     * Change l'état du colis. « Annulée » (vente annulée ou article retourné) : la vente ne compte plus et la pièce
+     * revient en stock, son annonce sur la plateforme de la vente rouverte. Rétablir une vente annulée reprend la pièce,
+     * si elle n'a pas été revendue entre-temps. Renvoie ce qu'est devenue la pièce.
+     */
+    suspend fun setShippingStatus(saleId: Long, status: ShippingStatus): PieceOutcome? = db.withTransaction {
+        val sale = saleDao.getById(saleId) ?: return@withTransaction null
+        val was = ShippingStatus.fromLabel(sale.shippingStatus)
+        if (was == status) return@withTransaction sale.articleId?.let { outcomeOf(it) }
         val now = clock()
+        val articleId = sale.articleId
+        if (was == ShippingStatus.CANCELLED && articleId != null) takePiece(sale, articleId, now)
         saleDao.update(
             sale.copy(
                 shippingStatus = status.label,
                 shippedAt = if (status == ShippingStatus.SHIPPED) now else sale.shippedAt,
             )
         )
-        val articleId = sale.articleId ?: return@withTransaction
-        val article = articleDao.getById(articleId) ?: return@withTransaction
-        if (status == ShippingStatus.CANCELLED && article.status == ArticleStatus.SOLD.label) {
-            // Vente annulée : l'annonce de la plateforme de la vente est de nouveau en ligne (si elle existait).
-            val row = listingDao.get(articleId, sale.platform)
-            if (row != null) listingDao.upsert(row.copy(removedAt = null))
-            val live = listingDao.forArticle(articleId).any { it.removedAt == null }
-            val back = if (article.firstPublishedAt != null || live) ArticleStatus.ONLINE else ArticleStatus.DRAFT
-            articleDao.update(article.copy(status = back.label, updatedAt = now))
+        if (articleId == null) return@withTransaction null
+        if (status == ShippingStatus.CANCELLED) releasePiece(articleId, sale.platform, reopen = true, now = now, saleId = saleId)
+        else outcomeOf(articleId)
+    }
+
+    /**
+     * Colis perdu : la pièce ne revient pas, la vente compte pour [receivedCents] (indemnité de la plateforme,
+     * ou 0 : la perte est alors le coût de la pièce). Le prix de vente d'origine est gardé dans la note.
+     */
+    suspend fun markLost(saleId: Long, receivedCents: Long) = db.withTransaction {
+        val sale = saleDao.getById(saleId) ?: return@withTransaction
+        val now = clock()
+        if (sale.shippingStatus == ShippingStatus.CANCELLED.label && sale.articleId != null) takePiece(sale, sale.articleId, now)
+        val note = "Colis perdu (${dayText(now)}) : vendue ${fr.vintedassistant.mobile.domain.Money.formatEuros(sale.salePriceCents)}, " +
+            "touché ${fr.vintedassistant.mobile.domain.Money.formatEuros(receivedCents)}."
+        saleDao.update(
+            sale.copy(
+                shippingStatus = ShippingStatus.LOST.label,
+                salePriceCents = receivedCents.coerceAtLeast(0),
+                notes = listOf(sale.notes, note).filter { it.isNotBlank() }.joinToString("\n"),
+            )
+        )
+    }
+
+    /** Corrige le prix, les frais et l'acheteur d'une vente (offre acceptée, prix lu sur une notification…). */
+    suspend fun updateSale(saleId: Long, priceCents: Long, feesCents: Long, buyer: String) {
+        val sale = saleDao.getById(saleId) ?: return
+        saleDao.update(sale.copy(salePriceCents = priceCents.coerceAtLeast(0), feesCents = feesCents.coerceAtLeast(0), buyer = buyer.trim().take(fr.vintedassistant.mobile.domain.Article.TITLE_MAX_LENGTH)))
+    }
+
+    /**
+     * Les ventes « Expédiée » sans nouvelle depuis [fr.vintedassistant.mobile.domain.SaleRules.PRESUMED_DELIVERED_DAYS]
+     * jours passent « Livrée », avec une note. Renvoie leur nombre.
+     */
+    suspend fun settleDeliveries(): Int = db.withTransaction {
+        val now = clock()
+        var n = 0
+        saleDao.getAll().forEach { e ->
+            if (fr.vintedassistant.mobile.domain.SaleRules.presumedDelivered(e.toDomain(), now)) {
+                val note = "Livrée d'office : aucune nouvelle ${fr.vintedassistant.mobile.domain.SaleRules.PRESUMED_DELIVERED_DAYS} jours après l'envoi."
+                saleDao.update(e.copy(shippingStatus = ShippingStatus.DELIVERED.label, notes = listOf(e.notes, note).filter { it.isNotBlank() }.joinToString("\n")))
+                n++
+            }
         }
+        n
     }
 
     suspend fun attachLabel(saleId: Long, uri: Uri) {
@@ -499,28 +590,78 @@ class ArticleRepository(
         sale.labelFile?.let { store.delete(it) }
     }
 
-    /** Déplace une vente vers une autre fiche (qui passe « Vendu ») ; l'ancienne fiche, sans autre vente, revient en brouillon. */
-    private suspend fun moveSaleInTransaction(saleId: Long, toArticleId: Long, now: Long) {
-        val sale = saleDao.getById(saleId) ?: return
-        val target = articleDao.getById(toArticleId) ?: return
+    /**
+     * Déplace une vente vers une autre fiche (la bonne pièce) : la nouvelle passe « Vendu », hors de l'annonce de la
+     * vente ; l'ancienne revient en stock (son annonce rouverte, sauf [fromImport] : l'import sait déjà ce qui est en ligne).
+     * Le coût d'achat de la vente devient celui de la nouvelle pièce.
+     */
+    private suspend fun moveSaleInTransaction(saleId: Long, toArticleId: Long, now: Long, fromImport: Boolean = false): PieceOutcome? {
+        val sale = saleDao.getById(saleId) ?: return null
+        val target = articleDao.getById(toArticleId) ?: return null
         val former = sale.articleId
-        saleDao.update(sale.copy(articleId = toArticleId, costCents = target.costCents.takeIf { it > 0 } ?: sale.costCents))
-        articleDao.update(target.copy(status = ArticleStatus.SOLD.label, updatedAt = now))
-        if (former != null && former != toArticleId && saleDao.forArticle(former).isEmpty()) {
-            articleDao.getById(former)?.let { articleDao.update(it.copy(status = ArticleStatus.DRAFT.label, updatedAt = now)) }
+        if (former == toArticleId) return null
+        val counted = countedLabel(sale.shippingStatus)
+        if (counted && !fromImport) {
+            check(ArticleStatus.fromLabel(target.status).inStock) {
+                "« ${target.title.take(40)} » n'est plus en stock (${ArticleStatus.fromLabel(target.status).label.lowercase()}) : choisis une pièce encore chez toi."
+            }
         }
+        val moved = sale.copy(articleId = toArticleId, costCents = target.costCents.takeIf { it > 0 } ?: sale.costCents, category = sale.category.ifBlank { target.category })
+        saleDao.update(moved)
+        if (!counted) return null
+        if (fromImport) articleDao.update(target.copy(status = ArticleStatus.SOLD.label, updatedAt = now)) else takePiece(moved, toArticleId, now)
+        return former?.let { releasePiece(it, sale.platform, reopen = !fromImport, now = now, saleId = saleId) }
     }
 
-    suspend fun moveSale(saleId: Long, toArticleId: Long) = db.withTransaction { moveSaleInTransaction(saleId, toArticleId, clock()) }
+    /** « Ce n'est pas la bonne pièce » : la vente passe sur [toArticleId]. Renvoie ce qu'est devenue l'ancienne pièce. */
+    suspend fun moveSale(saleId: Long, toArticleId: Long): PieceOutcome? = db.withTransaction { moveSaleInTransaction(saleId, toArticleId, clock()) }
 
-    /** Supprime une vente (doublon). La fiche reste « Vendu » si une autre vente la porte encore. */
+    /**
+     * La bonne pièce n'a pas encore de fiche (pièce sans annonce d'un lot) : une fiche est créée pour elle dans ce lot,
+     * au titre de l'annonce vendue, puis la vente y passe. Renvoie ce qu'est devenue l'ancienne pièce.
+     */
+    suspend fun moveSaleToLot(saleId: Long, itemId: Long): PieceOutcome? = db.withTransaction {
+        val sale = saleDao.getById(saleId) ?: throw IllegalStateException("Vente introuvable")
+        val purchases = db.purchaseDao()
+        val item = purchases.getItem(itemId) ?: throw IllegalStateException("Achat introuvable")
+        check(articleDao.linkedToPurchase(itemId).size < item.quantity - item.missing) { "Toutes les pièces reçues de cet achat ont déjà une fiche." }
+        val now = clock()
+        val id = articleDao.insert(
+            ArticleEntity(
+                title = sale.title.ifBlank { item.name }.take(fr.vintedassistant.mobile.domain.Article.TITLE_MAX_LENGTH),
+                costCents = item.landedUnitCents,
+                priceCents = sale.salePriceCents,
+                status = ArticleStatus.DRAFT.label,
+                createdAt = now,
+                updatedAt = now,
+                category = sale.category,
+                purchaseItemId = itemId,
+            ),
+        )
+        moveSaleInTransaction(saleId, id, now)
+    }
+
     /** Corrige la plateforme et le mode d'encaissement d'une vente (livre des recettes, compteur DAC7). */
     suspend fun setSalePlatform(saleId: Long, platform: String, payment: String, packagingCents: Long? = null) {
         val sale = saleDao.getById(saleId) ?: return
         saleDao.update(sale.copy(platform = platform, payment = payment, packagingCents = packagingCents ?: sale.packagingCents))
     }
 
-    suspend fun deleteSale(saleId: Long) = db.withTransaction { saleDao.deleteById(saleId) }
+    /**
+     * Supprime une vente (doublon, erreur de saisie). Comptée, elle rend sa pièce au stock (annonce rouverte),
+     * sauf si une autre vente la tient. Le bordereau joint est effacé. Renvoie ce qu'est devenue la pièce.
+     */
+    suspend fun deleteSale(saleId: Long): PieceOutcome? {
+        val sale = saleDao.getById(saleId) ?: return null
+        val out = db.withTransaction {
+            saleDao.deleteById(saleId)
+            val id = sale.articleId
+            if (id == null || !countedLabel(sale.shippingStatus)) null
+            else releasePiece(id, sale.platform, reopen = true, now = clock(), saleId = saleId)
+        }
+        sale.labelFile?.let { name -> runCatching { labelStore?.delete(name) } }
+        return out
+    }
 
     suspend fun getSale(saleId: Long) = saleDao.getById(saleId)
 

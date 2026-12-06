@@ -4,7 +4,7 @@ package fr.vintedassistant.mobile.domain
  * Registre du stock, pièce par pièce. Chaque pièce achetée a un seul état à un instant donné, et le bilan
  * de chaque bijou se vérifie d'un coup d'œil :
  *
- *   achetées = manquantes + en réassort + chez moi + vendues parties + retirées
+ *   achetées = manquantes ou perdues + en réassort + chez moi + vendues parties + retirées
  *
  * « Chez moi » regroupe tout ce qui est physiquement en main (sans annonce, brouillon, en vente, réservée,
  * vendue mais colis pas encore parti). Le registre ne modifie rien : il lit les achats, les fiches et les ventes,
@@ -16,7 +16,7 @@ object StockRegister {
         IN_HAND("Chez moi"),
         RESTOCK("En réassort"),
         GONE("Vendues, parties"),
-        LOST("Manquantes"),
+        LOST("Manquantes ou perdues"),
         OUT("Retirées"),
     }
 
@@ -30,6 +30,7 @@ object StockRegister {
         SHIPPING("Vendue, en route vers l'acheteur", Group.GONE),
         DELIVERED("Vendue, livrée", Group.GONE),
         MISSING("Jamais reçue ou perdue", Group.LOST),
+        LOST_PARCEL("Vendue, colis perdu", Group.LOST),
         WITHDRAWN("Retirée", Group.OUT),
     }
 
@@ -137,6 +138,7 @@ object StockRegister {
         ArticleStatus.SOLD -> when (sale?.shippingStatus) {
             ShippingStatus.TO_SHIP -> State.TO_SHIP
             ShippingStatus.SHIPPED -> State.SHIPPING
+            ShippingStatus.LOST -> State.LOST_PARCEL
             else -> State.DELIVERED
         }
     }
@@ -156,7 +158,7 @@ object StockRegister {
         }
         p.sale?.let { s ->
             add("Vendue le ${dateText(s.soldAt)} à ${Money.formatEuros(s.salePriceCents)}" + if (s.buyer.isNotBlank()) " (${s.buyer})" else "")
-            add("Colis : ${s.shippingStatus.label.lowercase()}")
+            add("Colis : ${s.shippingStatus.label.lowercase()}" + if (s.shippingStatus == ShippingStatus.LOST) ", la pièce ne revient pas" else "")
         }
         if (p.state == State.WITHDRAWN) add("Retirée du stock")
     }

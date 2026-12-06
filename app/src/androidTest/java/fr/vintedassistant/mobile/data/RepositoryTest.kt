@@ -763,6 +763,89 @@ class RepositoryTest {
         val saleId = repo.recordSale(id, SaleValidation.Valid(2000, 0, ""))
         repo.deleteSale(saleId)
         assertTrue(repo.sales.first().isEmpty())
+        // 6 décembre : la pièce de la vente supprimée revient en stock (elle restait « Vendu »).
+        assertEquals(ArticleStatus.DRAFT, repo.getArticle(id)!!.status)
+    }
+
+    /** Vente en double supprimée : la pièce revient en vente là où elle était, sauf si une autre vente la tient. */
+    @Test
+    fun deletedSaleGivesThePieceBackWhereItWasListed() = runBlocking {
+        val id = repo.create(fields())
+        repo.publishOn(id, "Leboncoin", 2500, "https://www.leboncoin.fr/ad/bijoux/1")
+        val first = repo.recordSale(id, SaleValidation.Valid(2000, 0, "lea", platform = "Leboncoin"))
+        assertEquals(ArticleStatus.SOLD, repo.getArticle(id)!!.status)
+        val out = repo.deleteSale(first)!!
+        assertEquals(ArticleStatus.ONLINE, repo.getArticle(id)!!.status)
+        assertEquals(listOf("Leboncoin"), out.livePlatforms)
+        // Deux ventes sur la même fiche : en supprimer une laisse la pièce vendue.
+        repo.recordSale(id, SaleValidation.Valid(2000, 0, "lea", platform = "Leboncoin"))
+        val second = db.saleDao().insert(db.saleDao().getAll().first().copy(id = 0, buyer = "zoe"))
+        assertTrue(repo.deleteSale(second)!!.stillSold)
+        assertEquals(ArticleStatus.SOLD, repo.getArticle(id)!!.status)
+    }
+
+    /** Annulation, puis rétablissement ; impossible de rétablir une vente dont la pièce a été revendue. */
+    @Test
+    fun cancelledSaleCanBeRestoredUnlessResold() = runBlocking {
+        val id = repo.create(fields())
+        repo.markPublished(id)
+        val s1 = repo.recordSale(id, SaleValidation.Valid(2000, 0, "lea"))
+        repo.setShippingStatus(s1, ShippingStatus.CANCELLED)
+        assertEquals(ArticleStatus.ONLINE, repo.getArticle(id)!!.status)
+        repo.setShippingStatus(s1, ShippingStatus.TO_SHIP)
+        assertEquals(ArticleStatus.SOLD, repo.getArticle(id)!!.status)
+        repo.setShippingStatus(s1, ShippingStatus.CANCELLED)
+        repo.recordSale(id, SaleValidation.Valid(2100, 0, "zoe"))
+        val refused = try { repo.setShippingStatus(s1, ShippingStatus.TO_SHIP); false } catch (e: IllegalStateException) { true }
+        assertTrue(refused)
+        assertEquals(ShippingStatus.CANCELLED, repo.sales.first().first { it.id == s1 }.shippingStatus)
+        assertEquals(ArticleStatus.SOLD, repo.getArticle(id)!!.status)
+    }
+
+    /** « Ce n'est pas la bonne pièce » : la vente passe sur l'autre fiche, avec son coût ; l'ancienne revient en vente. */
+    @Test
+    fun wrongPieceMovesTheSaleAndGivesTheFormerBack() = runBlocking {
+        val a = repo.create(fields().copy(title = "Bracelet Ange Gardien 304 Doré Ajustable", costCents = 61))
+        repo.markPublished(a)
+        val b = repo.create(fields().copy(title = "Bracelet Ange Gardien Doré Ajustable Neuf", costCents = 77))
+        repo.markPublished(b)
+        val s = repo.recordSale(a, SaleValidation.Valid(500, 0, "mushu42"))
+        repo.moveSale(s, b)
+        val sale = repo.sales.first().single()
+        assertEquals(b, sale.articleId)
+        assertEquals(77L, sale.costCents)
+        assertEquals(ArticleStatus.SOLD, repo.getArticle(b)!!.status)
+        assertEquals(ArticleStatus.ONLINE, repo.getArticle(a)!!.status)
+        assertTrue(repo.platformListings.first().any { it.articleId == a && it.platform == "Vinted" && it.live })
+        // Une pièce déjà vendue ne peut pas recevoir la vente.
+        val c = repo.create(fields())
+        repo.recordSale(c, SaleValidation.Valid(900, 0, "zoe"))
+        val refused = try { repo.moveSale(s, c); false } catch (e: IllegalStateException) { true }
+        assertTrue(refused)
+    }
+
+    /** Colis perdu : la pièce reste sortie, la vente compte pour ce qui a été touché ; colis anciens livrés d'office. */
+    @Test
+    fun lostParcelAndOldShipments() = runBlocking {
+        val id = repo.create(fields())
+        val s = repo.recordSale(id, SaleValidation.Valid(2000, 0, "lea"))
+        repo.setShippingStatus(s, ShippingStatus.SHIPPED)
+        repo.markLost(s, 0)
+        val lost = repo.sales.first().single()
+        assertEquals(ShippingStatus.LOST, lost.shippingStatus)
+        assertEquals(0L, lost.salePriceCents)
+        assertTrue(lost.counted)
+        assertTrue(lost.notes.contains("20,00"))
+        assertEquals(ArticleStatus.SOLD, repo.getArticle(id)!!.status)
+
+        val other = repo.create(fields())
+        val shipped = repo.recordSale(other, SaleValidation.Valid(1500, 0, "zoe"))
+        repo.setShippingStatus(shipped, ShippingStatus.SHIPPED)
+        assertEquals(0, repo.settleDeliveries())
+        now += 11 * 24 * 3600 * 1000L
+        assertEquals(1, repo.settleDeliveries())
+        assertEquals(ShippingStatus.DELIVERED, repo.sales.first().first { it.id == shipped }.shippingStatus)
+        assertEquals(ShippingStatus.LOST, repo.sales.first().first { it.id == s }.shippingStatus)
     }
 
     /** Le moteur d'expressions régulières d'Android n'est pas celui de Java : le titre au bon coloris y est vérifié. */
@@ -790,10 +873,13 @@ class RepositoryTest {
         val b = repo.create(fields().copy(title = "Bracelet trèfle doré et noir"))
         purchases.link(a, noir.id)
         purchases.link(b, bleu.id)
+        val sold = repo.recordSale(b, SaleValidation.Valid(500, 0, "lea"))
         purchases.swapLinks(a, b)
         assertEquals(bleu.id, repo.getArticle(a)!!.purchaseItemId)
         assertEquals(noir.id, repo.getArticle(b)!!.purchaseItemId)
         assertEquals(bleu.landedUnitCents, repo.getArticle(a)!!.costCents)
+        // La pièce déjà vendue change de lot : sa vente prend le coût de son vrai lot.
+        assertEquals(noir.landedUnitCents, repo.sales.first().first { it.id == sold }.costCents)
     }
 
     /** Liste « À acheter plus tard » : un même lien n'est gardé qu'une fois ; acheté puis retiré. */

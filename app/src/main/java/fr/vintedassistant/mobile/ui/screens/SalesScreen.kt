@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package fr.vintedassistant.mobile.ui.screens
 
@@ -14,8 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -55,22 +53,39 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
+/** Filtres de l'écran Ventes, un par état du colis, plus ce qui est à corriger. */
+enum class SalesFilter(val label: String) {
+    ALL("Toutes"), TO_SHIP("À expédier"), SHIPPED("En route"), DELIVERED("Livrées"), CANCELLED("Annulées"), LOST("Colis perdus"), FIX("À corriger"),
+}
+
 @Composable
 fun SalesScreen(
     sales: List<Sale>?,
     contributionRateBp: Int,
     modifier: Modifier,
-    onStatus: (Long, ShippingStatus) -> Unit,
     onAttachLabel: (Long, Uri) -> Unit,
     orders: List<PurchaseOrder> = emptyList(),
     onAttachPurchase: (Long, Long) -> Unit = { _, _ -> },
+    actions: SaleActions = SaleActions(),
+    articles: List<fr.vintedassistant.mobile.domain.Article> = emptyList(),
+    stock: fr.vintedassistant.mobile.domain.StockOverview? = null,
+    /** Paires de ventes qui se ressemblent (contrôle de cohérence) : même vente enregistrée deux fois ? */
+    duplicates: List<fr.vintedassistant.mobile.domain.Coherence.Issue> = emptyList(),
+    message: String? = null,
+    onDismissMessage: () -> Unit = {},
+    /** Filtre demandé depuis une autre page (Stock : « En route vers l'acheteur »…). */
+    requestedFilter: SalesFilter? = null,
+    onFilterConsumed: () -> Unit = {},
 ) {
     var attachFor by remember { mutableStateOf<Sale?>(null) }
     var platformFor by remember { mutableStateOf<Sale?>(null) }
+    var fixFor by remember { mutableStateOf<Sale?>(null) }
+    var duplicateFor by remember { mutableStateOf<fr.vintedassistant.mobile.domain.Coherence.Issue?>(null) }
     val platformScope = androidx.compose.runtime.rememberCoroutineScope()
     val platformContext = LocalContext.current
     val listingFlow = remember { platformContext.container().articleRepository.platformListings }
     val allListings = listingFlow.collectAsStateWithLifecycle(initialValue = emptyList()).value
+    val byArticle = remember(articles) { articles.associateBy { it.id } }
     platformFor?.let { sale ->
         SalePlatformDialog(sale, onDismiss = { platformFor = null }) { platform, payment, packaging ->
             platformFor = null
@@ -83,9 +98,17 @@ fun SalesScreen(
             onAttachPurchase(sale.id, itemId)
         }
     }
+    fixFor?.let { sale ->
+        SaleFixDialog(sale, sale.articleId?.let(byArticle::get), stock, articles, actions, onDismiss = { fixFor = null })
+    }
+    duplicateFor?.let { issue ->
+        DuplicateSaleDialog(issue, sales.orEmpty(), articles, stock, actions, onDismiss = { duplicateFor = null })
+    }
     val context = LocalContext.current
-    var onlyToShip by rememberSaveable { mutableStateOf(false) }
-    var onlyOrphans by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableStateOf(SalesFilter.ALL) }
+    androidx.compose.runtime.LaunchedEffect(requestedFilter) {
+        if (requestedFilter != null) { filter = requestedFilter; onFilterConsumed() }
+    }
     var labelForSale by rememberSaveable { mutableStateOf<Long?>(null) }
     val pickLabel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val saleId = labelForSale
@@ -95,25 +118,37 @@ fun SalesScreen(
     val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE) }
 
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        message?.let { msg -> item { Column(Modifier.padding(top = 8.dp)) { fr.vintedassistant.mobile.ui.MessageCard(msg, onDismissMessage) } } }
         if (sales == null) {
             item { CircularProgressIndicator(Modifier.padding(16.dp)) }
             return@LazyColumn
         }
-        val orphans = sales.filter { it.counted && it.articleId == null }
         val now = System.currentTimeMillis()
-        val toShip = sales.filter { it.shippingStatus == ShippingStatus.TO_SHIP }
-            .sortedBy { ShippingDeadline.due(it, now)?.lastDay?.toEpochDay() ?: Long.MAX_VALUE }
+        val dupOf = duplicates.flatMap { i -> listOfNotNull(i.otherId, i.pairId).map { it to i } }.toMap()
+        val orphans = sales.filter { it.counted && it.articleId == null }
+        val lists = mapOf(
+            SalesFilter.ALL to sales,
+            SalesFilter.TO_SHIP to sales.filter { it.shippingStatus == ShippingStatus.TO_SHIP }
+                .sortedBy { ShippingDeadline.due(it, now)?.lastDay?.toEpochDay() ?: Long.MAX_VALUE },
+            SalesFilter.SHIPPED to sales.filter { it.shippingStatus == ShippingStatus.SHIPPED },
+            SalesFilter.DELIVERED to sales.filter { it.shippingStatus == ShippingStatus.DELIVERED },
+            SalesFilter.CANCELLED to sales.filter { it.shippingStatus == ShippingStatus.CANCELLED },
+            SalesFilter.LOST to sales.filter { it.shippingStatus == ShippingStatus.LOST },
+            SalesFilter.FIX to sales.filter { it in orphans || it.id in dupOf },
+        )
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
-                item { FilterChip(selected = !onlyToShip && !onlyOrphans, onClick = { onlyToShip = false; onlyOrphans = false }, label = { Text("Toutes (${sales.size})") }) }
-                item { FilterChip(selected = onlyToShip, onClick = { onlyToShip = true; onlyOrphans = false }, label = { Text("À expédier (${toShip.size})") }) }
-                if (orphans.isNotEmpty()) item {
-                    FilterChip(selected = onlyOrphans, onClick = { onlyOrphans = true; onlyToShip = false }, label = { Text("À corriger (${orphans.size})") })
+                SalesFilter.entries.forEach { f ->
+                    val n = lists[f].orEmpty().size
+                    if (n > 0 || f == SalesFilter.ALL || f == SalesFilter.TO_SHIP || f == filter) item {
+                        FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text("${f.label} ($n)") })
+                    }
                 }
             }
         }
+        val toShip = lists[SalesFilter.TO_SHIP].orEmpty()
         val labels = toShip.mapNotNull { it.labelPath }
-        if (labels.isNotEmpty()) {
+        if (labels.isNotEmpty() && (filter == SalesFilter.ALL || filter == SalesFilter.TO_SHIP)) {
             item {
                 OutlinedButton(
                     onClick = {
@@ -130,31 +165,49 @@ fun SalesScreen(
                 ) { Text("Partager les ${labels.size} bordereau(x) à expédier") }
             }
         }
-        val shown = if (onlyOrphans && orphans.isNotEmpty()) orphans else if (onlyToShip) toShip else sales
+        val hint = when (filter) {
+            SalesFilter.SHIPPED -> "Colis déposés, pas encore livrés. Sans nouvelle ${fr.vintedassistant.mobile.domain.SaleRules.PRESUMED_DELIVERED_DAYS} jours après le dépôt, " +
+                "la vente passe « Livrée » d'office ; un colis qui n'est jamais arrivé se signale avec « Corriger », « Colis perdu »."
+            SalesFilter.CANCELLED -> "Ventes annulées ou articles retournés : elles ne comptent pas, leur pièce est revenue en stock."
+            SalesFilter.LOST -> "Colis perdus : la pièce ne revient pas ; chaque vente compte pour ce que tu as touché."
+            SalesFilter.FIX -> "Ventes sans fiche (coût inconnu) et ventes qui ressemblent à une même vente enregistrée deux fois."
+            else -> null
+        }
+        hint?.let { item { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        val shown = lists[filter].orEmpty()
         if (shown.isEmpty()) {
             item {
                 if (sales.isEmpty()) fr.vintedassistant.mobile.ui.EmptyState(
                     fr.vintedassistant.mobile.R.drawable.illu_parcel, "Pas encore de vente",
                     "Ouvre une fiche et appuie sur « Marquer comme vendu », ou laisse Étal lire les notifications des plateformes.",
-                ) else fr.vintedassistant.mobile.ui.EmptyState(fr.vintedassistant.mobile.R.drawable.illu_parcel, "Rien à expédier", "Tous les colis sont partis.")
+                ) else fr.vintedassistant.mobile.ui.EmptyState(fr.vintedassistant.mobile.R.drawable.illu_parcel, "Rien ici",
+                    if (filter == SalesFilter.TO_SHIP) "Tous les colis sont partis." else "Aucune vente dans cette liste.")
             }
         }
         items(shown, key = { it.id }) { sale ->
+            val article = sale.articleId?.let(byArticle::get)
             SaleCard(
                 sale = sale,
                 netCents = Finance.netCents(sale, contributionRateBp),
                 date = if (sale.dateKnown) dateFormat.format(Date(sale.soldAt)) else "Date inconnue (import Vinted)",
                 due = if (sale.onVinted) ShippingDeadline.due(sale, now) else null,
-                onStatus = { onStatus(sale.id, it) },
+                onStatus = { actions.status(sale.id, it) },
+                onFix = { fixFor = sale },
                 onPlatform = { platformFor = sale },
-                stillOnline = if (sale.counted && sale.articleId != null)
+                state = saleStateText(sale, article),
+                duplicate = dupOf[sale.id]?.let { issue ->
+                    val other = sales.firstOrNull { it.id == (if (issue.otherId == sale.id) issue.pairId else issue.otherId) }
+                    "Même vente en double ? « ${other?.title?.take(40).orEmpty()} » est aussi vendue à ${sale.buyer.trim()} le même jour, au même prix ou presque."
+                },
+                onDuplicate = { dupOf[sale.id]?.let { duplicateFor = it } },
+                stillOnline = if (sale.counted && sale.shippingStatus != ShippingStatus.LOST && sale.articleId != null)
                     fr.vintedassistant.mobile.domain.MultiListing.toRemove(allListings, sale.articleId, sale.platform).map { it.platform } else emptyList(),
                 onRemoved = { p -> sale.articleId?.let { id -> platformScope.launch { runCatching { platformContext.container().articleRepository.removeFrom(id, p) } } } },
                 onAddLabel = {
                     labelForSale = sale.id
                     pickLabel.launch(arrayOf("application/pdf", "image/jpeg", "image/png"))
                 },
-                onAttachPurchase = if (sale.articleId == null && orders.isNotEmpty()) ({ attachFor = sale }) else null,
+                onAttachPurchase = if (sale.counted && sale.articleId == null && orders.isNotEmpty()) ({ attachFor = sale }) else null,
                 onOpenLabel = {
                     val store = context.container().labelStore
                     sale.labelPath?.let { openFile(context, store.shareUri(it), store.mimeType(it)) }
@@ -172,15 +225,18 @@ private fun SaleCard(
     date: String,
     due: ShippingDeadline.Due?,
     onStatus: (ShippingStatus) -> Unit,
+    onFix: () -> Unit,
     onAddLabel: () -> Unit,
     onOpenLabel: () -> Unit,
     onAttachPurchase: (() -> Unit)? = null,
     onPlatform: () -> Unit = {},
+    state: String? = null,
+    duplicate: String? = null,
+    onDuplicate: () -> Unit = {},
     stillOnline: List<String> = emptyList(),
     onRemoved: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
-    var menu by remember { mutableStateOf(false) }
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(sale.title, style = MaterialTheme.typography.titleSmall)
@@ -197,6 +253,14 @@ private fun SaleCard(
                 color = if (!sale.counted) MaterialTheme.colorScheme.outline
                 else if (netCents >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
+            state?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall,
+                    color = if (sale.counted && sale.shippingStatus != ShippingStatus.LOST) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            duplicate?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = onDuplicate, modifier = Modifier.fillMaxWidth()) { Text("Comparer les deux ventes") }
+            }
             due?.let { d ->
                 val day = d.lastDay.format(DUE_FORMAT)
                 Text(
@@ -225,23 +289,20 @@ private fun SaleCard(
                     TextButton(onClick = { onRemoved(p) }) { Text("Retiré") }
                 }
             }
-            if (sale.shippingStatus == ShippingStatus.TO_SHIP) {
-                Button(onClick = { onStatus(ShippingStatus.SHIPPED) }, modifier = Modifier.fillMaxWidth()) { Text("Colis déposé : expédiée") }
+            when (sale.shippingStatus) {
+                ShippingStatus.TO_SHIP -> Button(onClick = { onStatus(ShippingStatus.SHIPPED) }, modifier = Modifier.fillMaxWidth()) { Text("Colis déposé : expédiée") }
+                ShippingStatus.SHIPPED -> OutlinedButton(onClick = { onStatus(ShippingStatus.DELIVERED) }, modifier = Modifier.fillMaxWidth()) { Text("Colis livré") }
+                else -> Unit
             }
             TextButton(onClick = onPlatform) { Text("Plateforme : ${sale.platform} • ${sale.paymentLabel}") }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box {
-                    OutlinedButton(onClick = { menu = true }) { Text(sale.shippingStatus.label) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        ShippingStatus.entries.forEach { status ->
-                            DropdownMenuItem(text = { Text(status.label) }, onClick = { menu = false; onStatus(status) })
-                        }
-                    }
-                }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                OutlinedButton(onClick = onFix) { Text("Corriger") }
+                Text(sale.shippingStatus.label, Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (sale.labelPath != null) {
                     TextButton(onClick = onOpenLabel) { Text("Voir le bordereau") }
-                    TextButton(onClick = onAddLabel) { Text("Remplacer") }
-                } else {
+                    if (sale.shippingStatus == ShippingStatus.TO_SHIP) TextButton(onClick = onAddLabel) { Text("Remplacer") }
+                } else if (sale.shippingStatus == ShippingStatus.TO_SHIP) {
                     TextButton(onClick = onAddLabel) { Text("Ajouter le bordereau") }
                 }
             }

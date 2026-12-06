@@ -219,8 +219,26 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     val appContext = androidx.compose.ui.platform.LocalContext.current
     val coherencePrefs = remember { appContext.getSharedPreferences("coherence", android.content.Context.MODE_PRIVATE) }
     var ignored by remember { mutableStateOf(coherencePrefs.getStringSet("ignored", emptySet()).orEmpty()) }
+    val ignoreIssue: (String) -> Unit = { key ->
+        ignored = ignored + key
+        coherencePrefs.edit().putStringSet("ignored", ignored).apply()
+    }
+    // Corrections de vente : les mêmes depuis l'écran Ventes et depuis le contrôle de cohérence du Stock.
+    val saleActions = remember(vm) {
+        fr.vintedassistant.mobile.ui.screens.SaleActions(
+            status = vm::setShippingStatus,
+            cancel = vm::cancelSale,
+            delete = vm::deleteSale,
+            lost = vm::markLost,
+            edit = vm::updateSale,
+            moveTo = vm::moveSale,
+            moveToLot = vm::moveSaleToLot,
+            ignoreIssue = { key -> ignoreIssue(key) },
+        )
+    }
+    var salesFilter by remember { mutableStateOf<fr.vintedassistant.mobile.ui.screens.SalesFilter?>(null) }
     val issues = remember(articles, sales, stock, ignored) {
-        val lines = stock?.products.orEmpty().flatMap { p -> p.lots.map { fr.vintedassistant.mobile.domain.Coherence.Line(it.itemId, p.name) } }
+        val lines = stock?.products.orEmpty().flatMap { p -> p.lots.map { fr.vintedassistant.mobile.domain.Coherence.Line(it.itemId, p.name, if (it.received) it.remaining else 0) } }
         fr.vintedassistant.mobile.domain.Coherence.check(articles.orEmpty(), sales.orEmpty(), lines, System.currentTimeMillis())
             .filter { it.key !in ignored }
     }
@@ -428,10 +446,9 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         takeOver = { a, lot, holder, delete -> vm.takeOverPurchase(a.id, lot.itemId, a.title, holder.id, holder.title, delete) },
                         deleteSale = { id -> vm.deleteDuplicateSale(id) },
                         swap = { a, b -> vm.swapPurchases(a.id, a.title, b.id, b.title) },
-                        ignoreIssue = { key ->
-                            ignored = ignored + key
-                            coherencePrefs.edit().putStringSet("ignored", ignored).apply()
-                        },
+                        ignoreIssue = ignoreIssue,
+                        saleActions = saleActions,
+                        openSales = { f -> salesFilter = f; tabIndex = Tab.SALES.ordinal },
                         markReceived = { orderId -> vm.setOrderReceived(orderId, true) },
                         inventory = { overlayIndex = Overlay.INVENTORY.ordinal },
                         register = { overlayIndex = Overlay.REGISTER.ordinal },
@@ -456,10 +473,17 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     sales = sales,
                     contributionRateBp = settings.contributionRateBp,
                     modifier = modifier,
-                    onStatus = vm::setShippingStatus,
                     onAttachLabel = vm::attachLabel,
                     orders = orders,
                     onAttachPurchase = vm::attachSaleToPurchase,
+                    actions = saleActions,
+                    articles = articles.orEmpty(),
+                    stock = stock,
+                    duplicates = issues.filter { it.kind == fr.vintedassistant.mobile.domain.Coherence.Kind.DUPLICATE_SALE },
+                    message = message,
+                    onDismissMessage = vm::dismissMessage,
+                    requestedFilter = salesFilter,
+                    onFilterConsumed = { salesFilter = null },
                 )
                 Tab.ASSISTANT -> AssistantScreen(
                     articles = articles,
