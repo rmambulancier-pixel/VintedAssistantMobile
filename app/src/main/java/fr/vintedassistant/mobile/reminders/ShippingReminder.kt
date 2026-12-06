@@ -124,7 +124,7 @@ class ShippingReminderWorker(context: Context, params: WorkerParameters) : Corou
             val restockAdvice = fr.vintedassistant.mobile.domain.Restock.advise(stock, sales)
             val restockPosted = fr.vintedassistant.mobile.notifications.QuickActions.restock(c, restockAdvice, now)
             val plan = fr.vintedassistant.mobile.domain.RepublishPlanner.plan(articles, repo.republishedTimestamps.first(), settings.republish, now, listings = repo.platformListings.first())
-            val dashboard = fr.vintedassistant.mobile.domain.computeDashboard(articles, sales, settings.dashboard, now, supplies = container.supplies.items.first())
+            val dashboard = fr.vintedassistant.mobile.domain.computeDashboard(articles, sales, settings.dashboard, now, supplies = container.supplies.items.first(), listings = listings)
             val favorites = repo.notices.first().count {
                 !it.handled && it.kind == fr.vintedassistant.mobile.domain.VintedEventKind.FAVORITE && it.postedAt > now - 2 * fr.vintedassistant.mobile.domain.DAY_MS
             }

@@ -74,8 +74,11 @@ class MainViewModel(
     val exportReport: StateFlow<ExportReport?> = _exportReport.asStateFlow()
 
     val dashboard: StateFlow<DashboardStats?> =
-        combine(repository.articles, repository.sales, settingsStore.settings, clock, supplies.items) { a, s, st, now, sup ->
-            computeDashboard(a, s, st.dashboard, now, supplies = sup)
+        combine(
+            combine(repository.articles, repository.sales, ::Pair),
+            settingsStore.settings, clock, supplies.items, repository.platformListings,
+        ) { (a, s), st, now, sup, l ->
+            computeDashboard(a, s, st.dashboard, now, supplies = sup, listings = l)
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Stock pièce par pièce : achats fournisseur croisés avec les fiches. */

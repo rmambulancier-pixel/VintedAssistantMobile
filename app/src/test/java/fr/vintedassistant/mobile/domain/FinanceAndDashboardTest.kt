@@ -108,6 +108,10 @@ class FinanceAndDashboardTest {
         assertEquals(29, stats.stagnant.single().daysOnline)
         assertEquals(1800L, stats.stagnant.single().suggestedPriceCents)
         assertEquals(3, stats.stockCount) // vendu exclu
+        // Plus sur Vinted (pas de lien) mais en ligne sur eBay : suivie par la relance eBay, pas ici.
+        val onEbay = listOf(PlatformListing(0, 1, "eBay", "", 2000, at(2026, 11, 28), null, "o", "ETAL-1"))
+        assertEquals(emptyList<Long>(), computeDashboard(listOf(old), emptyList(), DashboardSettings(0, 21, 10), now, zone, listings = onEbay).stagnant.map { it.article.id })
+        assertEquals(listOf(1L), computeDashboard(listOf(old.copy(vintedUrl = "https://www.vinted.fr/items/1")), emptyList(), DashboardSettings(0, 21, 10), now, zone, listings = onEbay).stagnant.map { it.article.id })
         assertEquals(1, stats.draftCount)
         assertEquals(1500L * 3, stats.potentialMarginCents)
     }

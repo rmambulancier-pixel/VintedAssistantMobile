@@ -108,6 +108,7 @@ fun computeDashboard(
     now: Long,
     zone: ZoneId = ZoneId.systemDefault(),
     supplies: List<Supply> = emptyList(),
+    listings: List<PlatformListing> = emptyList(),
 ): DashboardStats {
     val stock = articles.filter { it.status.inStock }
     val counted = sales.filter { it.counted }
@@ -118,8 +119,11 @@ fun computeDashboard(
 
     fun daysToSell(s: Sale): Double? = if (!s.dateKnown) null else s.listedAt?.let { (s.soldAt - it).coerceAtLeast(0L).toDouble() / DAY_MS }
 
+    // Stagnation Vinted (date de visibilité sur Vinted) : pas pour une fiche qui n'est plus sur Vinted mais en ligne
+    // ailleurs (eBay, Leboncoin), suivie par la plateforme elle-même (relance eBay, annonces qui stagnent par plateforme).
+    val elsewhere = listings.filter { it.live && SalePlatform.of(it.platform) != SalePlatform.VINTED }.map { it.articleId }.toSet()
     val stagnant = stock
-        .filter { it.status == ArticleStatus.ONLINE }
+        .filter { it.status == ArticleStatus.ONLINE && !(it.vintedUrl.isBlank() && it.id in elsewhere) }
         .mapNotNull { a ->
             val since = a.lastVisibleAt ?: return@mapNotNull null
             val days = ((now - since) / DAY_MS).toInt()

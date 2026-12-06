@@ -1074,3 +1074,11 @@ Constat : l'Accueil signalait 3 annonces eBay qui stagnent (22 et 26 jours), alo
 - Correction : l'âge d'une annonce eBay part de sa ligne la plus ancienne (`minOf`), ou de la dernière remise en ligne ou baisse. Une remise en ligne remet toutes les lignes à la date du jour, rien ne change de ce côté.
 - Test : `addedPieceDoesNotMakeTheListingYounger`.
 - Vinted intégré, journal du 6 décembre (1.39.0) : série de 4 sans faute sur le prix (premier essai à chaque fois), 4 nouvelles annonces repérées seules, 3 anciennes supprimées par la fenêtre de confirmation. Sur la 4ᵉ, le secours « Supprimer ne répond pas » a été touché sans boîte détectée : le secours note désormais un relevé de la page (boîtes ouvertes, boutons) pour en lire la cause.
+
+## 1.39.2 (6 décembre 2026) : la vraie cause des « annonces qui stagnent » de l'Accueil
+
+Constat après 1.39.1 : l'Accueil montrait toujours les 3 annonces (22 et 26 jours), et l'onglet eBay toutes les annonces « Relance dans 19 jours ».
+
+- Cause réelle : la liste de l'Accueil (`computeDashboard`, `stagnant`) compte depuis la dernière date de visibilité **sur Vinted** de la fiche, au prix de la fiche. Ces 3 pièces ont quitté Vinted et sont en ligne sur eBay, publiées par Étal le 4 décembre : pour eBay, elles ont 2 jours. Le diagnostic de 1.39.1 (pièce ajoutée qui rajeunit l'annonce) était faux pour ce cas ; la correction reste juste et est gardée.
+- Correction : une fiche sans lien Vinted et en ligne ailleurs ne compte plus dans la stagnation Vinted. Sa stagnation se suit sur sa plateforme (relance eBay, annonces qui stagnent par plateforme). `computeDashboard(listings)` ; appelants : Accueil, rappel quotidien, widget.
+- Test : `dashboardFindsStagnantOnlineArticles` complété.
