@@ -1221,3 +1221,7 @@ Tests : `ListingHandoverTest` (2, dont le doublon eBay), `RepositoryTest` (+1).
 ## 1.42.1 (6 décembre 2026) : prix changés sur eBay repris par Étal
 
 Relevé du 6 décembre : l'utilisateur applique les « prix conseillés » d'eBay directement sur eBay. Étal gardait l'ancien prix eBay : la comparaison l'affichait, et une baisse automatique serait partie de l'ancien prix (jusqu'à remonter le prix au-dessus de celui choisi sur eBay). Le contrôle des annonces lit maintenant `pricingSummary.price` et reprend le prix d'eBay pour toutes les pièces de l'annonce. Test : `EbayCheckTest` complété.
+
+## 1.42.2 (6 décembre 2026) : « Banque » ne reste plus dans « À faire » pour un écart de change
+
+Relevé du 6 décembre : « Banque, 1 écart » permanent sur l'accueil pour la commande Nihaojewelry du 10 novembre (34,03 € dans Étal, 33,49 € débités : change et frais). Rien à faire de ce côté. `MoneyPilotExchange.Bilan.notables` : seuls les écarts d'au moins 1 € et 3 % de la commande comptent dans « À faire » ; les autres restent visibles dans le détail.

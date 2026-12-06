@@ -238,7 +238,7 @@ private fun rememberHomeTodo(
                 when {
                     l.etat == "absent" -> 0
                     l.banque == null -> 1
-                    else -> MoneyPilotExchange.bilan(l.banque, sales, orders, supplies, java.time.LocalDate.now()).let { it.sansCommande.size + it.ecarts.size }
+                    else -> MoneyPilotExchange.bilan(l.banque, sales, orders, supplies, java.time.LocalDate.now()).let { it.sansCommande.size + it.notables.size }
                 }
             }.getOrDefault(0)
         }

@@ -132,7 +132,15 @@ object MoneyPilotExchange {
         val sansCommande: List<Achat>,
         /** Commandes dont le montant débité diffère (change, frais) : commande, montant débité. */
         val ecarts: List<Pair<PurchaseOrder, Long>>,
-    )
+    ) {
+        /**
+         * Écarts qui méritent une action : au moins 1 € et 3 % de la commande. Le change et les frais bancaires d'une
+         * commande en dollars font quelques dizaines de centimes (relevé du 6 décembre : 34,03 € dans Étal, 33,49 €
+         * débités) : montrés dans le détail, pas dans « À faire ».
+         */
+        val notables: List<Pair<PurchaseOrder, Long>>
+            get() = ecarts.filter { (o, debit) -> kotlin.math.abs(debit - o.totalCents).let { it >= 100 && it * 100 >= 3 * o.totalCents } }
+    }
 
     fun bilan(b: Banque, sales: List<Sale>, orders: List<PurchaseOrder>, supplies: List<Supply>, today: LocalDate,
               zone: ZoneId = ZoneId.systemDefault()): Bilan {
