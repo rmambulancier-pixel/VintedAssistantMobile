@@ -76,3 +76,36 @@ class EbayCheckTest {
         assertEquals(manual, EbayCheck.manualSaleFor(sales + other, group, ordered, 925))
     }
 }
+
+class ListingHandoverTest {
+    private fun a(id: Long, status: ArticleStatus, title: String = "Collier tennis 45 cm") = Article(id, title, 150, 1000, status, id)
+    private fun row(id: Long, articleId: Long, platform: String, sku: String = "") = PlatformListing(id, articleId, platform, "", null, id, null, "", sku)
+
+    @Test
+    fun soldPieceListingMovesToAnIdenticalPieceInStock() {
+        // Relevé du 6 décembre : collier vendu sur eBay, son annonce Vinted restait « à retirer » avec 4 colliers en stock.
+        val articles = listOf(a(100, ArticleStatus.SOLD), a(87, ArticleStatus.ONLINE), a(90, ArticleStatus.ONLINE), a(5, ArticleStatus.ONLINE, "Bracelet"))
+        val rows = listOf(
+            row(1, 100, "Vinted"), row(2, 100, "eBay", sku = "ETAL-94"), row(3, 87, "eBay", sku = "ETAL-94"),
+            row(4, 90, "Leboncoin"), row(5, 100, "Leboncoin"),
+        )
+        val moves = ListingHandover.plan(articles, rows)
+        // Vinted vers 87 ; Leboncoin vers 87 aussi (90 y est déjà) ; l'annonce eBay groupée ne bouge pas.
+        assertEquals(listOf(Triple(1L, 100L, 87L), Triple(5L, 100L, 87L)), moves.map { Triple(it.listing.id, it.fromId, it.toId) })
+        assertEquals(emptyList<ListingHandover.Move>(), ListingHandover.plan(articles, rows, onlyFrom = 87))
+        // Plus de pièce identique : l'annonce reste à retirer.
+        assertEquals(emptyList<ListingHandover.Move>(), ListingHandover.plan(articles.filter { it.id == 100L || it.id == 5L }, rows))
+    }
+
+    @Test
+    fun handNotedEbaySaleAndOrderSaleAreFlaggedAsDuplicates() {
+        fun sale(id: Long, buyer: String, price: Long, notes: String) =
+            Sale(id, id, "Collier tennis 45 cm rivière", "Colliers", price, 200, 0, 1_000_000L + id, null, buyer = buyer, notes = notes, platform = "eBay")
+        val hand = sale(1, "joseph laranjeira", 1000, "")
+        val order = sale(2, "josephangelo.laranje", 925, "eBay commande 25-1/1#1")
+        assertEquals(true, SaleRules.lookDuplicate(hand, order))
+        val issues = Coherence.check(emptyList(), listOf(hand, order), emptyList(), 2_000_000L)
+        assertEquals(listOf(Coherence.Kind.DUPLICATE_SALE), issues.map { it.kind })
+        assertEquals(1L, issues.single().otherId)
+    }
+}

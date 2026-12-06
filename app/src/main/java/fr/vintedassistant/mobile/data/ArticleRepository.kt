@@ -183,11 +183,11 @@ class ArticleRepository(
     }
 
     /** Vente eBay lue dans les commandes : enregistrée une seule fois (repère dans la note). Renvoie vrai si nouvelle. */
-    suspend fun recordEbaySale(articleId: Long, priceCents: Long, buyer: String, marker: String, soldAt: Long): Boolean = db.withTransaction {
+    suspend fun recordEbaySale(articleId: Long, priceCents: Long, buyer: String, marker: String, soldAt: Long, feesCents: Long = 0): Boolean = db.withTransaction {
         if (saleDao.getAll().any { it.notes.contains(marker) }) return@withTransaction false
         val article = articleDao.getById(articleId) ?: return@withTransaction false
         if (article.status == ArticleStatus.SOLD.label) return@withTransaction false
-        recordSale(articleId, SaleValidation.Valid(priceCents, 0, buyer, platform = "eBay"))
+        recordSale(articleId, SaleValidation.Valid(priceCents, feesCents, buyer, platform = "eBay"))
         saleDao.forArticle(articleId).lastOrNull()?.let { s -> saleDao.update(s.copy(notes = marker, soldAt = soldAt.takeIf { it > 0 } ?: s.soldAt)) }
         true
     }
@@ -471,8 +471,46 @@ class ArticleRepository(
             )
         )
         articleDao.update(article.copy(status = ArticleStatus.SOLD.label, updatedAt = now))
+        // Annonces encore en ligne ailleurs : elles passent sur une pièce identique encore en stock.
+        handOver(articleId)
         if (sale.platform != "eBay") onSaleRecorded?.invoke()
         id
+    }
+
+    /** Annonces passées sur une autre pièce lors de la dernière vente enregistrée (plateforme, titre). */
+    var lastHandover: List<String> = emptyList()
+        private set
+
+    /**
+     * Voir [fr.vintedassistant.mobile.domain.ListingHandover]. [onlyFrom] : la pièce qui vient de se vendre ; null :
+     * toutes les pièces vendues encore en ligne (remise en ordre au démarrage). Renvoie le nombre d'annonces passées.
+     */
+    suspend fun handOver(onlyFrom: Long? = null): Int = db.withTransaction {
+        val articles = getAllArticles()
+        val rows = listingDao.getAll().map { it.toDomain() }
+        val moves = fr.vintedassistant.mobile.domain.ListingHandover.plan(articles, rows, onlyFrom)
+        val now = clock()
+        for (m in moves) {
+            val from = articleDao.getById(m.fromId) ?: continue
+            val to = articleDao.getById(m.toId) ?: continue
+            val old = listingDao.get(m.fromId, m.listing.platform) ?: continue
+            val existing = listingDao.get(m.toId, m.listing.platform)
+            listingDao.markRemoved(m.fromId, m.listing.platform, now)
+            listingDao.upsert(old.copy(id = existing?.id ?: 0, articleId = m.toId, removedAt = null))
+            var target = to.copy(status = if (to.status == ArticleStatus.DRAFT.label) ArticleStatus.ONLINE.label else to.status, updatedAt = now)
+            if (fr.vintedassistant.mobile.domain.SalePlatform.of(m.listing.platform) == fr.vintedassistant.mobile.domain.SalePlatform.VINTED) {
+                // Le lien Vinted, ses relevés et ses dates suivent l'annonce ; la pièce vendue ne le garde pas (sinon
+                // deux fiches pour la même annonce).
+                target = target.copy(
+                    vintedUrl = from.vintedUrl.ifBlank { old.url }, favoritesCount = from.favoritesCount, viewsCount = from.viewsCount,
+                    firstPublishedAt = from.firstPublishedAt ?: target.firstPublishedAt, lastPublishedAt = from.lastPublishedAt ?: target.lastPublishedAt,
+                )
+                articleDao.update(from.copy(vintedUrl = "", favoritesCount = null, viewsCount = null, updatedAt = now))
+            }
+            articleDao.update(target)
+        }
+        lastHandover = moves.map { "${it.listing.platform} : ${articles.firstOrNull { a -> a.id == it.toId }?.title.orEmpty()}" }
+        moves.size
     }
 
     /**

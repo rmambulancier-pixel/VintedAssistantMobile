@@ -40,6 +40,9 @@ interface PlatformListingDao {
     @Query("SELECT * FROM platform_listings WHERE platform = :platform AND sku = :sku")
     suspend fun bySku(platform: String, sku: String): List<PlatformListingEntity>
 
+    @Query("SELECT * FROM platform_listings")
+    suspend fun getAll(): List<PlatformListingEntity>
+
     @Query("SELECT * FROM platform_listings WHERE platform = :platform")
     suspend fun byPlatform(platform: String): List<PlatformListingEntity>
 

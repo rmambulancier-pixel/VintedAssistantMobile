@@ -135,6 +135,15 @@ class MainViewModel(
             } catch (e: Exception) {
                 // Non bloquant.
             }
+            // Pièces vendues encore en ligne ailleurs : leur annonce passe sur une pièce identique encore en stock.
+            try {
+                val n = repository.handOver()
+                if (n > 0) _message.value = "$n annonce(s) d'une pièce vendue passée(s) sur une pièce identique encore en stock : rien à retirer."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Non bloquant.
+            }
             // Remise en ordre des imports des versions précédentes (sans effet si déjà fait).
             try {
                 val r = repository.vintedImports.cleanUpImportedData()

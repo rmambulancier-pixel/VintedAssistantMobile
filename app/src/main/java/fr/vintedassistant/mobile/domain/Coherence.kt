@@ -129,6 +129,22 @@ object Coherence {
             }
         }
 
+        // 2 ter. Vente eBay notée à la main, puis lue dans la commande (6 décembre : « joseph laranjeira » à la main,
+        // « josephangelo.laranje » dans la commande) : acheteurs différents, une seule porte le repère de commande.
+        val ebay = counted.filter { SalePlatform.of(it.platform) == SalePlatform.EBAY }
+        val marked = ebay.filter { it.notes.contains(EbayCheck.ORDER_MARK) }
+        for (hand in ebay.filter { !it.notes.contains(EbayCheck.ORDER_MARK) }.sortedBy { it.id }) {
+            if (hand.id in seen) continue
+            val order = marked.filter { it.id !in seen && SaleRules.lookDuplicate(hand, it) }.minByOrNull { kotlin.math.abs(it.soldAt - hand.soldAt) } ?: continue
+            seen += hand.id; seen += order.id
+            out += Issue(
+                Kind.DUPLICATE_SALE,
+                "« ${hand.title.take(50)} » : vente eBay notée à la main (${Money.formatEuros(hand.salePriceCents)}) et la même lue dans la commande eBay " +
+                    "(${Money.formatEuros(order.salePriceCents)}). Si c'est la même vente, supprime celle notée à la main : sa pièce revient en stock.",
+                hand.articleId, hand.id, pairId = order.id,
+            )
+        }
+
         // 3. Coloris contradictoire entre le titre et la ligne d'achat (fiches encore en stock).
         for (a in articles.filter { it.status.inStock && it.purchaseItemId != null }) {
             val line = lineOf[a.purchaseItemId] ?: continue

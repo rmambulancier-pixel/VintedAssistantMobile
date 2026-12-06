@@ -86,6 +86,11 @@ object SaleRules {
      */
     fun lookDuplicate(a: Sale, b: Sale): Boolean {
         if (a.id == b.id || !a.counted || !b.counted) return false
+        // eBay : une vente notée à la main et la même lue dans la commande n'ont pas le même acheteur (nom affiché
+        // contre pseudo, relevé du 6 décembre) : une seule des deux porte le repère de commande, c'est le signe.
+        val ebayPair = SalePlatform.of(a.platform) == SalePlatform.EBAY && SalePlatform.of(b.platform) == SalePlatform.EBAY &&
+            a.notes.contains(EbayCheck.ORDER_MARK) != b.notes.contains(EbayCheck.ORDER_MARK)
+        if (ebayPair) return kotlin.math.abs(a.soldAt - b.soldAt) <= 2 * DAY_MS && StockLedger.similarity(a.title, b.title) >= 0.6
         if (a.buyer.isBlank() || !a.buyer.trim().equals(b.buyer.trim(), ignoreCase = true)) return false
         if (SalePlatform.of(a.platform) != SalePlatform.of(b.platform)) return false
         if (kotlin.math.abs(a.soldAt - b.soldAt) > 2 * DAY_MS) return false

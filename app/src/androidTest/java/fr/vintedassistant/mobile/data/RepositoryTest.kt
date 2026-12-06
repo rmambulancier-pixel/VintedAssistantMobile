@@ -970,6 +970,22 @@ class RepositoryTest {
         assertTrue(!repo.adoptEbaySale(group, "eBay commande 10/10#1", ordered, 1384))
     }
 
+    /** Pièce vendue sur eBay : son annonce Vinted passe sur un collier identique en stock, rien à retirer. */
+    @Test
+    fun soldPieceHandsItsVintedListingToAnIdenticalPiece() = runBlocking {
+        val a = repo.add(fr.vintedassistant.mobile.domain.NewArticle("Collier tennis", 81, 1000))
+        val b = repo.add(fr.vintedassistant.mobile.domain.NewArticle("Collier tennis", 81, 1000))
+        repo.publishOn(a, "Vinted", 1000, "https://www.vinted.fr/items/11096582228-collier")
+        repo.ebayPublished(listOf(a, b), "ETAL-$a", "offer", "https://www.ebay.fr/itm/801000829647", 1384)
+        repo.recordSale(a, SaleValidation.Valid(925, 0, "acheteur", platform = "eBay"))
+        val live = repo.platformListings.first().filter { it.live }
+        assertTrue(live.none { it.articleId == a && it.platform == "Vinted" })
+        assertTrue(live.any { it.articleId == b && it.platform == "Vinted" })
+        assertEquals("https://www.vinted.fr/items/11096582228-collier", repo.getArticle(b)!!.vintedUrl)
+        assertEquals("", repo.getArticle(a)!!.vintedUrl)
+        assertEquals(ArticleStatus.SOLD, repo.getArticle(a)!!.status)
+    }
+
     /** Même annonce Vinted sur deux fiches (relevé du 4 décembre) : la vendue la garde, l'autre reste sur eBay seulement. */
     @Test
     fun sharedVintedLinkIsRepairedWithoutLosingOtherListings() = runBlocking {

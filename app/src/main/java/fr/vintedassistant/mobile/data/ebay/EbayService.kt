@@ -625,7 +625,7 @@ class EbayService(
                 // Déjà enregistrée (par une synchronisation, ou à la main pendant le « Paiement en attente »).
                 if (repository.adoptEbaySale(group, line.marker(unit), line.createdAt, line.priceCents)) continue
                 val target = candidates.firstOrNull { it.id !in used } ?: break
-                if (repository.recordEbaySale(target.id, line.priceCents, line.buyer, line.marker(unit), line.createdAt)) {
+                if (repository.recordEbaySale(target.id, line.priceCents, line.buyer, line.marker(unit), line.createdAt, feesCents = vault.freeShippingCents)) {
                     newSales++
                     used += target.id
                     lastNewSaleIds = lastNewSaleIds + target.id

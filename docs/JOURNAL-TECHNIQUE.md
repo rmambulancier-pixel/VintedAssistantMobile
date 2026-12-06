@@ -1201,3 +1201,19 @@ Tests :
 - `RepositoryTest` (+1 : la vente notée à la main reprise par la commande).
 
 Pas vérifié sur le téléphone : l'appel eBay réel du contrôle (pas d'accès au compte ici).
+
+## 1.42.0 (6 décembre 2026) : l'annonce suit le bijou, doublon eBay repéré, envoi eBay compté
+
+Relevé du 6 décembre, 14 h :
+- collier tennis vendu sur eBay : Étal demandait de retirer son annonce Vinted alors que quatre colliers identiques restaient en stock ;
+- la même vente eBay enregistrée deux fois : une fois à la main (« joseph laranjeira », 10,00 €), une fois par la synchronisation (« josephangelo.laranje », 9,25 €), avant l'installation de la 1.41.0 ; le contrôle ne la voyait pas (acheteurs différents) ;
+- livraison offerte sur eBay : bordereau Mondial Relay acheté sur eBay, 2,78 € par vente, absent des frais des ventes eBay.
+
+Choix validé avec l'utilisateur : une fiche par pièce reste le modèle (coût par lot, ventes, colis, corrections). Ce qui change, c'est que l'annonce suit le bijou.
+
+- `ListingHandover` : une pièce vendue dont l'annonce Vinted ou Leboncoin reste en ligne la passe à une pièce identique (même titre) en ligne ou en brouillon, pas déjà sur cette plateforme. Pour Vinted, le lien, les relevés et les dates suivent ; la pièce vendue perd le lien (sinon deux fiches pour une annonce). Sans pièce identique : toujours « à retirer ». Annonces eBay groupées : inchangé (la quantité baisse). Fait à chaque vente (`recordSale`) et au démarrage pour les pièces déjà vendues.
+- Contrôle de cohérence : une vente eBay sans repère de commande et une vente eBay avec repère, à moins de deux jours, bijou proche : doublon signalé, quel que soit l'acheteur.
+- Ventes eBay lues dans les commandes : frais = coût de la livraison offerte réglé dans Étal (`freeShippingCents`).
+- Envoi du suivi à eBay : inutile avec les bordereaux achetés sur eBay (eBay a déjà le numéro et le transmet à l'acheteur). Pas fait.
+
+Tests : `ListingHandoverTest` (2, dont le doublon eBay), `RepositoryTest` (+1).
