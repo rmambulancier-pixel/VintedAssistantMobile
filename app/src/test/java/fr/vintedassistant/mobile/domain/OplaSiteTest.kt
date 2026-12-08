@@ -27,6 +27,9 @@ class OplaSiteTest {
     fun productLinkAndCopiedLink() {
         assertEquals("https://www.opla.co/product/art_123abc", OplaSite.productUrl("https://www.opla.co/product/art_123abc?from=sell"))
         assertNull(OplaSite.productUrl("https://www.opla.co/account/listings"))
+        assertTrue(OplaSite.isSellForm("https://www.opla.co/sell/create"))
+        assertFalse(OplaSite.isSellForm("https://www.opla.co/recherche-photo"))
+        assertFalse(OplaSite.isSellForm("https://www.opla.co/account/verify"))
         assertEquals(
             "https://www.opla.co/auth/verify?token=xyz",
             OplaSite.linkIn("Connecte-toi : https://www.opla.co/auth/verify?token=xyz."),

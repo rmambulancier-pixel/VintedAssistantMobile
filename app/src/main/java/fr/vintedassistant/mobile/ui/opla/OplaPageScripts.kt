@@ -83,11 +83,26 @@ internal object OplaPageScripts {
         """.trimIndent()
     }
 
+    /**
+     * Champ photo du formulaire de vente : jamais celui de la recherche par photo d'Opla (barre « Rechercher sur Opla »,
+     * relevé du 8 décembre : les photos d'une fiche y sont parties et ont lancé une recherche).
+     */
+    private const val SELL_INPUT = """
+      function sellInput(i){
+        if(i.disabled||(i.accept&&!/image/.test(i.accept)))return false;
+        if(i.closest('header,nav,[role="search"],form[role="search"]'))return false;
+        let p=i.parentElement;
+        for(let k=0;k<4&&p;k++,p=p.parentElement){if(/recherch|search/i.test((p.innerText||'')+' '+(p.getAttribute('aria-label')||'')))return false;}
+        return /\/sell/.test(location.pathname);
+      }
+    """
+
     /** Nombre de photos choisies affichées dans le formulaire (aperçus blob: ou data:), et de champs fichier. */
     val photoState: String = """
         (function(){
+          $SELL_INPUT
           const shown=Array.from(document.querySelectorAll('img')).filter(i=>/^(blob|data):/.test(i.src||'')).length;
-          const inputs=Array.from(document.querySelectorAll('input[type="file"]')).filter(i=>!i.disabled&&(!i.accept||/image/.test(i.accept))).length;
+          const inputs=Array.from(document.querySelectorAll('input[type="file"]')).filter(sellInput).length;
           return JSON.stringify({shown:shown,inputs:inputs});
         })();
     """.trimIndent()
@@ -103,8 +118,9 @@ internal object OplaPageScripts {
      */
     val dropPhotos: String = """
         (function(){
+          $SELL_INPUT
           const list=window.__etalPhotos||[];if(!list.length)return 'vide';
-          const inp=Array.from(document.querySelectorAll('input[type="file"]')).find(i=>!i.disabled&&(!i.accept||/image/.test(i.accept)));
+          const inp=Array.from(document.querySelectorAll('input[type="file"]')).find(sellInput);
           if(!inp)return 'absent';
           const dt=new DataTransfer();
           list.forEach((b,i)=>{const bin=atob(b);const a=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)a[k]=bin.charCodeAt(k);

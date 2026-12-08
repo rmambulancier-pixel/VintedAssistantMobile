@@ -1273,3 +1273,12 @@ Demande de l'utilisateur, en connaissance du risque : une bêta Opla comme celle
 
 Tests : `OplaFillTest` (2). Capture de la barre avec la bêta active.
 Pas vérifié : la page de vente d'Opla elle-même (elle demande d'être connecté, pas visible d'ici). Les champs sont reconnus par leur libellé (titre, description, prix), pas par une structure relevée : premier essai à faire sur le téléphone, puis « Relevé » si un champ n'est pas trouvé.
+
+## 1.46.1 (8 décembre 2026) : photos jamais envoyées à la recherche par photo d'Opla
+
+Relevé de l'utilisateur : « Remplir » touché hors du formulaire de vente (Opla l'avait renvoyé vers « Vérifier mon profil », /account/verify). Le seul champ photo de la page était celui de la recherche par photo d'Opla (barre « Rechercher sur Opla ») : la photo de la fiche y est partie et Opla a lancé une recherche (« 48 articles qui ressemblent à ta photo » ; Opla garde la photo 30 jours).
+
+- « Remplir » n'agit que dans le formulaire de vente (adresse /sell/…, `OplaSite.isSellForm`) ; ailleurs, il le dit.
+- Dépôt des photos : jamais dans un champ de l'en-tête, de la navigation ou d'une zone de recherche, et seulement sur une page /sell.
+- Hors formulaire de vente, l'ajout de photo d'Opla (recherche par photo comprise) ouvre la galerie, sans proposer les photos de la fiche.
+- Relevé : la vente sur le site passe par « Vérifier mon profil » (« Payer et vérifier · 1,00 € »). Décision de l'utilisateur, rien n'est fait par Étal.

@@ -31,6 +31,10 @@ object OplaSite {
     fun staysInApp(scheme: String?, host: String?): Boolean =
         scheme.equals("https", ignoreCase = true) && !host.isNullOrBlank() && !OUTSIDE.containsMatchIn(host.lowercase())
 
+    /** Page du formulaire de vente (/sell/...) : la seule où Étal propose ou dépose les photos d'une fiche. */
+    fun isSellForm(url: String?): Boolean =
+        url != null && Regex("""^https://([a-z0-9-]+\.)*opla\.co/sell/""", RegexOption.IGNORE_CASE).containsMatchIn(url.trim())
+
     /** Adresse d'une annonce Opla (page produit), sans paramètres ; null sur les autres pages. */
     fun productUrl(url: String?): String? = url?.let { PRODUCT.find(it.trim())?.value }
 

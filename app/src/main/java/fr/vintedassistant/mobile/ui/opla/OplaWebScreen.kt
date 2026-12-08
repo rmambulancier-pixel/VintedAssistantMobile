@@ -255,6 +255,11 @@ fun OplaWebScreen(
     // Rien n'est publié : l'utilisateur vérifie, complète et publie dans Opla.
     suspend fun fillForm(a: Article) {
         val web = session.webView ?: return
+        // Seulement dans le formulaire de vente : ailleurs, le seul champ photo est la recherche par photo d'Opla.
+        if (!OplaSite.isSellForm(currentUrl)) {
+            status = "« Remplir » marche seulement dans le formulaire de vente : touche « Vendre » d'abord."
+            return
+        }
         filling = true
         val rec = JSONObject().put("article", a.id)
         try {
@@ -571,10 +576,11 @@ fun OplaWebScreen(
                                 session.multiple = fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE
                                 session.galleryIntent = runCatching { fileChooserParams.createIntent() }.getOrNull()
                                 val a = currentArticle
-                                if (a != null && a.photos.isNotEmpty()) {
+                                // Photos de la fiche proposées seulement pour une annonce, pas pour la recherche par photo.
+                                if (a != null && a.photos.isNotEmpty() && OplaSite.isSellForm(currentUrl)) {
                                     askPhotos = true
                                 } else {
-                                    if (a == null) status = "Choisis le bijou en haut : Étal proposera ses photos."
+                                    if (a == null && OplaSite.isSellForm(currentUrl)) status = "Choisis le bijou en haut : Étal proposera ses photos."
                                     openGallery()
                                 }
                                 return true
