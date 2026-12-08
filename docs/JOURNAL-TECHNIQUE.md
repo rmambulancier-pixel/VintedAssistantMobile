@@ -1261,3 +1261,15 @@ Retour de l'utilisateur : le partage des photos vers l'appli Opla ne marche pas 
 
 Tests : `OplaSiteTest` (4). Captures de la barre et de la liste avec les données du 6 décembre.
 Pas vérifié sur le téléphone : la connexion à Opla dans Étal (méthodes de connexion d'Opla inconnues d'ici ; Google bloque sa connexion dans les navigateurs intégrés), et la forme exacte du sélecteur de photos du site.
+
+## 1.46.0 (8 décembre 2026) : bêta « Remplir » dans Opla intégré
+
+Demande de l'utilisateur, en connaissance du risque : une bêta Opla comme celle de Vinted intégré (« on n'a pas eu l'accord de Vinted non plus »).
+
+- Aide d'Opla intégré (montrée une fois à l'ouverture, puis « Aide et bêta ») : risque écrit en clair (article 17 des conditions d'Opla, avertissement puis sanctions s'il reste sans effet), garde-fous, « J'ai compris, activer la bêta » et « Arrêter la bêta ». Réglage `betaOplaAccepted`, désactivé par défaut.
+- Bêta active : bouton « Remplir » (`OplaPageScripts`). Photos de la fiche réduites à 1600 px et déposées dans le champ fichier du formulaire comme un glisser-déposer, si aucune n'est encore affichée (le sélecteur ne s'ouvre pas sans un vrai toucher, constat Vinted du 19 novembre). Puis titre, description et prix (« 9.90 ») dans les champs encore vides, reconnus par leur libellé ; un champ déjà rempli n'est pas touché, d'où « Remplir » à chaque étape si le formulaire en a plusieurs. Compte rendu sous la barre (`OplaFill`). Rien n'est publié, aucun message ni offre.
+- « Relevé » (bêta) : structure de la page (titres, champs avec type, nom, libellé, rempli ou non, jamais la valeur ; boutons visibles ; aperçus de photos) et dernier remplissage, à copier pour ajuster les règles.
+- Hors bêta, rien ne change : aucun script dans la page.
+
+Tests : `OplaFillTest` (2). Capture de la barre avec la bêta active.
+Pas vérifié : la page de vente d'Opla elle-même (elle demande d'être connecté, pas visible d'ici). Les champs sont reconnus par leur libellé (titre, description, prix), pas par une structure relevée : premier essai à faire sur le téléphone, puis « Relevé » si un champ n'est pas trouvé.

@@ -3,7 +3,7 @@ package fr.vintedassistant.mobile.domain
 /**
  * Annonce pour Opla, à coller dans son site (« Opla intégré ») ou son appli. Opla est une plateforme de seconde main proche de Vinted (acheteur qui
  * paie la protection et l'envoi, 0 % de commission vendeur) : même titre et même prix que sur Vinted, description
- * sans la ligne de hashtags. Rien n'est envoyé à Opla par Étal (conditions d'utilisation d'Opla, article 17).
+ * sans la ligne de hashtags. Sans la bêta « Remplir », Étal ne met rien dans Opla (conditions d'utilisation, article 17).
  */
 object OplaAd {
     /** Titre : celui de la fiche, sans espaces superflus. */

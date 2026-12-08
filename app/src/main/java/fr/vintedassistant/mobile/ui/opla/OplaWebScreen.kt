@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Base64
 import android.webkit.CookieManager
 import android.webkit.JsResult
 import android.webkit.ValueCallback
@@ -77,7 +78,13 @@ import fr.vintedassistant.mobile.ui.container
 import fr.vintedassistant.mobile.ui.copyToClipboard
 import fr.vintedassistant.mobile.ui.screens.LocalLiveListings
 import fr.vintedassistant.mobile.ui.screens.platformTint
+import fr.vintedassistant.mobile.ui.vinted.evalJs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -101,6 +108,10 @@ private class OplaSession {
  * sur Opla à la place de l'utilisateur, création d'annonce comprise. Étal fait ce que font une galerie et un
  * presse-papiers : il propose les photos de la fiche quand la page demande des photos, copie le titre, la
  * description et le prix, et note ce que l'utilisateur déclare publié ou retiré.
+ *
+ * Bêta « Remplir », activée par l'utilisateur en connaissant ce risque (comme Vinted intégré) : à son appui, les photos
+ * de la fiche sont déposées et les champs vides du titre, de la description et du prix remplis ([OplaPageScripts]).
+ * La publication reste toujours un geste de l'utilisateur dans Opla.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -116,6 +127,9 @@ fun OplaWebScreen(
     message: String? = null,
     onDismissMessage: () -> Unit = {},
     initialArticleId: Long? = null,
+    /** Bêta « Remplir » acceptée (risque expliqué dans l'aide). */
+    betaAccepted: Boolean = false,
+    onBeta: (Boolean) -> Unit = {},
     /** Captures d'écran sur la JVM : un cadre à la place du site. */
     preview: Boolean = false,
 ) {
@@ -131,6 +145,10 @@ fun OplaWebScreen(
     var loading by remember { mutableStateOf(false) }
     var currentUrl by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<String?>(null) }
+    var filling by remember { mutableStateOf(false) }
+    // Dernier remplissage (ce qui a été trouvé ou non), joint au relevé de la page.
+    var lastFill by remember { mutableStateOf("") }
+    var survey by remember { mutableStateOf<String?>(null) }
     val tint = platformTint(SalePlatform.OPLA)
 
     // Premier bijou à publier choisi d'office : la barre est prête dès l'ouverture.
@@ -233,6 +251,65 @@ fun OplaWebScreen(
         }
     }
 
+    // Bêta « Remplir » : photos de la fiche déposées si le formulaire n'en a pas encore, puis champs vides remplis.
+    // Rien n'est publié : l'utilisateur vérifie, complète et publie dans Opla.
+    suspend fun fillForm(a: Article) {
+        val web = session.webView ?: return
+        filling = true
+        val rec = JSONObject().put("article", a.id)
+        try {
+            val photoParts = mutableListOf<String>()
+            if (a.photos.isNotEmpty()) {
+                val before = web.evalJs(OplaPageScripts.photoState)?.let { runCatching { JSONObject(it) }.getOrNull() }
+                val inputs = before?.optInt("inputs") ?: 0
+                val shown = before?.optInt("shown") ?: 0
+                rec.put("photosBefore", shown).put("fileInputs", inputs)
+                if (inputs > 0 && shown == 0) {
+                    val store = context.container().photoStore
+                    // Réduites à 1600 px et réencodées : sans les métadonnées des fichiers d'origine.
+                    val staged = withContext(Dispatchers.IO) {
+                        a.photos.mapNotNull { name ->
+                            store.thumbnail(name, 1600)?.let { bmp ->
+                                val out = ByteArrayOutputStream()
+                                bmp.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                                Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                            }
+                        }
+                    }
+                    staged.forEachIndexed { i, b64 -> web.evalJs(OplaPageScripts.stagePhoto(b64, first = i == 0)) }
+                    val dropped = if (staged.isEmpty()) "0" else web.evalJs(OplaPageScripts.dropPhotos)
+                    var now = 0
+                    for (i in 0 until 16) {
+                        now = web.evalJs(OplaPageScripts.photoState)?.let { runCatching { JSONObject(it).optInt("shown") }.getOrNull() } ?: 0
+                        if (now >= staged.size) break
+                        delay(500)
+                    }
+                    rec.put("photosDropped", dropped).put("photosShown", now)
+                    photoParts += OplaFill.photos(staged.size, dropped, now)
+                }
+            }
+            val raw = web.evalJs(OplaPageScripts.fill(OplaAd.title(a), OplaAd.description(a), OplaAd.fieldPrice(a)))
+            val r = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+            rec.put("text", r ?: JSONObject.NULL)
+            status = OplaFill.summary(photoParts, r, OplaAd.fieldPrice(a))
+        } catch (e: Exception) {
+            rec.put("error", e.message ?: e.javaClass.simpleName)
+            status = "Remplissage interrompu : ${e.message ?: "erreur"}."
+        } finally {
+            lastFill = rec.toString()
+            filling = false
+        }
+    }
+
+    fun takeSurvey() {
+        val web = session.webView ?: return
+        scope.launch {
+            val page = web.evalJs(OplaPageScripts.survey)
+            survey = "Étal ${fr.vintedassistant.mobile.ui.screens.appVersion(context)}\nREMPLISSAGE ${lastFill.ifBlank { "aucun" }}\n" +
+                "PAGE ${page ?: "relevé impossible"}"
+        }
+    }
+
     BackHandler {
         val web = session.webView
         if (web != null && web.canGoBack()) web.goBack() else onClose()
@@ -247,7 +324,23 @@ fun OplaWebScreen(
         }
     }
 
-    if (intro) OplaIntroDialog { intro = false; onIntroSeen() }
+    if (intro) OplaHelpDialog(betaAccepted, onBeta) { intro = false; onIntroSeen() }
+
+    survey?.let { text ->
+        AlertDialog(
+            onDismissRequest = { survey = null },
+            title = { Text("Relevé de la page Opla") },
+            text = { Text(text.take(4000), Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall) },
+            confirmButton = {
+                TextButton(onClick = {
+                    copyToClipboard(context, "Relevé", text)
+                    survey = null
+                    status = "Relevé copié : colle-le-moi dans Claude pour ajuster le remplissage."
+                }) { Text("Copier") }
+            },
+            dismissButton = { TextButton(onClick = { survey = null }) { Text("Fermer") } },
+        )
+    }
 
     if (board && plan != null) {
         AlertDialog(
@@ -347,18 +440,27 @@ fun OplaWebScreen(
             // Les trois textes à coller, toujours visibles : c'est ce qui sert le plus pendant la saisie.
             val copyPadding = PaddingValues(horizontal = 8.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(enabled = article != null, contentPadding = copyPadding, modifier = Modifier.weight(1f), onClick = {
+                if (betaAccepted) {
+                    Button(
+                        enabled = article != null && !filling && !preview,
+                        contentPadding = copyPadding,
+                        modifier = Modifier.weight(1.25f),
+                        colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Color.White),
+                        onClick = { article?.let { a -> scope.launch { fillForm(a) } } },
+                    ) { Text(if (filling) "En cours…" else "Remplir", maxLines = 1) }
+                }
+                OutlinedButton(enabled = article != null, contentPadding = copyPadding, modifier = Modifier.weight(if (betaAccepted) 0.9f else 1f), onClick = {
                     article?.let { copy("Titre", OplaAd.title(it), "Titre copié. Dans Opla, touche le champ du titre et colle.") }
                 }) { Text("Titre", maxLines = 1) }
-                OutlinedButton(enabled = article != null, contentPadding = copyPadding, modifier = Modifier.weight(1.3f), onClick = {
+                OutlinedButton(enabled = article != null, contentPadding = copyPadding, modifier = Modifier.weight(if (betaAccepted) 1.25f else 1.3f), onClick = {
                     article?.let { copy("Description", OplaAd.description(it), "Description copiée. Dans Opla, touche le champ de description et colle.") }
                 }) { Text("Description", maxLines = 1) }
-                OutlinedButton(enabled = article != null, contentPadding = copyPadding, modifier = Modifier.weight(1.2f), onClick = {
+                OutlinedButton(enabled = article != null, contentPadding = copyPadding, modifier = Modifier.weight(if (betaAccepted) 0.8f else 1.2f), onClick = {
                     article?.let { a ->
                         val p = OplaAd.fieldPrice(a)
                         copy("Prix", p, "Prix copié : $p. Dans Opla, touche le champ du prix et colle.")
                     }
-                }) { Text(article?.let { "Prix ${Money.formatEuros(it.priceCents)}" } ?: "Prix", maxLines = 1) }
+                }) { Text(article?.takeIf { !betaAccepted }?.let { "Prix ${Money.formatEuros(it.priceCents)}" } ?: "Prix", maxLines = 1) }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(onClick = { session.webView?.loadUrl(OplaSite.SELL) }) { Text("Vendre") }
@@ -371,7 +473,8 @@ fun OplaWebScreen(
                 OutlinedButton(onClick = { session.webView?.loadUrl(OplaSite.MESSAGES) }) { Text("Messages") }
                 OutlinedButton(onClick = ::pasteLink) { Text("Coller un lien") }
                 OutlinedButton(enabled = article?.photos?.isNotEmpty() == true, onClick = ::toGallery) { Text("Photos dans la galerie") }
-                TextButton(onClick = { intro = true }) { Text("Aide") }
+                if (betaAccepted) OutlinedButton(onClick = ::takeSurvey) { Text("Relevé") }
+                TextButton(onClick = { intro = true }) { Text(if (betaAccepted) "Aide et bêta" else "Aide") }
             }
             message?.let { m ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -487,7 +590,7 @@ fun OplaWebScreen(
 }
 
 @Composable
-private fun OplaIntroDialog(onDone: () -> Unit) {
+private fun OplaHelpDialog(betaActive: Boolean, onBeta: (Boolean) -> Unit, onDone: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text("Opla intégré") },
@@ -496,26 +599,48 @@ private fun OplaIntroDialog(onDone: () -> Unit) {
                 Text("Le site Opla, dans Étal. Connecte-toi à ton compte Opla la première fois : la connexion reste.")
                 Text(
                     "Pour publier : choisis le bijou en haut, touche « Vendre ». Quand tu touches l'ajout de photos dans Opla, " +
-                        "Étal propose celles de la fiche. Titre, description et prix se copient d'un appui : tu colles chaque champ, " +
-                        "tu complètes catégorie et état, tu publies. Puis « C'est publié » dans Étal.",
-                )
-                Text(
-                    "Étal ne remplit pas le formulaire à ta place comme dans Vinted intégré : le règlement d'Opla (article 17) " +
-                        "interdit tout logiciel qui agit sur Opla pour toi sans son accord écrit, même quand c'est toi qui valides. " +
-                        "Choisir tes photos et coller ton texte restent tes gestes.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        "Étal propose celles de la fiche. Titre, description et prix se copient d'un appui. Tu complètes " +
+                        "catégorie et état, tu publies, puis « C'est publié » dans Étal.",
                 )
                 Text(
                     "Connexion : Google bloque sa connexion dans les navigateurs intégrés aux applis, prends plutôt l'e-mail. " +
-                        "Si Opla t'envoie un lien par e-mail, copie-le (appui long) puis « Coller un lien ». Et si la connexion " +
+                        "Si Opla t'envoie un lien par e-mail, copie-le (appui long) puis « Coller un lien ». Si la connexion " +
                         "ne passe pas, « Photos dans la galerie » met les photos dans l'album Étal pour l'appli Opla.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Surface(
+                    color = if (betaActive) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+                    shape = MaterialTheme.shapes.medium,
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (betaActive) "Bêta « Remplir » : active" else "Bêta « Remplir »", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Un appui sur « Remplir » dépose les photos de la fiche et remplit le titre, la description et le prix " +
+                                "dans le formulaire de vente d'Opla. Tu vérifies, tu complètes et tu publies toi-même.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            "Risque : l'article 17 des conditions d'utilisation d'Opla interdit ce type d'outil sans leur accord " +
+                                "écrit. Opla prévoit un avertissement, puis des sanctions s'il reste sans effet. Si Opla t'avertit, " +
+                                "arrête la bêta ici.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            "Garde-fous : rien ne se fait sans ton appui sur « Remplir ». Étal ne publie jamais, n'envoie ni " +
+                                "message ni offre, ne lit ni mot de passe ni cookie, et ne contourne aucune protection.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        if (betaActive) {
+                            OutlinedButton(onClick = { onBeta(false) }) { Text("Arrêter la bêta") }
+                        } else {
+                            Button(onClick = { onBeta(true) }) { Text("J'ai compris, activer la bêta") }
+                        }
+                    }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = onDone) { Text("Compris") } },
+        confirmButton = { TextButton(onClick = onDone) { Text("Fermer") } },
     )
 }
 

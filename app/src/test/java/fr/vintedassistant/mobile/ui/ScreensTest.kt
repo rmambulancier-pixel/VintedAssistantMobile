@@ -201,7 +201,7 @@ class ScreensTest {
         shot("opla", data = data) {
             fr.vintedassistant.mobile.ui.opla.OplaWebScreen(
                 articles = data.articles, modifier = Modifier, introSeen = true, onIntroSeen = {}, onOpenArticle = {},
-                onPublished = { _, _ -> }, onGone = {}, onClose = {}, preview = true,
+                onPublished = { _, _ -> }, onGone = {}, onClose = {}, betaAccepted = true, preview = true,
             )
         }
     }

@@ -1,0 +1,141 @@
+package fr.vintedassistant.mobile.ui.opla
+
+import org.json.JSONObject
+
+/**
+ * Bêta « Remplir » d'Opla intégré, activée par l'utilisateur en connaissant le risque : l'article 17 des conditions
+ * d'utilisation d'Opla interdit ce type d'outil sans son accord écrit. Scripts exécutés dans la page de vente d'Opla,
+ * seulement quand l'utilisateur touche un bouton. Ils ne lisent ni mot de passe ni cookie, ne publient jamais et
+ * n'envoient ni message ni offre : ils déposent les photos de la fiche, remplissent les champs vides du titre, de la
+ * description et du prix, ou décrivent la structure du formulaire (sans les valeurs saisies).
+ *
+ * La page de vente d'Opla n'a pas pu être vue d'ici (elle demande d'être connecté) : les champs sont reconnus par
+ * leur libellé, pas par une structure relevée. Le « Relevé » sert à ajuster ces règles.
+ */
+internal object OplaPageScripts {
+    private const val HELPERS = """
+      function vis(e){if(!e)return false;const r=e.getBoundingClientRect();const s=getComputedStyle(e);
+        return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';}
+      function labelOf(e){
+        const parts=[];
+        if(e.labels)for(const l of e.labels)parts.push(l.innerText||'');
+        const lb=e.getAttribute('aria-labelledby');
+        if(lb)lb.split(/\s+/).forEach(id=>{const x=document.getElementById(id);if(x)parts.push(x.innerText||'');});
+        parts.push(e.getAttribute('aria-label')||'',e.getAttribute('placeholder')||'',e.getAttribute('name')||'',e.id||'');
+        let p=e.parentElement;
+        for(let i=0;i<3&&p;i++,p=p.parentElement){const t=(p.innerText||'').trim();if(t&&t.length<80){parts.push(t);break;}}
+        return parts.join(' ').replace(/\s+/g,' ').trim().toLowerCase();
+      }
+      const SKIP=['hidden','file','checkbox','radio','submit','button','search','password','email','tel','range','color','date'];
+      function fields(){return Array.from(document.querySelectorAll('input,textarea,[contenteditable="true"]'))
+        .filter(e=>vis(e)&&!e.disabled&&!e.readOnly&&!SKIP.includes((e.type||'').toLowerCase()));}
+      function valueOf(e){return e.isContentEditable?(e.innerText||'').trim():(e.value||'');}
+    """
+
+    /**
+     * Remplit les champs encore vides : titre, description, prix. Un champ déjà rempli n'est pas touché (formulaire en
+     * plusieurs étapes : « Remplir » à chaque étape). Renvoie pour chaque champ « filled », « kept » ou « missing »,
+     * et le libellé du champ utilisé.
+     */
+    fun fill(title: String, description: String, price: String): String {
+        val payload = JSONObject().put("title", title).put("description", description).put("price", price).toString()
+        return """
+        (function(p){
+          $HELPERS
+          const NOT_TITLE=/prix|price|€|recherch|search|marque|brand|taille|size|couleur|color|poids|weight|code|ville|adresse|quantit/;
+          const all=fields();
+          const used=new Set();
+          function pick(list){const e=list.find(x=>!used.has(x));if(e)used.add(e);return e;}
+          const texts=all.filter(e=>e.tagName==='INPUT');
+          const areas=all.filter(e=>e.tagName==='TEXTAREA'||e.isContentEditable);
+          let t=pick(texts.filter(e=>/titre|title|intitul|nom de l.article|nom du produit/.test(labelOf(e))&&!/recherch|search/.test(labelOf(e))));
+          let d=pick(areas.filter(e=>/descri/.test(labelOf(e))));
+          if(!d&&areas.length===1&&!used.has(areas[0])){d=areas[0];used.add(d);}
+          let pr=pick(texts.filter(e=>/prix|price/.test(labelOf(e))&&!/livraison|frais|shipping|protection|achat|original/.test(labelOf(e))));
+          if(!pr)pr=pick(texts.filter(e=>/€/.test(labelOf(e))&&(e.type==='number'||/decimal|numeric/.test(e.getAttribute('inputmode')||''))));
+          if(!t){const c=texts.filter(e=>!used.has(e)&&(e.type||'text')==='text'&&!NOT_TITLE.test(labelOf(e)));if(c.length===1){t=c[0];used.add(t);}}
+          function setVal(e,v){
+            if(e.isContentEditable){
+              e.focus();document.getSelection().selectAllChildren(e);document.execCommand('insertText',false,v);
+            }else{
+              const ml=e.maxLength;if(ml>0&&v.length>ml)v=v.slice(0,ml);
+              const proto=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
+              Object.getOwnPropertyDescriptor(proto,'value').set.call(e,v);
+              e.dispatchEvent(new Event('input',{bubbles:true}));
+              e.dispatchEvent(new Event('change',{bubbles:true}));
+            }
+            if(document.activeElement===e){e.blur();}else{e.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));}
+            return v;
+          }
+          const r={page:location.pathname,fields:all.length};
+          function run(key,e,v){
+            if(!e){r[key]='missing';return;}
+            r[key+'Label']=labelOf(e).slice(0,60);
+            const cur=valueOf(e).trim();
+            // Prix à « 0 » ou « 0,00 » par défaut : considéré comme vide.
+            if(cur&&!(key==='price'&&/^0([.,]0*)?$/.test(cur))){r[key]='kept';return;}
+            if(!v){r[key]='missing';return;}
+            const w=setVal(e,v);r[key]='filled';if(w.length<v.length)r[key+'Cut']=w.length;
+          }
+          run('title',t,p.title);run('description',d,p.description);run('price',pr,p.price);
+          return JSON.stringify(r);
+        })($payload);
+        """.trimIndent()
+    }
+
+    /** Nombre de photos choisies affichées dans le formulaire (aperçus blob: ou data:), et de champs fichier. */
+    val photoState: String = """
+        (function(){
+          const shown=Array.from(document.querySelectorAll('img')).filter(i=>/^(blob|data):/.test(i.src||'')).length;
+          const inputs=Array.from(document.querySelectorAll('input[type="file"]')).filter(i=>!i.disabled&&(!i.accept||/image/.test(i.accept))).length;
+          return JSON.stringify({shown:shown,inputs:inputs});
+        })();
+    """.trimIndent()
+
+    /** Ajoute une photo (JPEG en base64) à la liste à déposer dans le formulaire. */
+    fun stagePhoto(base64: String, first: Boolean): String =
+        (if (first) "window.__etalPhotos=[];" else "") + "window.__etalPhotos.push(" + JSONObject.quote(base64) + ");String(window.__etalPhotos.length);"
+
+    /**
+     * Dépose les photos préparées dans le champ fichier du formulaire, comme un glisser-déposer : le navigateur n'ouvre
+     * pas le sélecteur de fichiers sans un vrai toucher dans la page (constaté sur Vinted le 19 novembre). Renvoie le
+     * nombre de photos déposées, ou « absent ».
+     */
+    val dropPhotos: String = """
+        (function(){
+          const list=window.__etalPhotos||[];if(!list.length)return 'vide';
+          const inp=Array.from(document.querySelectorAll('input[type="file"]')).find(i=>!i.disabled&&(!i.accept||/image/.test(i.accept)));
+          if(!inp)return 'absent';
+          const dt=new DataTransfer();
+          list.forEach((b,i)=>{const bin=atob(b);const a=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)a[k]=bin.charCodeAt(k);
+            dt.items.add(new File([a],'photo-'+(i+1)+'.jpg',{type:'image/jpeg',lastModified:Date.now()}));});
+          inp.files=dt.files;
+          inp.dispatchEvent(new Event('input',{bubbles:true}));
+          inp.dispatchEvent(new Event('change',{bubbles:true}));
+          window.__etalPhotos=[];
+          return String(dt.files.length);
+        })();
+    """.trimIndent()
+
+    /**
+     * Relevé de la page pour ajuster le remplissage : titres, champs (type, nom, libellé, rempli ou non, jamais la
+     * valeur), champs fichier, aperçus de photos, boutons visibles.
+     */
+    val survey: String = """
+        (function(){
+          $HELPERS
+          const out={page:location.pathname,headings:[],fields:[],buttons:[]};
+          document.querySelectorAll('h1,h2,h3,legend').forEach(h=>{const t=(h.innerText||'').trim();if(t&&out.headings.length<15)out.headings.push(t.slice(0,60));});
+          Array.from(document.querySelectorAll('input,textarea,select,[contenteditable="true"],[role="combobox"],[role="listbox"],[role="radiogroup"]')).slice(0,60).forEach(e=>{
+            const t=(e.type||'').toLowerCase();
+            out.fields.push({tag:e.tagName.toLowerCase(),type:t,role:e.getAttribute('role')||'',name:(e.name||'').slice(0,40),id:(e.id||'').slice(0,40),
+              label:(t==='password'?'':labelOf(e)).slice(0,80),visible:vis(e),max:e.maxLength>0?e.maxLength:null,
+              mode:e.getAttribute('inputmode')||'',accept:e.getAttribute('accept')||'',multiple:!!e.multiple,filled:!!String(e.value||'').length});
+          });
+          out.photosShown=Array.from(document.querySelectorAll('img')).filter(i=>/^(blob|data):/.test(i.src||'')).length;
+          out.buttons=Array.from(document.querySelectorAll('button,[role="button"]')).filter(vis)
+            .map(b=>(b.innerText||b.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim().slice(0,30)).filter(Boolean).slice(0,30);
+          return JSON.stringify(out);
+        })();
+    """.trimIndent()
+}

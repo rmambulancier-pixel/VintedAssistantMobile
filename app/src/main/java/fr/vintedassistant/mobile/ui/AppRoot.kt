@@ -401,6 +401,8 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 message = message,
                 onDismissMessage = vm::dismissMessage,
                 initialArticleId = oplaArticle,
+                betaAccepted = settings.betaOplaAccepted,
+                onBeta = { on -> vm.updateSettings { it.copy(betaOplaAccepted = on) } },
             )
             Overlay.VINTED -> VintedWebScreen(
                 articles = articles,
