@@ -94,6 +94,8 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     var editorSession by rememberSaveable { mutableIntStateOf(0) }
     var overlayIndex by rememberSaveable { mutableIntStateOf(Overlay.NONE.ordinal) }
     var vintedArticle by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Fiche ouverte dans « Opla intégré » depuis la fiche (sinon le premier bijou à publier).
+    var oplaArticle by rememberSaveable { mutableStateOf<Long?>(null) }
     // Republication en série : fiches à republier l'une après l'autre dans Vinted intégré.
     var vintedQueue by rememberSaveable { mutableStateOf<ArrayList<Long>>(ArrayList()) }
     // Mise en vente express : fiches préparées à compléter (photos, prix) avant publication.
@@ -129,7 +131,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             // Raccourcis de l'icône (appui long) : nouvelle fiche, Opla intégré, catalogue.
             when (shortcut) {
                 SHORTCUT_NEW -> { editorSession++; editorId = 0L }
-                SHORTCUT_OPLA -> overlayIndex = Overlay.OPLA.ordinal
+                SHORTCUT_OPLA -> { oplaArticle = null; overlayIndex = Overlay.OPLA.ordinal }
                 SHORTCUT_CATALOG -> overlayIndex = Overlay.SETTINGS.ordinal
             }
         }
@@ -200,6 +202,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             sessionKey = "editor-$editorSession",
             aiEnabled = settings.aiEnabled,
             onClose = { editorId = -1L; vm.refreshClock() },
+            onOpenOpla = { id -> editorId = -1L; oplaArticle = id; overlayIndex = Overlay.OPLA.ordinal },
         )
         return
     }
@@ -212,7 +215,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             else -> Overlay.NONE.ordinal
         }
     }
-    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.VINTED && overlay != Overlay.SUPPLIER) {
+    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.VINTED && overlay != Overlay.SUPPLIER && overlay != Overlay.OPLA) {
         close()
     }
     val tab = Tab.entries.getOrElse(tabIndex) { Tab.HOME }
@@ -386,14 +389,18 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 modifier = modifier,
                 onOpen = { url -> supplierUrl = url; overlayIndex = Overlay.SUPPLIER.ordinal },
             )
-            Overlay.OPLA -> fr.vintedassistant.mobile.ui.opla.OplaScreen(
+            Overlay.OPLA -> fr.vintedassistant.mobile.ui.opla.OplaWebScreen(
                 articles = articles,
                 modifier = modifier,
-                onOpenArticle = { close(); openEditor(it) },
-                onPublished = { id -> vm.publishedOn(id, fr.vintedassistant.mobile.domain.SalePlatform.OPLA.label) },
+                introSeen = settings.oplaIntroSeen,
+                onIntroSeen = { vm.updateSettings { it.copy(oplaIntroSeen = true) } },
+                onOpenArticle = { oplaArticle = null; close(); openEditor(it) },
+                onPublished = { id, url -> vm.publishedOn(id, fr.vintedassistant.mobile.domain.SalePlatform.OPLA.label, url) },
                 onGone = { ids -> vm.listingGone(ids, fr.vintedassistant.mobile.domain.SalePlatform.OPLA.label) },
+                onClose = { oplaArticle = null; close() },
                 message = message,
                 onDismissMessage = vm::dismissMessage,
+                initialArticleId = oplaArticle,
             )
             Overlay.VINTED -> VintedWebScreen(
                 articles = articles,
@@ -441,7 +448,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         openArticle = ::openEditor,
                         openPurchases = { overlayIndex = Overlay.PURCHASES.ordinal },
                         openVinted = { vintedQueue = ArrayList(); vintedArticle = null; overlayIndex = Overlay.VINTED.ordinal },
-                        openOpla = { overlayIndex = Overlay.OPLA.ordinal },
+                        openOpla = { oplaArticle = null; overlayIndex = Overlay.OPLA.ordinal },
                         openEbayBulk = { ebayOnly = ArrayList(); overlayIndex = Overlay.EBAY_BULK.ordinal },
                         relaunch = { templateId, itemId -> vm.relaunch(templateId, itemId) { created = it } },
                         draftFromPurchase = { itemId -> vm.draftFromPurchase(itemId, ::openEditor) },

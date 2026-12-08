@@ -61,7 +61,14 @@ import fr.vintedassistant.mobile.ui.sharePhotos
 import fr.vintedassistant.mobile.ui.screens.openVinted
 
 @Composable
-fun ArticleEditorScreen(articleId: Long, sessionKey: String, aiEnabled: Boolean, onClose: () -> Unit) {
+fun ArticleEditorScreen(
+    articleId: Long,
+    sessionKey: String,
+    aiEnabled: Boolean,
+    onClose: () -> Unit,
+    /** Ouvre « Opla intégré » sur cette fiche. */
+    onOpenOpla: (Long) -> Unit = {},
+) {
     val vm: EditorViewModel = viewModel(key = sessionKey, factory = EditorViewModel.factory(articleId))
     val context = LocalContext.current
     val form by vm.form.collectAsStateWithLifecycle()
@@ -236,6 +243,11 @@ fun ArticleEditorScreen(articleId: Long, sessionKey: String, aiEnabled: Boolean,
                         onPublished = vm::publishOn,
                         onRemoved = vm::removeFrom,
                         onRepublishedVinted = vm::markRepublished,
+                        onOpenOpla = {
+                            // Fiche modifiée et pas enregistrée : on ne la quitte pas sans le dire.
+                            if (dirty) android.widget.Toast.makeText(context, "Enregistre d'abord la fiche.", android.widget.Toast.LENGTH_SHORT).show()
+                            else onOpenOpla(id)
+                        },
                     )
                 }
 

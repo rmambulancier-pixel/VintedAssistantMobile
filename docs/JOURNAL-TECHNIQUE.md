@@ -1246,3 +1246,18 @@ Demande de l'utilisateur : retirer « Leboncoin intégré », mettre « Opla int
 
 Tests : `OplaPlanTest` (2). Capture de l'écran Opla avec les vraies données du 6 décembre (12 bijoux à publier).
 Pas vérifié sur le téléphone : l'envoi des photos à l'appli Opla (dépend de ce qu'Opla accepte en partage ; sinon Android propose le choix de l'appli).
+
+## 1.45.0 (8 décembre 2026) : Opla intégré devient le site Opla dans Étal, sans script
+
+Retour de l'utilisateur : le partage des photos vers l'appli Opla ne marche pas (Opla n'apparaît pas dans le menu de partage d'Android), et il veut « exactement comme Vinted », en validant lui-même.
+
+- « Opla intégré » (`OplaWebScreen`) ouvre www.opla.co dans Étal, comme « Vinted intégré » : connexion faite par l'utilisateur, la session reste. En haut, le bijou choisi (premier bijou à publier choisi d'office, ou la fiche d'où l'on vient) et « Changer » (liste : vendus encore sur Opla, à publier, en ligne). Dessous, « Titre », « Description », « Prix » (copie), puis « Vendre », « C'est publié », « Mes annonces », « Messages », « Coller un lien », « Photos dans la galerie », « Aide ».
+- Photos : quand l'utilisateur touche l'ajout de photos d'Opla, Étal demande « Photos de la fiche » ou « Galerie ». Toutes d'un coup si la page en accepte plusieurs, sinon une par appui, dans l'ordre de la fiche (`PhotoHandout`).
+- Différence voulue avec Vinted intégré : aucun script. Ni remplissage ni lecture des pages : Opla, article 17 de ses conditions d'utilisation, interdit sans accord écrit tout logiciel ou script qui agit sur Opla à la place de l'utilisateur, création d'annonce comprise. La validation par l'utilisateur n'y change rien dans ce texte. Étal fait ce que font une galerie et un presse-papiers ; une présentation l'explique à la première ouverture.
+- « C'est publié » note la fiche en ligne sur Opla, avec le lien de l'annonce si la page ouverte est une page produit (`OplaSite.productUrl`), puis passe au bijou suivant.
+- Navigation : pages https dans Étal (Opla et ses pages de connexion), boutiques d'applis et réseaux sociaux à l'extérieur (`OplaSite.staysInApp`). Prix copié avec un point (« 9.90 ») : les champs numériques des pages web refusent la virgule.
+- Appli Opla : « Photos dans la galerie » (écran Opla et fiche, onglet Opla) copie les photos dans l'album Images/Étal (`Gallery`, MediaStore, sans autorisation), à choisir depuis l'appli Opla. Dans la fiche, « Ouvrir Opla » devient « Opla intégré » sur cette fiche.
+- Copie : sur Android 13 et plus, plus de message « … copié » en double de la confirmation d'Android.
+
+Tests : `OplaSiteTest` (4). Captures de la barre et de la liste avec les données du 6 décembre.
+Pas vérifié sur le téléphone : la connexion à Opla dans Étal (méthodes de connexion d'Opla inconnues d'ici ; Google bloque sa connexion dans les navigateurs intégrés), et la forme exacte du sélecteur de photos du site.

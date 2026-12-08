@@ -198,10 +198,23 @@ class ScreensTest {
     @Test
     fun opla() {
         val data = load()
-        shot("opla", data = data, heightDp = 1800) {
-            fr.vintedassistant.mobile.ui.opla.OplaScreen(
-                articles = data.articles, modifier = Modifier, onOpenArticle = {}, onPublished = {}, onGone = {},
-                initialOpen = fr.vintedassistant.mobile.domain.OplaPlan.of(data.articles, data.listings).toPublish.firstOrNull()?.key,
+        shot("opla", data = data) {
+            fr.vintedassistant.mobile.ui.opla.OplaWebScreen(
+                articles = data.articles, modifier = Modifier, introSeen = true, onIntroSeen = {}, onOpenArticle = {},
+                onPublished = { _, _ -> }, onGone = {}, onClose = {}, preview = true,
+            )
+        }
+    }
+
+    @Test
+    fun oplaList() {
+        val data = load()
+        val live = data.listings.filter { it.live }
+        val plan = fr.vintedassistant.mobile.domain.OplaPlan.of(data.articles, live)
+        shot("opla-liste", data = data, heightDp = 1800) {
+            fr.vintedassistant.mobile.ui.opla.OplaBoard(
+                plan, plan.toPublish.firstOrNull()?.lead?.id, Modifier.padding(16.dp),
+                onPick = {}, onOpenListing = {}, onOpenArticle = {}, onGone = {},
             )
         }
     }

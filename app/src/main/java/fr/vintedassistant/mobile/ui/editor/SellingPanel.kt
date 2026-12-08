@@ -80,6 +80,8 @@ fun SellingPanel(
     onPublished: (platform: String, priceCents: Long?, url: String) -> Unit,
     onRemoved: (platform: String) -> Unit,
     onRepublishedVinted: () -> Unit,
+    /** Ouvre « Opla intégré » sur cette fiche (le site Opla dans Étal). */
+    onOpenOpla: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val dateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE)
@@ -134,8 +136,9 @@ fun SellingPanel(
     }
     if (platform == SalePlatform.OPLA) {
         Text(
-            "Même titre et même prix que sur Vinted, description sans hashtags. Tu publies dans l'appli Opla : elle n'autorise " +
-                "aucun outil à le faire à ta place. « Opla intégré » (onglet Stock) prépare tous tes bijoux d'un coup.",
+            "Même titre et même prix que sur Vinted, description sans hashtags. « Opla intégré » ouvre le site Opla dans Étal " +
+                "et y propose les photos de la fiche. Pour l'appli Opla, « Photos dans la galerie » les met dans l'album Étal. " +
+                "Opla n'autorise aucun outil à publier à ta place : tu colles et tu publies toi-même.",
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -157,14 +160,34 @@ fun SellingPanel(
             modifier = Modifier.weight(1f),
         ) { Text("Copier la description") }
     }
+    val galleryScope = androidx.compose.runtime.rememberCoroutineScope()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { openListing(context, platform, row?.url.orEmpty().ifBlank { if (platform == SalePlatform.VINTED) article.vintedUrl else "" }) }, modifier = Modifier.weight(1f)) {
-            Text("Ouvrir ${platform.label.substringBefore(' ')}")
+        if (platform == SalePlatform.OPLA && onOpenOpla != null) {
+            OutlinedButton(onClick = onOpenOpla, modifier = Modifier.weight(1f)) { Text("Opla intégré") }
+        } else {
+            OutlinedButton(onClick = { openListing(context, platform, row?.url.orEmpty().ifBlank { if (platform == SalePlatform.VINTED) article.vintedUrl else "" }) }, modifier = Modifier.weight(1f)) {
+                Text("Ouvrir ${platform.label.substringBefore(' ')}")
+            }
         }
-        OutlinedButton(onClick = {
-            val store = context.container().photoStore
-            sharePhotosTo(context, platform, article.photos.map { store.shareUri(it) })
-        }, modifier = Modifier.weight(1f)) { Text("Photos vers l'appli") }
+        if (platform == SalePlatform.OPLA) {
+            // L'appli Opla n'apparaît pas dans le menu de partage : les photos passent par la galerie.
+            OutlinedButton(enabled = article.photos.isNotEmpty(), onClick = {
+                val store = context.container().photoStore
+                galleryScope.launch {
+                    val n = fr.vintedassistant.mobile.data.files.Gallery.save(context, article.photos.map { store.file(it) })
+                    android.widget.Toast.makeText(
+                        context,
+                        if (n == 0) "Photos non copiées" else "${if (n == 1) "1 photo" else "$n photos"} dans la galerie, album ${fr.vintedassistant.mobile.data.files.Gallery.ALBUM}",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }, modifier = Modifier.weight(1f)) { Text("Photos dans la galerie") }
+        } else {
+            OutlinedButton(onClick = {
+                val store = context.container().photoStore
+                sharePhotosTo(context, platform, article.photos.map { store.shareUri(it) })
+            }, modifier = Modifier.weight(1f)) { Text("Photos vers l'appli") }
+        }
     }
     // eBay par l'API : publication et retrait depuis la fiche.
     val ebay = remember { context.container().ebay }

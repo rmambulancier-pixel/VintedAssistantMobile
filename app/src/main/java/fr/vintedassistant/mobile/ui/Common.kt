@@ -49,7 +49,10 @@ fun Context.container(): AppContainer = (applicationContext as VintedBoostApp).c
 fun copyToClipboard(context: Context, label: String, text: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java)
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-    Toast.makeText(context, "$label copié", Toast.LENGTH_SHORT).show()
+    // Android 13 et plus confirme lui-même la copie (aperçu en bas de l'écran) : pas de second message.
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+        Toast.makeText(context, "$label copié", Toast.LENGTH_SHORT).show()
+    }
 }
 
 /** Ouvre le menu de partage Android avec les photos (choisir Vinted pour créer l'annonce). */

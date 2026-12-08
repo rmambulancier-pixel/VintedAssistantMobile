@@ -221,9 +221,9 @@ class MainViewModel(
     }
 
     /** Annonce publiée par l'utilisateur dans l'appli de la plateforme (Opla intégré) : notée en ligne, au prix de la fiche. */
-    fun publishedOn(articleId: Long, platform: String) = launchReporting("Impossible d'enregistrer la publication.") {
+    fun publishedOn(articleId: Long, platform: String, url: String = "") = launchReporting("Impossible d'enregistrer la publication.") {
         val a = repository.getArticle(articleId) ?: return@launchReporting
-        repository.publishOn(articleId, platform, a.priceCents, "")
+        repository.publishOn(articleId, platform, a.priceCents, url)
         _message.value = "« ${a.title.take(50)} » noté en ligne sur $platform à ${fr.vintedassistant.mobile.domain.Money.formatEuros(a.priceCents)}."
     }
 
