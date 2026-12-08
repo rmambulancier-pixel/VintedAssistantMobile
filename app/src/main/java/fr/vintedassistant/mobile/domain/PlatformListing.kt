@@ -22,7 +22,7 @@ data class PlatformListing(
 
 object MultiListing {
     /** Plateformes proposées dans la fiche, dans l'ordre d'affichage. */
-    val PLATFORMS = listOf(SalePlatform.VINTED, SalePlatform.LEBONCOIN, SalePlatform.EBAY)
+    val PLATFORMS = listOf(SalePlatform.VINTED, SalePlatform.LEBONCOIN, SalePlatform.EBAY, SalePlatform.OPLA)
 
     /**
      * Fiche en ligne sur Vinted d'après ses propres champs (publiée ou reliée à une annonce, statut en ligne ou
@@ -48,15 +48,16 @@ object MultiListing {
     fun toRemove(listings: List<PlatformListing>, articleId: Long, soldOn: String): List<PlatformListing> =
         listings.filter { it.articleId == articleId && it.live && SalePlatform.of(it.platform) != SalePlatform.of(soldOn) }
 
-    /** Description adaptée : Leboncoin sans hashtags (inutiles), Vinted tel quel. */
+    /** Description adaptée : Leboncoin sans hashtags (inutiles), Vinted tel quel, Opla : voir [OplaAd]. */
     fun description(platform: SalePlatform, article: Article, vintedText: String): String = when (platform) {
         SalePlatform.VINTED -> vintedText
+        SalePlatform.OPLA -> OplaAd.description(article.copy(description = vintedText))
         else -> LeboncoinAd.from(article.copy(description = vintedText), platform = platform).description
     }
 
     /** Prix proposé à la publication : euros entiers hors Vinted (Leboncoin n'affiche pas les centimes). */
     fun suggestedPriceCents(platform: SalePlatform, article: Article): Long = when (platform) {
-        SalePlatform.VINTED, SalePlatform.EBAY -> article.priceCents
+        SalePlatform.VINTED, SalePlatform.EBAY, SalePlatform.OPLA -> article.priceCents
         else -> LeboncoinAd.euros(article.priceCents) * 100
     }
 }

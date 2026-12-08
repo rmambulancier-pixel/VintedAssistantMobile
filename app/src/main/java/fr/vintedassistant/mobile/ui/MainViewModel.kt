@@ -220,6 +220,13 @@ class MainViewModel(
         }
     }
 
+    /** Annonce publiée par l'utilisateur dans l'appli de la plateforme (Opla intégré) : notée en ligne, au prix de la fiche. */
+    fun publishedOn(articleId: Long, platform: String) = launchReporting("Impossible d'enregistrer la publication.") {
+        val a = repository.getArticle(articleId) ?: return@launchReporting
+        repository.publishOn(articleId, platform, a.priceCents, "")
+        _message.value = "« ${a.title.take(50)} » noté en ligne sur $platform à ${fr.vintedassistant.mobile.domain.Money.formatEuros(a.priceCents)}."
+    }
+
     /**
      * Annonce absente de la plateforme (comparaison du stock) : elle sort des annonces en ligne d'Étal. Les fiches
      * restent en stock : en vente sur leurs autres plateformes, sinon en brouillon, prêtes à remettre en vente.

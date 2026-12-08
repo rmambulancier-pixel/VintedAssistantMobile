@@ -70,7 +70,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
 const val EXTRA_SHORTCUT = "etal_shortcut"
 const val SHORTCUT_NEW = "new"
 const val SHORTCUT_SALES = "sales"
-const val SHORTCUT_LEBONCOIN = "leboncoin"
+const val SHORTCUT_OPLA = "opla"
 const val SHORTCUT_CATALOG = "catalog"
 
 /** Écrans affichés par-dessus les onglets. */
@@ -78,7 +78,7 @@ private enum class Overlay(val title: String) {
     NONE(""), SETTINGS("Réglages"), ACTIVITY("Activité des plateformes"), VINTED("Vinted intégré (bêta)"),
     PURCHASES("Achats fournisseur"), SUPPLIER("Nihaojewelry"), EXPRESS("Mise en vente express"), INVENTORY("Inventaire"),
     REGISTER("Registre du stock"), SHEET("Fiche stock"), GROWTH("Gagner plus"),
-    WISHLIST("À acheter plus tard"), LEBONCOIN("Leboncoin intégré"), EBAY_BULK("Mise en vente sur eBay"),
+    WISHLIST("À acheter plus tard"), OPLA("Opla intégré"), EBAY_BULK("Mise en vente sur eBay"),
 }
 
 /**
@@ -126,10 +126,10 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             tabIndex = initialTab.ordinal
             overlayIndex = Overlay.NONE.ordinal
             editorId = -1L
-            // Raccourcis de l'icône (appui long) : nouvelle fiche, Leboncoin intégré, catalogue.
+            // Raccourcis de l'icône (appui long) : nouvelle fiche, Opla intégré, catalogue.
             when (shortcut) {
                 SHORTCUT_NEW -> { editorSession++; editorId = 0L }
-                SHORTCUT_LEBONCOIN -> overlayIndex = Overlay.LEBONCOIN.ordinal
+                SHORTCUT_OPLA -> overlayIndex = Overlay.OPLA.ordinal
                 SHORTCUT_CATALOG -> overlayIndex = Overlay.SETTINGS.ordinal
             }
         }
@@ -212,7 +212,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             else -> Overlay.NONE.ordinal
         }
     }
-    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.VINTED && overlay != Overlay.SUPPLIER && overlay != Overlay.LEBONCOIN) {
+    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.VINTED && overlay != Overlay.SUPPLIER) {
         close()
     }
     val tab = Tab.entries.getOrElse(tabIndex) { Tab.HOME }
@@ -386,11 +386,14 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 modifier = modifier,
                 onOpen = { url -> supplierUrl = url; overlayIndex = Overlay.SUPPLIER.ordinal },
             )
-            Overlay.LEBONCOIN -> fr.vintedassistant.mobile.ui.leboncoin.LeboncoinWebScreen(
+            Overlay.OPLA -> fr.vintedassistant.mobile.ui.opla.OplaScreen(
                 articles = articles,
-                initialArticleId = null,
                 modifier = modifier,
-                onClose = { close() },
+                onOpenArticle = { close(); openEditor(it) },
+                onPublished = { id -> vm.publishedOn(id, fr.vintedassistant.mobile.domain.SalePlatform.OPLA.label) },
+                onGone = { ids -> vm.listingGone(ids, fr.vintedassistant.mobile.domain.SalePlatform.OPLA.label) },
+                message = message,
+                onDismissMessage = vm::dismissMessage,
             )
             Overlay.VINTED -> VintedWebScreen(
                 articles = articles,
@@ -438,7 +441,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         openArticle = ::openEditor,
                         openPurchases = { overlayIndex = Overlay.PURCHASES.ordinal },
                         openVinted = { vintedQueue = ArrayList(); vintedArticle = null; overlayIndex = Overlay.VINTED.ordinal },
-                        openLeboncoin = { overlayIndex = Overlay.LEBONCOIN.ordinal },
+                        openOpla = { overlayIndex = Overlay.OPLA.ordinal },
                         openEbayBulk = { ebayOnly = ArrayList(); overlayIndex = Overlay.EBAY_BULK.ordinal },
                         relaunch = { templateId, itemId -> vm.relaunch(templateId, itemId) { created = it } },
                         draftFromPurchase = { itemId -> vm.draftFromPurchase(itemId, ::openEditor) },

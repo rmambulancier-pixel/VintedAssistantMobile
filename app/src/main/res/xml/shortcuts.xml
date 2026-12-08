@@ -15,11 +15,11 @@
             <extra android:name="etal_shortcut" android:value="sales" />
         </intent>
     </shortcut>
-    <shortcut android:shortcutId="leboncoin" android:enabled="true" android:icon="@drawable/ic_shortcut_lbc"
-        android:shortcutShortLabel="@string/sc_lbc" android:shortcutLongLabel="@string/sc_lbc_long">
+    <shortcut android:shortcutId="opla" android:enabled="true" android:icon="@drawable/ic_shortcut_opla"
+        android:shortcutShortLabel="@string/sc_opla" android:shortcutLongLabel="@string/sc_opla_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.vintedassistant.mobile"
             android:targetClass="fr.vintedassistant.mobile.MainActivity">
-            <extra android:name="etal_shortcut" android:value="leboncoin" />
+            <extra android:name="etal_shortcut" android:value="opla" />
         </intent>
     </shortcut>
     <shortcut android:shortcutId="catalog" android:enabled="true" android:icon="@drawable/ic_shortcut_catalog"

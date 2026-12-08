@@ -1233,3 +1233,16 @@ Retour de l'utilisateur : l'onglet Assistant ne servait à rien (choisir l'artic
 - Barre du bas : Accueil, Stock, Republier, Ventes. `AssistantScreen` supprimé ; un onglet mémorisé hors liste revient à l'Accueil.
 - Activité des plateformes (la cloche) : pour un message, une offre ou un favori dont l'article est reconnu, la carte montre la réponse préparée (`QuickReply` : réponse au message, contre-offre calculée sur le prix plancher, message aux favoris) et « Copier et ouvrir Vinted ». Article non reconnu : « Choisir l'article », puis la réponse s'affiche.
 - Rien n'est envoyé à la place de l'utilisateur.
+
+## 1.44.0 (8 décembre 2026) : Opla intégré à la place de Leboncoin intégré
+
+Demande de l'utilisateur : retirer « Leboncoin intégré », mettre « Opla intégré » au même niveau que « Vinted intégré ».
+
+- Onglet Stock : « Tout sur eBay » et « Achats fournisseur » sur la première ligne, « Vinted intégré » et « Opla intégré » côte à côte sur la seconde. Raccourci de l'icône « Leboncoin » remplacé par « Opla ».
+- Leboncoin intégré supprimé (`ui/leboncoin`, scripts de remplissage et de lecture de leboncoin.fr). Leboncoin reste une plateforme : fiches, annonces, ventes, comparaison.
+- Opla devient une plateforme d'Étal (`SalePlatform.OPLA`, appli `co.opla.app`) : publication notée dans la fiche, ventes, marges, cases par plateforme, comparaison, DAC7, notifications lues dans la cloche (vente non enregistrée seule tant que le texte des notifications Opla n'a pas été vu).
+- « Opla intégré » (`OplaScreen`, `OplaPlan`, `OplaAd`) : pas de page web ni de script. Les conditions d'utilisation d'Opla (article 17) interdisent tout logiciel qui crée, modifie ou republie des annonces à la place de l'utilisateur sans accord écrit ; Opla se vend depuis son appli. L'écran liste les bijoux en stock pas encore sur Opla, un par modèle (pièces identiques regroupées) ; déplié : photos envoyées à l'appli Opla, titre, description sans hashtags et prix à copier, ouverture d'Opla, « C'est publié sur Opla ». Puis les annonces Opla en ligne (« N'y est plus ») et celles dont la pièce est vendue (« C'est retiré »). Une annonce Opla passe sur une pièce identique quand la sienne se vend ailleurs (`ListingHandover`).
+- Cases par plateforme : à quatre, le mot « annonces » passe sous le nombre.
+
+Tests : `OplaPlanTest` (2). Capture de l'écran Opla avec les vraies données du 6 décembre (12 bijoux à publier).
+Pas vérifié sur le téléphone : l'envoi des photos à l'appli Opla (dépend de ce qu'Opla accepte en partage ; sinon Android propose le choix de l'appli).

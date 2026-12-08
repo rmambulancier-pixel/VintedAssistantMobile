@@ -50,6 +50,8 @@ fun openSellerApp(context: Context, platform: String) {
     val site = when (pkg) {
         fr.vintedassistant.mobile.domain.SellerApps.LEBONCOIN -> "https://www.leboncoin.fr/"
         fr.vintedassistant.mobile.domain.SellerApps.EBAY -> "https://www.ebay.fr/"
+        // Opla se vend depuis son appli : pas installée, on ouvre sa page sur le Play Store.
+        fr.vintedassistant.mobile.domain.SellerApps.OPLA -> "https://play.google.com/store/apps/details?id=co.opla.app"
         else -> "https://www.vinted.fr/"
     }
     val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: Intent(Intent.ACTION_VIEW, Uri.parse(site))
@@ -153,7 +155,7 @@ fun ActivityScreen(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Lecture des notifications désactivée", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Autorise l'accès aux notifications : l'application ne garde que celles de Vinted et de Leboncoin " +
+                            "Autorise l'accès aux notifications : l'application ne garde que celles de Vinted, Leboncoin, eBay et Opla " +
                                 "(ventes, offres, messages, favoris), sur ce téléphone uniquement, 60 jours maximum.",
                             style = MaterialTheme.typography.bodySmall,
                         )

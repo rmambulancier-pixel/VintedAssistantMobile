@@ -195,6 +195,17 @@ class ScreensTest {
         }
     }
 
+    @Test
+    fun opla() {
+        val data = load()
+        shot("opla", data = data, heightDp = 1800) {
+            fr.vintedassistant.mobile.ui.opla.OplaScreen(
+                articles = data.articles, modifier = Modifier, onOpenArticle = {}, onPublished = {}, onGone = {},
+                initialOpen = fr.vintedassistant.mobile.domain.OplaPlan.of(data.articles, data.listings).toPublish.firstOrNull()?.key,
+            )
+        }
+    }
+
     @Test fun stockLight() = stock(load(), false, "stock")
 
     @Test fun stockDark() = stock(load(), true, "stock-sombre")

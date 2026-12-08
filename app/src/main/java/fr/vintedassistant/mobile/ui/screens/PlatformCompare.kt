@@ -59,16 +59,19 @@ fun PlatformTiles(tallies: List<PlatformTally.Tally>, modifier: Modifier = Modif
         tallies.forEach { t ->
             val tint = platformTint(t.platform)
             val body: @Composable () -> Unit = {
-                Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                    Text(t.platform.label, style = MaterialTheme.typography.labelMedium, color = tint, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.padding(horizontal = if (tallies.size >= 4) 8.dp else 10.dp, vertical = 8.dp)) {
+                    Text(t.platform.label, style = MaterialTheme.typography.labelMedium, color = tint, fontWeight = FontWeight.Bold, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    // Quatre plateformes : le mot passe sous le nombre, faute de largeur.
+                    val word = if (t.listings > 1) "annonces" else "annonce"
+                    if (tallies.size >= 4) {
                         Text("${t.listings}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (t.listings > 1) "annonces" else "annonce",
-                            Modifier.padding(bottom = 3.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Text(word, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("${t.listings}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(word, Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     when {
                         t.toRemove > 0 -> Text("${t.toRemove} à retirer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)

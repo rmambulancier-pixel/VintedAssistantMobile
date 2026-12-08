@@ -84,7 +84,8 @@ class StockActions(
     val openArticle: (Long) -> Unit,
     val openPurchases: () -> Unit,
     val openVinted: () -> Unit,
-    val openLeboncoin: () -> Unit = {},
+    /** « Opla intégré » : annonces préparées pour l'appli Opla, publiées par l'utilisateur. */
+    val openOpla: () -> Unit = {},
     /** Tout le stock publiable sur eBay, en une fois. */
     val openEbayBulk: () -> Unit = {},
     /** Copie de la fiche [templateId], rattachée au lot [itemId] s'il est donné. */
@@ -316,15 +317,16 @@ fun StockScreen(
         }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = actions.openLeboncoin, modifier = Modifier.weight(1f)) { Text("Leboncoin intégré") }
-                OutlinedButton(onClick = actions.openPurchases, modifier = Modifier.weight(1f)) { Text("Achats fournisseur") }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = actions.openEbayBulk, modifier = Modifier.weight(1f),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = fr.vintedassistant.mobile.ui.EtalColors.platform(fr.vintedassistant.mobile.domain.SalePlatform.EBAY), contentColor = androidx.compose.ui.graphics.Color.White),
                 ) { Text("Tout sur eBay") }
+                OutlinedButton(onClick = actions.openPurchases, modifier = Modifier.weight(1f)) { Text("Achats fournisseur") }
+            }
+            // Les deux plateformes « intégrées », côte à côte.
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = actions.openVinted, modifier = Modifier.weight(1f)) { Text("Vinted intégré") }
+                OutlinedButton(onClick = actions.openOpla, modifier = Modifier.weight(1f)) { Text("Opla intégré") }
             }
         }
         if (articles == null || stock == null) {

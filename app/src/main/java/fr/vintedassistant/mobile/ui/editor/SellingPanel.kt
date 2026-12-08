@@ -128,16 +128,32 @@ fun SellingPanel(
     )
     if (platform == SalePlatform.LEBONCOIN) {
         Text(
-            "Texte adapté : sans hashtags, prix en euros entiers (${LeboncoinAd.euros(article.priceCents)} €), état précisé. " + LeboncoinAd.shippingLine(platform) +
-                if (platform == SalePlatform.LEBONCOIN) " Ou bien remplissez depuis « Leboncoin intégré » (onglet Stock)." else "",
+            "Texte adapté : sans hashtags, prix en euros entiers (${LeboncoinAd.euros(article.priceCents)} €), état précisé. " + LeboncoinAd.shippingLine(platform),
             style = MaterialTheme.typography.bodySmall,
         )
     }
-    val title = if (platform == SalePlatform.VINTED) article.title.trim() else LeboncoinAd.from(article.copy(description = plainText)).title
+    if (platform == SalePlatform.OPLA) {
+        Text(
+            "Même titre et même prix que sur Vinted, description sans hashtags. Tu publies dans l'appli Opla : elle n'autorise " +
+                "aucun outil à le faire à ta place. « Opla intégré » (onglet Stock) prépare tous tes bijoux d'un coup.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    val title = when (platform) {
+        SalePlatform.VINTED -> article.title.trim()
+        SalePlatform.OPLA -> fr.vintedassistant.mobile.domain.OplaAd.title(article)
+        else -> LeboncoinAd.from(article.copy(description = plainText)).title
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { copyToClipboard(context, "Titre", title) }, modifier = Modifier.weight(1f)) { Text("Copier le titre") }
         OutlinedButton(
-            onClick = { copyToClipboard(context, "Description", if (platform == SalePlatform.VINTED) vintedText else LeboncoinAd.from(article.copy(description = plainText), today = java.time.LocalDate.now(), platform = platform).description) },
+            onClick = {
+                copyToClipboard(context, "Description", when (platform) {
+                    SalePlatform.VINTED -> vintedText
+                    SalePlatform.OPLA -> fr.vintedassistant.mobile.domain.OplaAd.description(article.copy(description = vintedText))
+                    else -> LeboncoinAd.from(article.copy(description = plainText), today = java.time.LocalDate.now(), platform = platform).description
+                })
+            },
             modifier = Modifier.weight(1f),
         ) { Text("Copier la description") }
     }
