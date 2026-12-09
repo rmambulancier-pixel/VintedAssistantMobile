@@ -297,6 +297,7 @@ class MainViewModel(
             } catch (e: IllegalStateException) {
                 _message.value = e.message ?: errorMessage
             } catch (e: Exception) {
+                fr.vintedassistant.mobile.data.ErrorStore.record(appContext, fr.vintedassistant.mobile.domain.ErrorLog.Source.ACTION, errorMessage, e)
                 _message.value = errorMessage
             }
         }

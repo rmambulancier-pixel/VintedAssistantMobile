@@ -103,6 +103,7 @@ class RepublishReminderWorker(context: Context, params: WorkerParameters) : Coro
             if (plan.today.isNotEmpty()) RepublishReminder.notify(applicationContext, plan.today.size)
             Result.success()
         } catch (e: Exception) {
+            fr.vintedassistant.mobile.data.ErrorStore.record(applicationContext, fr.vintedassistant.mobile.domain.ErrorLog.Source.WORKER, "Rappel de republication", e, "RepublishReminder")
             Result.retry()
         }
     }

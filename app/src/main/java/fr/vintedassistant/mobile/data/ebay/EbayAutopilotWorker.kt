@@ -120,6 +120,7 @@ class EbayAutopilotWorker(context: Context, params: WorkerParameters) : Coroutin
             Result.success()
         } catch (e: Exception) {
             EbayAutopilotPrefs.saveReport(c, "Passage interrompu : ${e.message?.take(120)}")
+            fr.vintedassistant.mobile.data.ErrorStore.record(c, fr.vintedassistant.mobile.domain.ErrorLog.Source.EBAY, "Pilote automatique eBay", e, "EbayAutopilotWorker")
             if (runAttemptCount < 2) Result.retry() else Result.success()
         }
     }

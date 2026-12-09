@@ -1303,3 +1303,22 @@ Essai de l'utilisateur : « Remplir » complet (2 photos, titre, description, pr
 Relevés 1.46.3 : avec ou sans « Remplir », le choix de catégorie d'Opla est bien dans la page (couche fixe plein écran, z-index 50, opacité 1, listes « Femmes », « Hommes », suggestions « Bracelets ») mais l'écran reste gris. Le problème ne vient donc pas de « Remplir ».
 
 - « Relevé » ajoute l'état de chaque élément entre un choix de la liste et la page (opacité, transformation, animation, transition, fond, filtres), les animations en cours de la page et l'élément réellement sous le doigt à l'endroit du choix.
+
+## 1.47.0 (9 décembre 2026) : suivi des erreurs de toute l'appli et relevés complets des pages intégrées
+
+Demande de l'utilisateur : des relevés qui donnent tout le nécessaire, pour tous les modules intégrés, et un suivi des erreurs de l'appli en général.
+
+Suivi des erreurs (Réglages > « Suivi des erreurs ») :
+- `ErrorStore` : fichier privé `errors.jsonl` (500 entrées au plus), hors de la base Room et du conteneur, pour noter même quand le démarrage échoue.
+- Plantages : gestionnaire installé au démarrage, note le type, le message, les causes et 80 lignes de pile, puis laisse Android fermer l'appli comme d'habitude.
+- Arrêts connus d'Android (Android 11 et plus, `ApplicationExitInfo`) : gel (ANR, avec 120 lignes de trace), plantage natif, échec au démarrage, ressources excessives, arrêt faute de mémoire pendant l'utilisation. Lus au démarrage suivant.
+- Actions de l'écran principal qui échouent (`launchReporting`), tâches de fond (point du matin, sauvegarde automatique, rappel de republication), synchronisation et pilote automatique eBay : notés avec la pile.
+- Fenêtre : comptes par source, 40 dernières entrées avec détail copiable, champ « Décris le problème », « Envoyer le rapport » (ZIP : `resume.txt`, `erreurs.json`, `appareil.txt`, journal de Vinted intégré), « Effacer ».
+- `DeviceReport` : appareil, Android, version de WebView, langue et fuseau, mémoire, stockage, autorisations (notifications, lecture des notifications, économie de batterie), bêtas actives, eBay connecté, nombre de fiches et de ventes. Ni compte, ni clé, ni message.
+
+Pages intégrées (Vinted et Opla) :
+- `WebTrace` : pages ouvertes, erreurs et avertissements de la console, chargements en erreur ou refusés (page et ressources), 80 lignes, adresses sans paramètres.
+- `WebDiagScripts.display`, commun : écran, clavier, défilement, couches par-dessus la page (fenêtres, menus, voiles) avec ce qui est réellement sous le doigt au centre de chacune, leurs éléments invisibles (opacité nulle, hors écran), animations en cours, élément actif.
+- « Relevé » (Opla) et « Diagnostic » (Vinted) joignent la page, l'affichage, la trace et l'appareil, et sont gardés dans le suivi des erreurs pour partir avec le rapport.
+
+Tests : `ErrorLogTest` (2).

@@ -99,6 +99,7 @@ private class OplaSession {
     var multiple = false
     var galleryIntent: Intent? = null
     var handout: PhotoHandout<Uri>? = null
+    val trace = fr.vintedassistant.mobile.ui.web.WebTrace()
 }
 
 /**
@@ -307,6 +308,7 @@ fun OplaWebScreen(
                 (if (kept != null && kept != "absent" && kept.isBlank()) " Attention : Opla a effacé le prix, tape-le ou touche « Prix » et colle." else "")
         } catch (e: Exception) {
             rec.put("error", e.message ?: e.javaClass.simpleName)
+            fr.vintedassistant.mobile.data.ErrorStore.record(context, fr.vintedassistant.mobile.domain.ErrorLog.Source.WEB, "Remplir (Opla)", e, OplaSite.productUrl(currentUrl) ?: currentUrl.substringBefore('?'))
             status = "Remplissage interrompu : ${e.message ?: "erreur"}."
         } finally {
             lastFill = rec.toString()
@@ -318,8 +320,15 @@ fun OplaWebScreen(
         val web = session.webView ?: return
         scope.launch {
             val page = web.evalJs(OplaPageScripts.survey)
-            survey = "Étal ${fr.vintedassistant.mobile.ui.screens.appVersion(context)}\nREMPLISSAGE ${lastFill.ifBlank { "aucun" }}\n" +
-                "PAGE ${page ?: "relevé impossible"}"
+            val display = web.evalJs(fr.vintedassistant.mobile.ui.web.WebDiagScripts.display)
+            val text = "Étal ${fr.vintedassistant.mobile.ui.screens.appVersion(context)} · Opla intégré\nREMPLISSAGE ${lastFill.ifBlank { "aucun" }}\n" +
+                "PAGE ${page ?: "relevé impossible"}\nAFFICHAGE ${display ?: "relevé impossible"}\nTRACE ${session.trace.json()}\n" +
+                "APPAREIL\n" + fr.vintedassistant.mobile.data.DeviceReport.describe(context)
+            survey = text
+            // Gardé aussi dans le suivi des erreurs : il part avec le rapport complet.
+            fr.vintedassistant.mobile.data.ErrorStore.get(context).record(
+                fr.vintedassistant.mobile.domain.ErrorLog.Source.REPORT, "Relevé Opla intégré", where = fr.vintedassistant.mobile.ui.web.WebTrace.pathOf(currentUrl), detail = text,
+            )
         }
     }
 
@@ -530,6 +539,7 @@ fun OplaWebScreen(
                             }
 
                             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                                session.trace.page("début", url)
                                 loading = true
                                 currentUrl = url.orEmpty()
                             }
@@ -544,7 +554,12 @@ fun OplaWebScreen(
                                 currentUrl = url.orEmpty()
                             }
 
+                            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                                session.trace.http(request, response.statusCode)
+                            }
+
                             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                                session.trace.error(request, error)
                                 if (request.isForMainFrame) {
                                     loading = false
                                     status = "Page Opla non chargée (${error.description}). Vérifie la connexion, puis « Vendre » ou retour."
@@ -552,6 +567,11 @@ fun OplaWebScreen(
                             }
                         }
                         webChromeClient = object : WebChromeClient() {
+                            override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage): Boolean {
+                                session.trace.console(consoleMessage)
+                                return false
+                            }
+
                             // Confirmations du site (« Supprimer l'annonce ? ») : en fenêtre Android, sinon refusées sans rien dire.
                             override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean = try {
                                 android.app.AlertDialog.Builder(ctx).setMessage(message.orEmpty())

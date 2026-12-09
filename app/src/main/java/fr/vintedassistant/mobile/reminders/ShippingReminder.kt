@@ -149,6 +149,7 @@ class ShippingReminderWorker(context: Context, params: WorkerParameters) : Corou
         }
         Result.success()
     } catch (e: Exception) {
+        fr.vintedassistant.mobile.data.ErrorStore.record(applicationContext, fr.vintedassistant.mobile.domain.ErrorLog.Source.WORKER, "Point du matin", e, "ShippingReminder")
         Result.retry()
     }
 }
@@ -211,6 +212,7 @@ class AutoBackupWorker(context: Context, params: WorkerParameters) : CoroutineWo
             Result.success()
         }
     } catch (e: Exception) {
+        fr.vintedassistant.mobile.data.ErrorStore.record(applicationContext, fr.vintedassistant.mobile.domain.ErrorLog.Source.WORKER, "Sauvegarde automatique", e, "AutoBackup, essai ${runAttemptCount + 1}")
         if (runAttemptCount < 3) Result.retry() else Result.failure()
     }
 }

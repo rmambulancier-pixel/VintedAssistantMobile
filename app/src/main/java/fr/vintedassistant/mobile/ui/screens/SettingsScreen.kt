@@ -174,6 +174,13 @@ fun SettingsScreen(
             Text("Journal de Vinted intégré" + if (r.fills > 0) " • série ${r.streak.coerceAtMost(20)}/20 • ${r.incidents7d} incident(s) en 7 j" else "")
         }
         if (journal) fr.vintedassistant.mobile.ui.vinted.IncidentJournalDialog(onDismiss = { journal = false })
+        var errorsOpen by remember { mutableStateOf(false) }
+        val errorEntries by fr.vintedassistant.mobile.data.ErrorStore.get(context).entries.collectAsState()
+        OutlinedButton(onClick = { errorsOpen = true }, modifier = Modifier.fillMaxWidth()) {
+            val week = errorEntries.count { System.currentTimeMillis() - it.at < 7L * 24 * 3600 * 1000 }
+            Text("Suivi des erreurs" + if (errorEntries.isNotEmpty()) " • $week sur 7 jours" else "")
+        }
+        if (errorsOpen) ErrorJournalDialog(onDismiss = { errorsOpen = false })
 
         SectionTitle("Fiscalité")
         FiscalSection(onMessage)

@@ -82,6 +82,8 @@ private val ALLOWED_HOSTS = Regex("""(^|\.)(vinted\.[a-z.]{2,6}|accounts\.google
 internal class WebSession {
     var pendingPhotos: List<Uri> = emptyList()
     var pageLoaded: CompletableDeferred<Unit>? = null
+    /** Trace de la page (console, chargements en erreur), jointe au diagnostic. */
+    val trace = fr.vintedassistant.mobile.ui.web.WebTrace()
     var fileCallback: ValueCallback<Array<Uri>>? = null
     var webView: WebView? = null
 }
@@ -870,8 +872,19 @@ fun VintedWebScreen(
                     // L'étape de la série en tête : on sait où elle s'est arrêtée, pas seulement sur quelle page.
                     val series = if (inSeries) "SÉRIE ${queueIndex + 1}/${queue.size}, étape $phase, ancienne annonce : " +
                         "${VintedLinks.itemId(oldUrl) ?: "aucune"}, ancienne vue : $sawOld\nMESSAGE : ${status ?: ""}\n" else "HORS SÉRIE\nMESSAGE : ${status ?: ""}\n"
-                    session.webView?.evaluateJavascript(VintedPageScripts.diagnostic) { r ->
-                        diagnostic = series + (VintedPageScripts.decode(r) ?: "Diagnostic impossible sur cette page.")
+                    val web = session.webView
+                    web?.evaluateJavascript(VintedPageScripts.diagnostic) { r ->
+                        web.evaluateJavascript(fr.vintedassistant.mobile.ui.web.WebDiagScripts.display) { d ->
+                            val text = "Étal $version · Vinted intégré\n" + series +
+                                (VintedPageScripts.decode(r) ?: "Diagnostic impossible sur cette page.") +
+                                "\nAFFICHAGE ${VintedPageScripts.decode(d) ?: "relevé impossible"}\nTRACE ${session.trace.json()}\nAPPAREIL\n" +
+                                fr.vintedassistant.mobile.data.DeviceReport.describe(context)
+                            diagnostic = text
+                            fr.vintedassistant.mobile.data.ErrorStore.get(context).record(
+                                fr.vintedassistant.mobile.domain.ErrorLog.Source.REPORT, "Diagnostic Vinted intégré",
+                                where = fr.vintedassistant.mobile.ui.web.WebTrace.pathOf(currentUrl), detail = text,
+                            )
+                        }
                     }
                 }) { Text("Diagnostic") }
                 OutlinedButton(onClick = {
@@ -956,6 +969,7 @@ fun VintedWebScreen(
                         }
 
                         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                            session.trace.page("début", url)
                             loading = true
                             currentUrl = url.orEmpty()
                         }
@@ -967,10 +981,12 @@ fun VintedWebScreen(
 
                         // Erreur de chargement de la page principale (pas des images ni des publicités) : notée.
                         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                            session.trace.error(request, error)
                             if (request.isForMainFrame) log(IncidentLog.Kind.PAGE, false, "Page non chargée : ${error.description} (code ${error.errorCode})")
                         }
 
                         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                            session.trace.http(request, response.statusCode)
                             if (request.isForMainFrame && response.statusCode >= 400) {
                                 val path = IncidentLog.pathOf(request.url.toString())
                                 // Annonce supprimée ou vendue (404) : normal, noté pour information seulement.
@@ -987,6 +1003,11 @@ fun VintedWebScreen(
                         }
                     }
                     webChromeClient = object : WebChromeClient() {
+                        override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage): Boolean {
+                            session.trace.console(consoleMessage)
+                            return false
+                        }
+
                         // Confirmations de la page (« Supprimer cette annonce ? ») : affichées en fenêtre Android.
                         // Sans cela, une confirmation qui ne peut pas s'afficher est refusée sans rien dire.
                         override fun onJsConfirm(view: WebView, url: String?, message: String?, result: android.webkit.JsResult): Boolean {

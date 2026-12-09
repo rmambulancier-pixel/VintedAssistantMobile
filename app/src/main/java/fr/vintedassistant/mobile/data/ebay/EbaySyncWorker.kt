@@ -38,6 +38,7 @@ class EbaySyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
             Result.success()
         } catch (e: Exception) {
             service.vault.lastSyncReport = "eBay : synchronisation impossible (${e.message?.take(120)})."
+            fr.vintedassistant.mobile.data.ErrorStore.record(applicationContext, fr.vintedassistant.mobile.domain.ErrorLog.Source.EBAY, "Synchronisation eBay", e, "EbaySyncWorker")
             if (runAttemptCount < 3) Result.retry() else Result.success()
         }
     }

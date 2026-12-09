@@ -19,6 +19,24 @@ class VintedBoostApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Suivi des erreurs : un plantage est noté avant que l'appli se ferme, puis Android le traite comme d'habitude.
+        runCatching {
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                fr.vintedassistant.mobile.data.ErrorStore.get(this).recordNow(
+                    fr.vintedassistant.mobile.domain.ErrorLog.Entry(
+                        at = System.currentTimeMillis(),
+                        source = fr.vintedassistant.mobile.domain.ErrorLog.Source.CRASH,
+                        version = fr.vintedassistant.mobile.data.ErrorStore.get(this).version,
+                        message = fr.vintedassistant.mobile.domain.ErrorLog.headline(error).take(500),
+                        detail = fr.vintedassistant.mobile.domain.ErrorLog.stack(error, 80),
+                        where = "fil ${thread.name}",
+                    ),
+                )
+                previous?.uncaughtException(thread, error)
+            }
+            fr.vintedassistant.mobile.data.ErrorStore.get(this).importExitReasons()
+        }
         // Une tâche planifiée qui échoue (WorkManager indisponible, coffre illisible) ne doit jamais empêcher l'appli de s'ouvrir.
         runCatching { RepublishReminder.createChannel(this) }
         runCatching { fr.vintedassistant.mobile.reminders.ShippingReminder.schedule(this) }
