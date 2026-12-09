@@ -14,7 +14,38 @@ object OplaChoices {
         val levels: List<List<String>>,
         /** Faute de motif reconnu au dernier niveau, prendre la première option (poids du colis : la plus légère). */
         val firstIfNone: Boolean = false,
+        /** Menu facultatif (Couleur, Matière, apparus après la catégorie) : non trouvé, il est laissé sans le signaler. */
+        val optional: Boolean = false,
     )
+
+    /** Couleur : celle de la fiche, sinon la première couleur citée dans le titre. */
+    fun colors(article: Article): List<String> {
+        val known = listOf("rouge", "noir", "blanc", "dor", "argent", "rose", "bleu", "vert", "jaune", "violet", "marron", "gris", "beige", "multicolore", "orange", "turquoise", "bordeaux")
+        val fromFiche = norm(article.color).split(Regex("[,/;]| et ")).map { it.trim() }.filter { it.isNotBlank() }
+        val fromTitle = known.filter { Regex("\\b$it").containsMatchIn(norm(article.title)) }
+        return (fromFiche + fromTitle).distinct().map { c ->
+            when {
+                c.startsWith("dor") -> "^(dor[ée]|or)"
+                c.startsWith("argent") -> "^argent"
+                else -> "^" + jsEscape(c.take(5))
+            }
+        }.distinct()
+    }
+
+    /** Matière d'après le titre et la description, motifs du plus précis au plus général. */
+    fun materials(article: Article): List<String> {
+        val t = norm(article.title + " " + article.description)
+        return buildList {
+            if (t.contains("acier")) add("^acier")
+            if (Regex("argent 925|argent massif|argent sterling").containsMatchIn(t)) add("^argent")
+            if (Regex("plaque or|plaquee or|plaque argent").containsMatchIn(t)) { add("^plaqu"); add("^m[ée]tal") }
+            if (Regex("\\bor (14|18)k|\\bor massif").containsMatchIn(t)) add("^or\\b")
+            if (Regex("cordon|tresse|corde|fil ").containsMatchIn(t)) { add("^coton"); add("^corde"); add("^tissu") }
+            if (t.contains("cuir")) add("^cuir")
+            if (t.contains("perle")) add("^perle")
+            if (Regex("zircon|strass|cristal").containsMatchIn(t)) add("^(zircon|strass|cristal)")
+        }.distinct()
+    }
 
     private fun norm(s: String) = s.lowercase()
         .replace('é', 'e').replace('è', 'e').replace('ê', 'e').replace('à', 'a').replace('ç', 'c')
@@ -58,6 +89,8 @@ object OplaChoices {
         val brand = article.brand.trim()
         return listOf(
             Picker("Catégorie", listOf(listOf(exact(gender(article))), listOf(exact("Accessoires")), listOf(exact("Bijoux")), listOf(exact(leaf(article)), exact("Autres bijoux")))),
+            Picker("Couleur", listOf(colors(article)), optional = true),
+            Picker("Matière", listOf(materials(article)), optional = true),
             Picker("État", listOf(conditionLevel.distinct())),
             Picker("Marque", listOf(listOfNotNull(brand.takeIf { it.isNotBlank() }?.let { "^" + jsEscape(it) }, "^sans marque", "^aucune marque", "^autres? marques?$", "^autre$"))),
             Picker("Mode de remise", listOf(listOf("^envoi", "^livraison", "^par colis", "^exp[ée]dition", "^colis"))),

@@ -1346,3 +1346,12 @@ Relevé 1.47.1 : la correction en « vh » n'a rien changé ; la fenêtre de cho
 - Motifs passés à JavaScript : échappement propre (`jsEscape`), `Regex.escape` de Kotlin produisant `\Q…\E` que JavaScript ne comprend pas.
 
 Tests : `OplaChoicesTest` (2).
+
+## 1.48.1 (9 décembre 2026) : couleur, matière, et publication notée toute seule
+
+Premier « Remplir » complet réussi (relevé de l'utilisateur) : catégorie Femmes › Accessoires › Bijoux › Bracelets, État « Neuf sans étiquette », Marque « Sans marque », Mode de remise « Livraison » (validé), Poids « Moins de 250 g » ; annonce publiée par l'utilisateur, page `/sell/published` « C'est en ligne ! ». Options réelles relevées : États (Neuf avec étiquette, Neuf sans étiquette, Très bon état, Bon état, Correct), Remise (Livraison, En main propre, Les deux, puis Valider), Poids (Moins de 250 g … 25 à 30 kg).
+
+- Menus facultatifs apparus après la catégorie : Couleur (celle de la fiche, sinon les couleurs du titre) et Matière (acier, argent, plaqué, cordon, cuir, perles, zircon… d'après le titre et la description). Non trouvés : laissés sans le signaler.
+- Après un « Remplir », si Opla affiche `/sell/published`, la fiche est notée en ligne sur Opla et Étal passe au bijou suivant, sans attendre « C'est publié ».
+
+Tests : `OplaChoicesTest` (3).

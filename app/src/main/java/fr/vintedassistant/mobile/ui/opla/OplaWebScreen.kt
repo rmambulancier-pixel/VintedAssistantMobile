@@ -151,6 +151,8 @@ fun OplaWebScreen(
     // Dernier remplissage (ce qui a été trouvé ou non), joint au relevé de la page.
     var lastFill by remember { mutableStateOf("") }
     var survey by remember { mutableStateOf<String?>(null) }
+    // Fiche remplie par « Remplir » : si Opla affiche ensuite « C'est en ligne ! », Étal la note publiée.
+    var filledId by remember { mutableStateOf<Long?>(null) }
     val tint = platformTint(SalePlatform.OPLA)
 
     // Premier bijou à publier choisi d'office : la barre est prête dès l'ouverture.
@@ -314,7 +316,11 @@ fun OplaWebScreen(
                 val one = JSONObject().put("label", pk.label)
                 val opened = web.evalJs(OplaPageScripts.openPicker(pk.label))
                 one.put("open", opened ?: JSONObject.NULL)
-                if (opened != "ok") { missed += pk.label.lowercase(); choices.put(one); continue }
+                if (opened != "ok" || pk.levels.any { it.isEmpty() }) {
+                    if (opened == "ok") one.put("close", web.evalJs(OplaPageScripts.closePicker) ?: JSONObject.NULL)
+                    if (!pk.optional) missed += pk.label.lowercase()
+                    choices.put(one); continue
+                }
                 delay(700)
                 val path = mutableListOf<String>()
                 var ok = true
@@ -327,11 +333,16 @@ fun OplaWebScreen(
                 }
                 one.put("settle", web.evalJs(OplaPageScripts.settlePicker) ?: JSONObject.NULL)
                 if (ok) picked += pk.label.lowercase() + " " + path.joinToString(" › ")
-                else { missed += pk.label.lowercase(); one.put("close", web.evalJs(OplaPageScripts.closePicker) ?: JSONObject.NULL) }
+                else {
+                    if (!pk.optional) missed += pk.label.lowercase()
+                    // Une fenêtre déjà refermée par un choix validé n'a pas à l'être deux fois.
+                    if (web.evalJs(OplaPageScripts.settlePicker) == "ouverte") one.put("close", web.evalJs(OplaPageScripts.closePicker) ?: JSONObject.NULL)
+                }
                 delay(400)
                 choices.put(one)
             }
             rec.put("pickers", choices)
+            filledId = a.id
             status = OplaFill.summary(photoParts, r, OplaAd.fieldPrice(a)).replace(" Vérifie, complète catégorie et état, puis publie dans Opla.", "") +
                 (if (picked.isNotEmpty()) " Choisi : " + picked.joinToString(" ; ") + "." else "") +
                 (if (missed.isNotEmpty()) " À choisir toi-même : " + missed.joinToString(", ") + "." else "") +
@@ -360,6 +371,18 @@ fun OplaWebScreen(
             fr.vintedassistant.mobile.data.ErrorStore.get(context).record(
                 fr.vintedassistant.mobile.domain.ErrorLog.Source.REPORT, "Relevé Opla intégré", where = fr.vintedassistant.mobile.ui.web.WebTrace.pathOf(currentUrl), detail = text,
             )
+        }
+    }
+
+    // Publication faite par l'utilisateur dans Opla (page /sell/published) : notée sans attendre « C'est publié ».
+    LaunchedEffect(currentUrl) {
+        val id = filledId
+        if (id != null && currentUrl.contains("/sell/published")) {
+            filledId = null
+            if (article?.id == id && canPublish) {
+                publish()
+                status = "Opla affiche « C'est en ligne ! » : noté dans Étal. " + status.orEmpty()
+            }
         }
     }
 

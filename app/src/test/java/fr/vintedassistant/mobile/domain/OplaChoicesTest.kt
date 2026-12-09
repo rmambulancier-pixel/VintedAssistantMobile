@@ -29,4 +29,15 @@ class OplaChoicesTest {
         assertTrue(Regex(etat.levels[0][0], RegexOption.IGNORE_CASE).containsMatchIn("Neuf avec étiquette Jamais porté"))
         assertTrue(OplaChoices.pickers(base).last().firstIfNone)
     }
+
+    @Test
+    fun colourAndMaterialComeFromTheFiche() {
+        val a = base.copy(title = "Bracelet Cordon Rouge Croix Dorée", description = "Acier inoxydable plaqué or 14K", color = "Rouge")
+        assertEquals("^rouge", OplaChoices.colors(a).first())
+        assertTrue(OplaChoices.colors(a).contains("^(dor[ée]|or)"))
+        assertEquals("^acier", OplaChoices.materials(a).first())
+        val pk = OplaChoices.pickers(a).first { it.label == "Matière" }
+        assertTrue(pk.optional)
+        assertTrue(Regex(pk.levels[0][0], RegexOption.IGNORE_CASE).containsMatchIn("Acier inoxydable"))
+    }
 }
