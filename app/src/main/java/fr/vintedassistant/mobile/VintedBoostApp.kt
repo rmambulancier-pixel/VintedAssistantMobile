@@ -16,6 +16,8 @@ import fr.vintedassistant.mobile.reminders.RepublishReminder
 class VintedBoostApp : Application() {
     /** Créé à la première utilisation, une seule fois pour toute l'application. */
     val container: AppContainer by lazy { AppContainer(this) }
+    /** Accès direct de Muse par Tailscale (démarré seulement si activé dans Réglages). */
+    val museServer: fr.vintedassistant.mobile.data.muse.MuseServer by lazy { fr.vintedassistant.mobile.data.muse.MuseServer(this) }
 
     override fun onCreate() {
         super.onCreate()
@@ -42,6 +44,7 @@ class VintedBoostApp : Application() {
         runCatching { fr.vintedassistant.mobile.reminders.ShippingReminder.schedule(this) }
         runCatching { fr.vintedassistant.mobile.reminders.AutoBackup.schedule(this) }
         runCatching { watchWidget() }
+        runCatching { watchMuse() }
         // eBay : synchronisation régulière, et immédiate après une vente enregistrée ailleurs.
         runCatching {
             container.articleRepository.onSaleRecorded = { fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.now(this) }
@@ -49,6 +52,28 @@ class VintedBoostApp : Application() {
                 fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.schedule(this)
                 fr.vintedassistant.mobile.data.ebay.EbayAutopilotWorker.schedule(this)
             }
+        }
+    }
+
+    /**
+     * Muse : synchronisation vers Drive 30 s après un changement (une seule pour une rafale de changements) et
+     * au moins une fois par jour ; serveur Tailscale s'il est activé.
+     */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun watchMuse() {
+        val muse = container.muse
+        if (muse.syncEnabled) fr.vintedassistant.mobile.data.muse.MuseSyncWorker.schedule(this)
+        if (muse.serverEnabled) museServer.start()
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+        scope.launch {
+            kotlinx.coroutines.flow.combine(
+                container.articleRepository.articles,
+                container.articleRepository.sales,
+                container.purchaseRepository.orders,
+                container.articleRepository.platformListings,
+            ) { _, _, _, _ -> Unit }
+                .debounce(30_000)
+                .collect { if (muse.syncEnabled) fr.vintedassistant.mobile.data.muse.MuseSyncWorker.now(this@VintedBoostApp) }
         }
     }
 
@@ -109,7 +134,9 @@ class AppContainer(context: Context) {
     /** Cadencement des tâches automatiques (HumanScheduler). */
     val pacer = fr.vintedassistant.mobile.scheduler.Pacer(context, database.schedulerStateDao())
 
-    val dataExport = fr.vintedassistant.mobile.data.DataExport(context, database, articleRepository, purchaseRepository, incidents)
+    val dataExport = fr.vintedassistant.mobile.data.DataExport(context, database, articleRepository, purchaseRepository, incidents, supplies)
+
+    val muse = fr.vintedassistant.mobile.data.muse.MuseLink(context)
 
     val backup = fr.vintedassistant.mobile.data.Backup(
         context = context,
@@ -117,4 +144,6 @@ class AppContainer(context: Context) {
         settingsPrefs = context.getSharedPreferences(SettingsStore.PREFS_NAME, Context.MODE_PRIVATE),
         closeDatabase = { database.close() },
     )
+
+    val museImporter = fr.vintedassistant.mobile.data.muse.MuseImporter(context, articleRepository, { v -> backup.saveToDownloads(v, prefix = "avant-muse") })
 }

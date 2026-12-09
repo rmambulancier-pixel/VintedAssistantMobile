@@ -1,21 +1,25 @@
 # STATE
 
 ## État actuel
-- Version 1.52.0 (versionCode 130), branche de référence `dev/reprise`. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v16.
-- Vérifié par tests : 283 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
-- En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée.
+- Version 1.53.0 (versionCode 131) sur la branche `feat/muse-acces` (pull request, non fusionnée) ; `dev/reprise` reste en 1.52.0. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v16.
+- Vérifié par tests : 298 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
+- En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.53.0 : export format 3, envoi vers Drive, synchronisation par événements, import `modifications-muse.csv` avec sauvegarde et annulation, serveur Tailscale à jeton.
 - 1.52.0 : planification, macros photo, formats par plateforme et doublons, sauvegarde chiffrée, modifications en lot gardées, batterie dans le suivi des erreurs, regex compilées une fois (volume ×3,3 plus rapide).
 - 1.51.0 : optimiseur.
 - 1.50.0 : préparation en lot, CSV, paquets de publication.
 - 1.49.0 : `HumanScheduler`, matrice de faisabilité.
 
 ## Points bloquants ou bugs connus
+- 1.53.0 non essayée sur le téléphone : écriture en arrière-plan dans le fichier Drive choisi, serveur Tailscale sous Android 17.
+- Clé de signature de l'APK versionnée dans le dépôt public (`app/keystore/debug.keystore`) : à remplacer par une clé privée (rotation v3, sans réinstaller).
 - Rien de ce bloc n'a été essayé sur le téléphone : planification avec les vraies ventes, macros sur les vraies photos, sauvegarde chiffrée (déchiffrement en mémoire : une sauvegarde très lourde pourrait manquer de mémoire).
 - Opla intégré : choix de catégorie à la main non confirmé ; stock de grossiste (article 4) en attente de réponse d'Opla.
 - Mesures batterie, mémoire et stabilité sur le Pixel (écran allumé et verrouillé) : à faire par l'utilisateur, avec le rapport du suivi des erreurs.
 
 ## Prochaine étape immédiate
+- Revue et fusion de la PR `feat/muse-acces` par l'utilisateur, après essai de l'APK 1.53.0.
 - Retours d'essai sur le téléphone des blocs 1.49 à 1.52, et corrections.
 - Modules intégrés : aide à la lecture et au guidage seulement (pas de clics automatiques), si l'utilisateur en définit le besoin précis.

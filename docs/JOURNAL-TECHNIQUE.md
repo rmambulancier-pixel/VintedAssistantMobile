@@ -1413,3 +1413,18 @@ Tests : `OptimizerTest` (4) ; 278 tests unitaires.
 - Volume : test 600 fiches et 400 ventes. Premier passage 11,1 s ; motifs de `StockLedger.normalize` et `JewelryCategory.guess` compilés une fois : 3,4 s (le gros reste les 240 000 comparaisons du test, que les écrans ne font pas : l'optimiseur calcule une fiche à la fois).
 
 Tests : `PlanningAndMacroTest` (4), `CryptoBoxTest` (1) ; 283 tests unitaires.
+
+## 1.53.0 (9 décembre 2026) : accès de Muse (Drive, import de modifications, Tailscale)
+
+Détail et exemples : `docs/MUSE-ACCES.md`. Branche `feat/muse-acces`, proposée en pull request (non fusionnée).
+
+- Export `donnees.json` format 3 (`DataExport.payload`) : format 2 complet plus fournitures, descriptions complètes, adresse et identifiant des annonces. Toujours sans pseudos d'acheteurs, notes de vente ni photos.
+- « Envoyer vers Drive » : sélecteur de fichiers Android (`CreateDocument`), accès gardé (`takePersistableUriPermission`), même fichier remplacé à chaque envoi (`MuseLink.overwrite`, mode « wt » puis « w »). Pas d'API Drive ni de dépendance ajoutée.
+- Synchronisation automatique (`MuseSyncWorker`, `SyncEvents`) : comparaison avec l'état précédent (`etat.json`), événements gardés sur le téléphone puis envoyés (`evenements.json`) avec l'export ZIP. Déclenchée 30 s après une rafale de changements et une fois par jour ; réseau requis, relance à attente croissante.
+- Import `modifications-muse.csv` (`MuseCsv`, `MuseImporter`) : règles de `BatchCsv` en plus strict (tout ou rien, pas de création, statut ignoré, pas de prix changé sur un vendu, même fiche une seule fois, colonnes en trop refusées). Sauvegarde complète avant, journal `imports.json`, annulation par fiche qui refuse d'écraser une retouche plus récente.
+- Serveur Tailscale (`MuseServer`, `MuseHttp`) : `ServerSocket` lié à la seule adresse 100.64.0.0/10, port 8765, jeton Bearer comparé en temps constant, chiffré par le Keystore, limite de jetons faux, journal `acces.jsonl` (1 000 lignes), corps limité à 2 Mio. Écriture par proposition seulement (`POST /modifications` → notification → confirmation). Permission `ACCESS_LOCAL_NETWORK` déclarée et demandée sur Android 17 (la page Android confirme qu'accepter une connexion TCP entrante est concerné ; elle ne dit pas si la plage Tailscale l'est : demandée par prudence).
+- `BatchCsv.Change` porte le numéro de ligne.
+
+Tests : `MuseTest` (15 : tout ou rien, vendu, création, doublon, colonnes en trop, annulation, journal, événements, HTTP, jeton, plage Tailscale, limite) ; test instrumenté `museImportBacksUpFirstAppliesAllOrNothingAndUndoes` (sauvegarde faite avant avec l'ancien prix, sauvegarde ratée = rien d'appliqué, ligne fautive = rien d'appliqué, vendu entre l'aperçu et la confirmation refusé, annulation). 298 tests unitaires.
+
+Non vérifié sur le téléphone : écriture en arrière-plan dans un fichier Drive choisi (dépend du fournisseur de documents de Drive), serveur joignable par Tailscale sous Android 17.

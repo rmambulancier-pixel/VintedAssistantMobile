@@ -76,7 +76,7 @@ object BatchCsv {
 
     // ---------- Plan d'import ----------
 
-    data class Change(val articleId: Long, val fields: ArticleFields, val columns: List<String>)
+    data class Change(val articleId: Long, val fields: ArticleFields, val columns: List<String>, val line: Int = 0)
     data class Creation(val line: Int, val fields: ArticleFields)
     data class Problem(val line: Int, val message: String)
     data class Plan(val changes: List<Change>, val creations: List<Creation>, val problems: List<Problem>, val unchanged: Int) {
@@ -131,7 +131,7 @@ object BatchCsv {
             if (f.floorPriceCents != null && f.floorPriceCents > f.priceCents) { problems += Problem(line, "Prix plancher au-dessus du prix."); return@forEachIndexed }
             if (base == null) { creations += Creation(line, f); return@forEachIndexed }
             val diff = diff(fieldsOf(base), f)
-            if (diff.isEmpty()) unchanged++ else changes += Change(base.id, f, diff)
+            if (diff.isEmpty()) unchanged++ else changes += Change(base.id, f, diff, line)
         }
         return Plan(changes, creations, problems, unchanged)
     }
