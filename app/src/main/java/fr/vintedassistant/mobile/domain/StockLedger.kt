@@ -118,10 +118,14 @@ object StockLedger {
         return normalize(name) + "|" + image
     }
 
+    // Compilées une fois : normalize est appelée des milliers de fois (comparaisons de titres).
+    private val MARKS = Regex("\\p{M}+")
+    private val NON_ALNUM = Regex("[^a-z0-9]+")
+
     fun normalize(text: String): String =
         Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "")
-            .replace(Regex("[^a-z0-9]+"), " ")
+            .replace(MARKS, "")
+            .replace(NON_ALNUM, " ")
             .trim()
 
     fun build(orders: List<PurchaseOrder>, articles: List<Article>): StockOverview {

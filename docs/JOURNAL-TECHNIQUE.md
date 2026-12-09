@@ -1400,3 +1400,16 @@ Tests : `BatchCsvTest` (3) ; 274 tests unitaires.
 - Bogue trouvé par les tests : deux titres seulement quand le mot-clé était déjà dans le titre. Corrigé (candidats de secours).
 
 Tests : `OptimizerTest` (4) ; 278 tests unitaires.
+
+## 1.52.0 (9 décembre 2026) : planification, macros photo, formats par plateforme, sauvegarde chiffrée, volume
+
+- Stock > « Planification » (`SalesTiming`, `ui/planning`) : ventes par jour de la semaine, par heure et par catégorie (ventes datées, non annulées) ; meilleur créneau de 3 heures par catégorie à partir de 5 ventes (passage de minuit compris) ; « Me rappeler » programme une notification au prochain début du créneau (`SlotReminder`) ; rotation de couverture des 40 fiches les plus anciennes en ligne, en proposant une photo qui n'a pas encore servi de couverture (`couvertures.json`).
+- Stock > « Macros photo » (`PhotoMacro`, `ui/macro`) : enregistreur (chaque réglage appliqué à l'aperçu devient une étape : lumière, chaleur, contraste, recadrage 1:1), rangement final (remplacer dans la fiche, ou copier dans un album de la galerie), bibliothèque par nom et catégorie (`macros.json`), exécution pas à pas sur toutes les photos d'une fiche avec « Valider l'étape » ou « Passer ». `ArticleRepository.replacePhoto` (même position, ancien fichier gardé). `Gallery.save` : album au choix.
+- Optimiseur > « Formats par plateforme » (`PlatformFormats`) : titre trop long pour la plateforme (Vinted et Leboncoin 50, Opla et eBay 80) avec version coupée au mot ; catégorie équivalente ; « déjà en ligne » et DOUBLON (même fiche notée deux fois en ligne sur une plateforme).
+- Réglages > Sauvegarde > « Envoyer une sauvegarde chiffrée » (`CryptoBox`) : AES-256-GCM, clé PBKDF2-HMAC-SHA256 200 000 tours, mot de passe saisi deux fois ; « Restaurer » reconnaît un fichier chiffré et demande le mot de passe. Base de données sur le téléphone non rechiffrée : déjà protégée par le chiffrement du stockage d'Android et le dossier privé ; SQLCipher ajouterait une dépendance et une migration risquée pour peu de gain.
+- Préparation en lot : modifications non enregistrées gardées si Android recrée l'écran.
+- Suivi des erreurs : batterie, veille et économie d'énergie notées avec chaque entrée.
+- Messages préparés copiés : comptés dans le cadencement (action MESSAGE).
+- Volume : test 600 fiches et 400 ventes. Premier passage 11,1 s ; motifs de `StockLedger.normalize` et `JewelryCategory.guess` compilés une fois : 3,4 s (le gros reste les 240 000 comparaisons du test, que les écrans ne font pas : l'optimiseur calcule une fiche à la fois).
+
+Tests : `PlanningAndMacroTest` (4), `CryptoBoxTest` (1) ; 283 tests unitaires.

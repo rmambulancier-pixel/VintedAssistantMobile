@@ -205,6 +205,23 @@ private fun Detail(
             Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 10, overflow = TextOverflow.Ellipsis)
             TextButton(onClick = { copyToClipboard(context, "Description", text); note = "Description ${platform.label.substringBefore(' ')} copiée." }) { Text("Copier") }
             HorizontalDivider()
+            Text("Formats par plateforme", style = MaterialTheme.typography.labelLarge)
+            val live = fr.vintedassistant.mobile.ui.screens.LocalLiveListings.current
+            val tallies = remember(a, live) { fr.vintedassistant.mobile.domain.PlatformTally.of(listOf(a), live).flatMap { it.entries } }
+            fr.vintedassistant.mobile.domain.PlatformFormats.checks(a, tallies).forEach { k ->
+                Text(
+                    "${k.platform.label.substringBefore(' ')} : " +
+                        (if (k.tooLong) "titre trop long (${a.title.length} car.), proposé « ${k.title} » ; " else "titre OK ; ") +
+                        "catégorie ${k.category}" + when {
+                            k.live > 1 -> " · DOUBLON : ${k.live} annonces en ligne"
+                            k.live == 1 -> " · déjà en ligne"
+                            else -> ""
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (k.live > 1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            HorizontalDivider()
             Text("Photos", style = MaterialTheme.typography.labelLarge)
             val advice = tones.mapIndexedNotNull { i, t -> t?.let { i to Optimizer.toneAdvice(it, shopTones) } }.filter { it.second.isNotEmpty() }
             when {

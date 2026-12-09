@@ -90,6 +90,8 @@ class StockActions(
     val openBatch: () -> Unit = {},
     /** « Optimiseur » : titres, prix, descriptions par plateforme, cohérence des photos. */
     val openOptimizer: () -> Unit = {},
+    val openPlanning: () -> Unit = {},
+    val openMacros: () -> Unit = {},
     /** Tout le stock publiable sur eBay, en une fois. */
     val openEbayBulk: () -> Unit = {},
     /** Copie de la fiche [templateId], rattachée au lot [itemId] s'il est donné. */
@@ -335,6 +337,10 @@ fun StockScreen(
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = actions.openBatch, modifier = Modifier.weight(1f)) { Text("Préparation en lot") }
                 OutlinedButton(onClick = actions.openOptimizer, modifier = Modifier.weight(1f)) { Text("Optimiseur") }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = actions.openPlanning, modifier = Modifier.weight(1f)) { Text("Planification") }
+                OutlinedButton(onClick = actions.openMacros, modifier = Modifier.weight(1f)) { Text("Macros photo") }
             }
         }
         if (articles == null || stock == null) {

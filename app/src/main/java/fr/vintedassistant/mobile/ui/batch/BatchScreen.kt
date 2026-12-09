@@ -77,6 +77,31 @@ private val COLS = listOf(
     Col("description", "Description", 260.dp) { it.description },
 )
 
+private val PendingSaver = androidx.compose.runtime.saveable.Saver<androidx.compose.runtime.snapshots.SnapshotStateMap<Long, ArticleFields>, String>(
+    save = { map ->
+        org.json.JSONObject().apply {
+            map.forEach { (id, f) ->
+                put(id.toString(), org.json.JSONObject().put("t", f.title).put("c", f.costCents).put("p", f.priceCents)
+                    .put("fl", f.floorPriceCents ?: -1).put("b", f.brand).put("s", f.size).put("cat", f.category).put("cd", f.condition)
+                    .put("col", f.color).put("d", f.description).put("k", f.keywords).put("u", f.vintedUrl))
+            }
+        }.toString()
+    },
+    restore = { text ->
+        mutableStateMapOf<Long, ArticleFields>().apply {
+            runCatching {
+                val o = org.json.JSONObject(text)
+                o.keys().forEach { k ->
+                    val f = o.getJSONObject(k)
+                    put(k.toLong(), ArticleFields(f.getString("t"), f.getLong("c"), f.getLong("p"), f.getLong("fl").takeIf { it >= 0 },
+                        f.getString("b"), f.getString("s"), f.getString("cat"), f.getString("cd"), f.getString("col"), f.getString("d"),
+                        f.getString("k"), f.optString("u")))
+                }
+            }
+        }
+    },
+)
+
 private enum class Filter(val label: String) { STOCK("En stock"), DRAFTS("Brouillons"), ONLINE("En vente"), ALL("Toutes") }
 
 /**
@@ -90,7 +115,8 @@ fun BatchScreen(articles: List<Article>?, modifier: Modifier, onOpenArticle: (Lo
     val scope = rememberCoroutineScope()
     val repo = remember { context.container().articleRepository }
     var filter by rememberSaveable { mutableStateOf(Filter.STOCK) }
-    val pending = remember { mutableStateMapOf<Long, ArticleFields>() }
+    // Gardées si Android recrée l'écran (rotation, mémoire) : rien n'est perdu avant « Enregistrer ».
+    val pending = rememberSaveable(saver = PendingSaver) { mutableStateMapOf<Long, ArticleFields>() }
     val selected = remember { mutableStateMapOf<Long, Boolean>() }
     var editing by remember { mutableStateOf<Pair<Long, Col>?>(null) }
     var bulk by remember { mutableStateOf(false) }

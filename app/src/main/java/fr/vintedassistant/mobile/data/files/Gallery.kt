@@ -18,7 +18,7 @@ object Gallery {
     const val ALBUM = "Étal"
 
     /** Nombre de photos copiées ; 0 avant Android 10. */
-    suspend fun save(context: Context, files: List<File>): Int = withContext(Dispatchers.IO) {
+    suspend fun save(context: Context, files: List<File>, album: String = ALBUM): Int = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
             val stamp = System.currentTimeMillis()
@@ -28,7 +28,7 @@ object Gallery {
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, "etal-$stamp-${i + 1}.$ext")
                     put(MediaStore.MediaColumns.MIME_TYPE, if (ext == "png") "image/png" else if (ext == "webp") "image/webp" else "image/jpeg")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + ALBUM)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + album)
                     // Datées de maintenant, dans l'ordre de la fiche : en tête de la galerie, la première d'abord.
                     put(MediaStore.MediaColumns.DATE_TAKEN, stamp + files.size - i)
                     put(MediaStore.MediaColumns.IS_PENDING, 1)

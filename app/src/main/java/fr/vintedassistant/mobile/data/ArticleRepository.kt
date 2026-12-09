@@ -427,6 +427,22 @@ class ArticleRepository(
         return result.cutOut
     }
 
+    /**
+     * Photo retouchée (macro) à la place de l'originale, à la même position. L'ancien fichier est gardé dans le dossier
+     * privé : rien n'est perdu si l'enregistrement échoue, au prix d'un peu de place.
+     */
+    suspend fun replacePhoto(articleId: Long, fileName: String, bytes: ByteArray): String {
+        val store = photoStore ?: throw IllegalStateException("Photos indisponibles")
+        val name = store.importBytes(bytes)
+        db.withTransaction {
+            val old = photoDao.find(articleId, fileName) ?: throw IllegalStateException("Photo introuvable")
+            photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = old.position, createdAt = clock()))
+            photoDao.deleteById(old.id)
+            articleDao.getById(articleId)?.let { articleDao.update(it.copy(updatedAt = clock())) }
+        }
+        return name
+    }
+
     suspend fun removePhoto(articleId: Long, fileName: String) {
         val photo = photoDao.find(articleId, fileName) ?: return
         photoDao.deleteById(photo.id)

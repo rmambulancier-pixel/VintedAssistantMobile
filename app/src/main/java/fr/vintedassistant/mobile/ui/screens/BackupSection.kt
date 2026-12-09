@@ -5,6 +5,9 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -58,10 +61,49 @@ fun BackupSection(onMessage: (String) -> Unit) {
         }
     }
 
+    // Sauvegarde chiffrée : mot de passe demandé pour l'envoi, ou à la restauration d'un fichier chiffré.
+    var askPassword by remember { mutableStateOf<String?>(null) } // "envoi" ou "restauration"
+    var encryptedUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) task("Lecture…") {
-            val input = context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("Fichier illisible.")
-            prepared = input.use { context.container().backup.prepare(it) }
+            val head = context.contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(16) } ?: throw IllegalArgumentException("Fichier illisible.")
+            if (fr.vintedassistant.mobile.data.CryptoBox.isEncrypted(head)) {
+                encryptedUri = uri; askPassword = "restauration"
+            } else {
+                val input = context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("Fichier illisible.")
+                prepared = input.use { context.container().backup.prepare(it) }
+            }
+        }
+    }
+    askPassword?.let { mode ->
+        PasswordDialog(confirm = mode == "envoi", onDismiss = { askPassword = null; encryptedUri = null }) { pw ->
+            askPassword = null
+            if (mode == "envoi") task("Chiffrement…") {
+                val plain = context.container().backup.saveToCache(appVersion(context))
+                val out = java.io.File(plain.parentFile, plain.nameWithoutExtension + ".etal")
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    plain.inputStream().use { i -> out.outputStream().buffered().use { o -> fr.vintedassistant.mobile.data.CryptoBox.encrypt(i, o, pw) } }
+                    plain.delete()
+                }
+                java.util.Arrays.fill(pw, ' ')
+                context.startActivity(context.container().dataExport.shareIntent(out, "application/octet-stream"))
+            } else {
+                val uri = encryptedUri ?: return@PasswordDialog
+                encryptedUri = null
+                task("Déchiffrement…") {
+                    val clear = java.io.File(context.cacheDir, "restauration-dechiffree.zip")
+                    try {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val input = context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("Fichier illisible.")
+                            input.use { i -> clear.outputStream().buffered().use { o -> fr.vintedassistant.mobile.data.CryptoBox.decrypt(i, o, pw) } }
+                        }
+                        prepared = clear.inputStream().use { context.container().backup.prepare(it) }
+                    } finally {
+                        clear.delete()
+                        java.util.Arrays.fill(pw, ' ')
+                    }
+                }
+            }
         }
     }
 
@@ -95,6 +137,11 @@ fun BackupSection(onMessage: (String) -> Unit) {
         },
         modifier = Modifier.fillMaxWidth(),
     ) { Text("Envoyer une sauvegarde (Drive, e-mail…)") }
+    OutlinedButton(
+        enabled = busy == null,
+        onClick = { askPassword = "envoi" },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("Envoyer une sauvegarde chiffrée (mot de passe)") }
     OutlinedButton(
         enabled = busy == null,
         onClick = { pick.launch(arrayOf("*/*")) },
@@ -151,4 +198,35 @@ fun restartApp(context: Context) {
     val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     context.startActivity(intent)
     Runtime.getRuntime().exit(0)
+}
+
+private fun java.io.InputStream.readNBytesCompat(n: Int): ByteArray {
+    val buf = ByteArray(n); var read = 0
+    while (read < n) { val k = read(buf, read, n - read); if (k < 0) break; read += k }
+    return buf.copyOf(read)
+}
+
+/** Mot de passe de sauvegarde ; [confirm] : saisi deux fois (création). */
+@Composable
+private fun PasswordDialog(confirm: Boolean, onDismiss: () -> Unit, onOk: (CharArray) -> Unit) {
+    var a by remember { mutableStateOf("") }
+    var b by remember { mutableStateOf("") }
+    val ok = a.length >= 8 && (!confirm || a == b)
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (confirm) "Mot de passe de la sauvegarde" else "Sauvegarde chiffrée") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                androidx.compose.material3.OutlinedTextField(a, { a = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Mot de passe (8 caractères au moins)") },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                if (confirm) {
+                    androidx.compose.material3.OutlinedTextField(b, { b = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Le même, encore") },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                    Text("Sans ce mot de passe, la sauvegarde est illisible, même pour Étal. Note-le à part.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(enabled = ok, onClick = { onOk(a.toCharArray()) }) { Text("OK") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
 }

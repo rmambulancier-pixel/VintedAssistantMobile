@@ -1,5 +1,7 @@
 package fr.vintedassistant.mobile.ui.screens
 
+import kotlinx.coroutines.launch
+import fr.vintedassistant.mobile.ui.container
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -216,6 +218,11 @@ fun ActivityScreen(
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                     cm.setPrimaryClip(android.content.ClipData.newPlainText("Réponse", p.message))
                                     onHandled(notice.id)
+                                    // Compté dans le cadencement (messages préparés du jour), pour le suivi et les plafonds.
+                                    val pacer = context.container().pacer
+                                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                        runCatching { pacer.succeeded(fr.vintedassistant.mobile.domain.HumanScheduler.Action.MESSAGE) }
+                                    }
                                     if (notice.platform == "Vinted") openVinted(context, article.vintedUrl) else openSellerApp(context, notice.platform)
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Copier et ouvrir ${notice.platform.substringBefore(' ')}") }
                             }

@@ -17,10 +17,15 @@ object JewelryCategory {
         "Montres" to listOf("montre"),
     )
 
+    // Motifs compilés une fois (guess est appelée pour chaque vente à chaque calcul).
+    private val PATTERNS: List<Pair<String, List<Regex>>> = TYPES.map { (label, words) ->
+        label to words.map { w -> Regex("\\b" + Regex.escape(StockLedger.normalize(w))) }
+    }
+
     fun guess(title: String): String? {
         val t = StockLedger.normalize(title)
-        return TYPES.mapNotNull { (label, words) ->
-            words.mapNotNull { w -> Regex("\\b" + Regex.escape(StockLedger.normalize(w))).find(t)?.range?.first }.minOrNull()?.let { it to label }
+        return PATTERNS.mapNotNull { (label, regexes) ->
+            regexes.mapNotNull { it.find(t)?.range?.first }.minOrNull()?.let { it to label }
         }.minByOrNull { it.first }?.second
     }
 

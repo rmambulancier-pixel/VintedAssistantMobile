@@ -1,22 +1,21 @@
 # STATE
 
 ## État actuel
-- Version 1.51.0 (versionCode 129), branche de référence `dev/reprise`. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v16.
-- Vérifié par tests : 278 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions) jusqu'à 1.49.0.
-- En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets de publication), optimiseur (titres, prix, descriptions par plateforme, photos).
+- Version 1.52.0 (versionCode 130), branche de référence `dev/reprise`. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v16.
+- Vérifié par tests : 283 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
+- En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée.
 
 ## Dernières modifications
-- 1.51.0 : optimiseur (trois titres depuis les mots-clés, fourchette de prix tirée des ventes, description par plateforme, cohérence des photos).
-- 1.50.0 : préparation en lot (tableau des fiches, modification par case ou groupée, import et export CSV au format tableur français, paquets de publication ZIP : photos sans EXIF, annonce.txt, metadonnees.json, check-list).
-- 1.49.0 : `HumanScheduler` + table `scheduler_state` + réglages « Cadencement » ; matrice de faisabilité (`docs/MATRICE-FAISABILITE.md`).
-- 1.48.2 : bêta « Remplir » d'Opla arrêtée (Opla refuse les annonces remplies par script, 403, article 17).
+- 1.52.0 : planification, macros photo, formats par plateforme et doublons, sauvegarde chiffrée, modifications en lot gardées, batterie dans le suivi des erreurs, regex compilées une fois (volume ×3,3 plus rapide).
+- 1.51.0 : optimiseur.
+- 1.50.0 : préparation en lot, CSV, paquets de publication.
+- 1.49.0 : `HumanScheduler`, matrice de faisabilité.
 
 ## Points bloquants ou bugs connus
-- Opla intégré : fenêtre de choix de catégorie invisible dans la WebView ; correction en pixels livrée, non confirmée sur le téléphone.
-- Opla : stock de grossiste visé par l'article 4 ; réponse d'Opla attendue.
-- Préparation en lot : pas encore essayée sur le téléphone avec les vraies données (500+ fiches).
-- Optimiseur : pas encore essayé avec les vraies ventes et photos.
+- Rien de ce bloc n'a été essayé sur le téléphone : planification avec les vraies ventes, macros sur les vraies photos, sauvegarde chiffrée (déchiffrement en mémoire : une sauvegarde très lourde pourrait manquer de mémoire).
+- Opla intégré : choix de catégorie à la main non confirmé ; stock de grossiste (article 4) en attente de réponse d'Opla.
+- Mesures batterie, mémoire et stabilité sur le Pixel (écran allumé et verrouillé) : à faire par l'utilisateur, avec le rapport du suivi des erreurs.
 
 ## Prochaine étape immédiate
-- Planification : créneaux de vente par catégorie tirés des ventes, rappels push, rotation de la photo de couverture, ventes par jour, heure et catégorie.
-- Puis : formats par plateforme (dont correspondance des catégories), macros, chiffrement local.
+- Retours d'essai sur le téléphone des blocs 1.49 à 1.52, et corrections.
+- Modules intégrés : aide à la lecture et au guidage seulement (pas de clics automatiques), si l'utilisateur en définit le besoin précis.

@@ -46,13 +46,21 @@ class ErrorStore private constructor(private val context: Context) {
     /** Note une entrée, sans jamais lever d'erreur. */
     fun record(source: ErrorLog.Source, message: String, error: Throwable? = null, where: String = "", detail: String = "") {
         val entry = ErrorLog.Entry(
-            at = System.currentTimeMillis(), source = source, version = version,
+            at = System.currentTimeMillis(), source = source, version = version + deviceState(),
             message = (error?.let { message + " · " + ErrorLog.headline(it) } ?: message).take(500),
             detail = (listOfNotNull(detail.takeIf { it.isNotBlank() }, error?.let { ErrorLog.stack(it) }).joinToString("\n\n")).take(60_000),
             where = where.take(120),
         )
         scope.launch { write(entry) }
     }
+
+    /** Batterie et veille au moment de l'erreur (dossier : `batteryPercent`, `isDeviceIdle`). */
+    private fun deviceState(): String = runCatching {
+        val bm = context.getSystemService(android.os.BatteryManager::class.java)
+        val pm = context.getSystemService(android.os.PowerManager::class.java)
+        " · batterie ${bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)} %" +
+            (if (pm.isDeviceIdleMode) " · veille" else "") + (if (pm.isPowerSaveMode) " · économie d'énergie" else "")
+    }.getOrDefault("")
 
     /** Pendant un plantage : écrit tout de suite, sur le fil qui plante. */
     fun recordNow(entry: ErrorLog.Entry) {
