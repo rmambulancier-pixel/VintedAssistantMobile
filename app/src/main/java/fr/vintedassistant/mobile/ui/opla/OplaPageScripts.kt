@@ -158,6 +158,17 @@ internal object OplaPageScripts {
               mode:e.getAttribute('inputmode')||'',accept:e.getAttribute('accept')||'',multiple:!!e.multiple,filled:!!String(e.value||'').length});
           });
           out.photosShown=Array.from(document.querySelectorAll('img')).filter(i=>/^(blob|data):/.test(i.src||'')).length;
+          // Fenêtres par-dessus la page (choix de catégorie…) : où elles sont, si elles se voient. Relevé du 9 décembre :
+          // la page se grise et rien ne s'affiche.
+          out.viewport={w:innerWidth,h:innerHeight,vv:window.visualViewport?Math.round(visualViewport.height):null,scroll:Math.round(scrollY)};
+          out.layers=Array.from(document.querySelectorAll('body *')).filter(e=>{const st=getComputedStyle(e);
+              return (st.position==='fixed'||e.getAttribute('role')==='dialog'||e.tagName==='DIALOG')&&e.getBoundingClientRect().width>0;})
+            .slice(0,12).map(e=>{const st=getComputedStyle(e);const r=e.getBoundingClientRect();
+              return {tag:e.tagName.toLowerCase(),role:e.getAttribute('role')||'',open:e.open===true,
+                x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height),
+                z:st.zIndex,op:st.opacity,vis:st.visibility,tr:st.transform==='none'?'':st.transform.slice(0,40),
+                ov:st.overflowY,text:(e.innerText||'').replace(/\s+/g,' ').trim().slice(0,50)};});
+          out.active=document.activeElement?document.activeElement.tagName.toLowerCase():'';
           out.buttons=Array.from(document.querySelectorAll('button,[role="button"]')).filter(vis)
             .map(b=>(b.innerText||b.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim().slice(0,30)).filter(Boolean).slice(0,30);
           return JSON.stringify(out);

@@ -1290,3 +1290,10 @@ Premier vrai essai de « Remplir » sur /sell/create (relevé de l'utilisateur) 
 - Prix mis au format du modèle d'Opla : « 7,00 », « 9,90 » (`OplaAd.fieldPrice`).
 - Après le remplissage, Étal relit le champ prix ; s'il est vide, le compte rendu le dit.
 - Structure relevée du formulaire web : une seule page (photos, Titre, Description, Catégorie, Marque, État, Mode de remise, Prix (€), Poids du colis, « Publier l'article »), champ photo `sell-photo-new` (multiple, 20 photos au plus).
+
+## 1.46.3 (9 décembre 2026) : relevé des fenêtres d'Opla
+
+Essai de l'utilisateur : « Remplir » complet (2 photos, titre, description, prix « 7,00 » relu et gardé). Mais en touchant « Catégorie » sur le site, la page se grise et le choix ne s'affiche pas. Cause inconnue d'ici.
+
+- « Relevé » décrit aussi les couches par-dessus la page (éléments fixes, dialogues : position, taille, opacité, transformation, début du texte), la taille de l'écran et du clavier, le défilement.
+- Arborescence des catégories relevée dans l'appli Opla : Femmes ou Hommes > Accessoires > Bijoux > Bracelets, Colliers, Boucles d'oreilles, Bagues, Breloques et pendentifs, Bracelets de cheville, Ensembles de bijoux, Bijoux de corps, Broches, Autres bijoux.
