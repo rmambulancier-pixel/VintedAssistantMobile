@@ -1,7 +1,7 @@
 # STATE
 
 ## État actuel
-- Version 1.53.0 (versionCode 131) sur la branche `feat/muse-acces` (pull request, non fusionnée) ; `dev/reprise` reste en 1.52.0. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v16.
+- Version 1.53.1 (versionCode 132) sur la branche `feat/muse-acces` (pull request, non fusionnée) ; `dev/reprise` reste en 1.52.0. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v16.
 - Vérifié par tests : 298 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 

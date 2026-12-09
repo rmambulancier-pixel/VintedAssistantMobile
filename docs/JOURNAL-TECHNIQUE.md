@@ -1428,3 +1428,14 @@ Détail et exemples : `docs/MUSE-ACCES.md`. Branche `feat/muse-acces`, proposée
 Tests : `MuseTest` (15 : tout ou rien, vendu, création, doublon, colonnes en trop, annulation, journal, événements, HTTP, jeton, plage Tailscale, limite) ; test instrumenté `museImportBacksUpFirstAppliesAllOrNothingAndUndoes` (sauvegarde faite avant avec l'ancien prix, sauvegarde ratée = rien d'appliqué, ligne fautive = rien d'appliqué, vendu entre l'aperçu et la confirmation refusé, annulation). 298 tests unitaires.
 
 Non vérifié sur le téléphone : écriture en arrière-plan dans un fichier Drive choisi (dépend du fournisseur de documents de Drive), serveur joignable par Tailscale sous Android 17.
+
+## 1.53.1 (10 décembre 2026) : serveur Muse, jeton et redémarrage
+
+Constaté sur le téléphone : la machine de Muse joignait bien le serveur par Tailscale (100.66.105.9 → 100.120.214.90:8765), mais recevait 401 ; le serveur affichait aussi « EADDRINUSE ».
+
+- Redémarrage du serveur (permission réseau local, interrupteur) : l'ancienne boucle pouvait survivre à côté de la nouvelle et retenter le port toutes les 15 s. Chaque boucle porte désormais un numéro de génération et s'arrête dès qu'une autre a démarré ; `reuseAddress` activé.
+- Jeton : gardé en mémoire une fois lu (plus de nouveau jeton créé à chaque requête si le coffre Android refusait de le relire), écrit avec `commit()`.
+- Jeton accepté sous les formes courantes : `Authorization: Bearer|Token <jeton>` ou valeur seule, `X-Jeton`, `X-Token`, `X-Api-Key`, `?jeton=` / `?token=` ; guillemets et espaces ignorés.
+- Le refus dit pourquoi, sans rien révéler : « aucun jeton reçu » ou « N caractères reçus, M attendus ».
+
+Tests : 299 unitaires (forme du jeton et motif du refus).

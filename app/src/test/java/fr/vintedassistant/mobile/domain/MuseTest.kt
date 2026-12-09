@@ -140,6 +140,18 @@ class MuseTest {
         assertFalse(MuseHttp.authorized(r, ""))
     }
 
+    @Test
+    fun tokenIsAcceptedInUsualForms() {
+        val t = "Ab-12_xyz"
+        for (h in listOf("Authorization: Bearer Ab-12_xyz", "Authorization: bearer  Ab-12_xyz ", "Authorization: Token Ab-12_xyz",
+            "Authorization: Ab-12_xyz", "Authorization: Bearer \"Ab-12_xyz\"", "X-Jeton: Ab-12_xyz", "X-Api-Key: Ab-12_xyz")) {
+            assertTrue(h, MuseHttp.authorized(req("GET /etat HTTP/1.1\r\n$h\r\n\r\n"), t))
+        }
+        assertTrue(MuseHttp.authorized(req("GET /etat?token=Ab-12_xyz HTTP/1.1\r\n\r\n"), t))
+        assertTrue(MuseHttp.refusal(req("GET /etat HTTP/1.1\r\n\r\n"), t).startsWith("aucun jeton"))
+        assertTrue(MuseHttp.refusal(req("GET /etat HTTP/1.1\r\nAuthorization: Bearer abc\r\n\r\n"), t).contains("3 caractères reçus, 9 attendus"))
+    }
+
     @Test(expected = MuseHttp.BadRequest::class)
     fun oversizedBodyIsRefused() {
         req("POST / HTTP/1.1\r\nContent-Length: ${MuseHttp.MAX_BODY + 1}\r\n\r\n")

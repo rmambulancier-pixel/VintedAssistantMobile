@@ -36,17 +36,20 @@ class MuseServer(private val app: VintedBoostApp) {
     private val throttle = MuseHttp.Throttle()
     @Volatile private var socket: ServerSocket? = null
     @Volatile private var running = false
+    @Volatile private var generation = 0
     private var loop: Thread? = null
     private val pool = Executors.newFixedThreadPool(2)
 
     @Synchronized fun start() {
         if (running) return
         running = true
-        loop = Thread({ run() }, "muse-serveur").apply { isDaemon = true; start() }
+        val gen = ++generation
+        loop = Thread({ run(gen) }, "muse-serveur").apply { isDaemon = true; start() }
     }
 
     @Synchronized fun stop() {
         running = false
+        generation++   // l'ancienne boucle s'arrête même si start() suit aussitôt
         runCatching { socket?.close() }
         loop?.interrupt()
         link.setServer(false, "Arrêté.")
@@ -55,9 +58,10 @@ class MuseServer(private val app: VintedBoostApp) {
     /** Relance après un changement de port ou de jeton. */
     fun restart() { stop(); if (link.serverEnabled) start() }
 
-    private fun run() {
+    private fun run(gen: Int) {
         var waitingLogged = false
-        while (running) {
+        fun mine() = running && gen == generation
+        while (mine()) {
             val address = tailscale()
             if (address == null) {
                 if (!waitingLogged) link.setServer(false, "En attente de Tailscale (pas d'adresse 100.x sur ce téléphone).")
@@ -66,11 +70,13 @@ class MuseServer(private val app: VintedBoostApp) {
             }
             waitingLogged = false
             try {
-                ServerSocket(link.port, 8, address).use { server ->
+                ServerSocket().use { server ->
+                    server.reuseAddress = true
+                    server.bind(java.net.InetSocketAddress(address, link.port), 8)
                     socket = server
                     link.setServer(true, "À l'écoute sur http://${address.hostAddress}:${link.port}")
                     server.soTimeout = 30_000
-                    while (running) {
+                    while (mine()) {
                         val client = try { server.accept() } catch (e: java.net.SocketTimeoutException) {
                             if (tailscale() != address) break else continue
                         }
@@ -78,10 +84,9 @@ class MuseServer(private val app: VintedBoostApp) {
                     }
                 }
             } catch (e: SocketException) {
-                if (running) { link.setServer(false, "Coupure (${e.message}) ; nouvel essai dans 15 s."); sleep(15_000) }
+                if (mine()) { link.setServer(false, "Coupure (${e.message}) ; nouvel essai dans 15 s."); sleep(15_000) }
             } catch (e: Exception) {
-                link.setServer(false, "Erreur (${e.javaClass.simpleName}) ; nouvel essai dans 15 s.")
-                sleep(15_000)
+                if (mine()) { link.setServer(false, "Erreur (${e.javaClass.simpleName}) ; nouvel essai dans 15 s."); sleep(15_000) }
             }
         }
     }
@@ -104,7 +109,7 @@ class MuseServer(private val app: VintedBoostApp) {
                     throttle.blocked(ip, now) -> MuseHttp.error(429, "Trop d'essais de jeton ; réessaie dans une minute.")
                     !MuseHttp.authorized(req, link.token()) -> {
                         throttle.fail(ip, now)
-                        link.setClient(false, "Jeton refusé depuis $ip", now)
+                        link.setClient(false, "${MuseHttp.refusal(req, link.token())}, depuis $ip", now)
                         MuseHttp.error(401, "Jeton manquant ou faux.")
                     }
                     else -> route(req, ip).also { link.setClient(it.code < 400, "${req.method} ${req.path} → ${it.code} depuis $ip", now) }

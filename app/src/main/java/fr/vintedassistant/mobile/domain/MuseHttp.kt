@@ -51,11 +51,35 @@ object MuseHttp {
         return Request(first[0].uppercase(), path, query, headers, String(body, Charsets.UTF_8))
     }
 
-    /** Jeton `Authorization: Bearer …` comparé en temps constant. */
+    /**
+     * Jeton reçu : `Authorization: Bearer …` (ou `Token …`, ou la valeur seule), en-têtes `X-Jeton`, `X-Token`,
+     * `X-Api-Key`, ou paramètre `?jeton=` / `?token=`. Espaces et guillemets autour sont ignorés.
+     */
+    fun tokenOf(req: Request): String? {
+        req.headers["authorization"]?.trim()?.takeIf { it.isNotEmpty() }?.let { v ->
+            val i = v.indexOf(' ')
+            val scheme = if (i > 0) v.substring(0, i) else ""
+            return clean(if (scheme.equals("bearer", true) || scheme.equals("token", true)) v.substring(i + 1) else v)
+        }
+        (req.headers["x-jeton"] ?: req.headers["x-token"] ?: req.headers["x-api-key"])?.let { return clean(it) }
+        (req.query["jeton"] ?: req.query["token"])?.let { return clean(it) }
+        return null
+    }
+
+    private fun clean(s: String) = s.trim().trim('"', '\'', '<', '>').trim()
+
+    /** Jeton comparé en temps constant. */
     fun authorized(req: Request, token: String): Boolean {
-        val given = req.headers["authorization"]?.removePrefix("Bearer ")?.trim() ?: return false
+        val given = tokenOf(req) ?: return false
         if (token.isEmpty()) return false
         return MessageDigest.isEqual(given.toByteArray(), token.toByteArray())
+    }
+
+    /** Raison d'un refus, sans rien révéler du jeton attendu. */
+    fun refusal(req: Request, token: String): String {
+        val given = tokenOf(req) ?: return "aucun jeton reçu (en-tête attendu : Authorization: Bearer <jeton>)"
+        return if (given.length != token.length) "jeton différent (${given.length} caractères reçus, ${token.length} attendus)"
+        else "jeton différent (même longueur : ancien jeton ?)"
     }
 
     fun write(out: OutputStream, r: Response) {

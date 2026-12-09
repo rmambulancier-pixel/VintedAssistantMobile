@@ -84,12 +84,18 @@ class MuseLink(private val context: Context) {
     // ---------- Jeton ----------
 
     /** Jeton actuel ; en crée un au premier appel. */
-    fun token(): String = prefs.getString("token", null)?.let(::open) ?: regenerateToken()
+    @Volatile private var cached: String? = null
 
-    fun regenerateToken(): String {
+    /** Jeton actuel, stable : gardé en mémoire, relu du coffre au besoin ; créé au premier appel. */
+    fun token(): String = cached ?: synchronized(this) {
+        cached ?: (prefs.getString("token", null)?.let(::open) ?: regenerateToken()).also { cached = it }
+    }
+
+    @Synchronized fun regenerateToken(): String {
         val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
         val t = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-        prefs.edit().putString("token", seal(t)).apply()
+        prefs.edit().putString("token", seal(t)).commit()
+        cached = t
         return t
     }
 
