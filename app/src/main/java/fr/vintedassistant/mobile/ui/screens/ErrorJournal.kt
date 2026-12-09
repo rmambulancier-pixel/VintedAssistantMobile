@@ -106,7 +106,10 @@ fun ErrorJournalDialog(onDismiss: () -> Unit) {
                             if (note.isNotBlank()) {
                                 store.recordNow(ErrorLog.Entry(System.currentTimeMillis(), ErrorLog.Source.REPORT, store.version, "Signalé : " + note.trim().take(400)))
                             }
-                            store.export(DeviceReport.describe(context, appState(context)), runCatching { c.incidents.json() }.getOrNull())
+                            store.export(
+                                DeviceReport.describe(context, appState(context)), runCatching { c.incidents.json() }.getOrNull(),
+                                extras = runCatching { mapOf("cadencement.json" to c.pacer.report().toString(2)) }.getOrDefault(emptyMap()),
+                            )
                         }
                         note = ""
                         context.startActivity(c.dataExport.shareIntent(file))

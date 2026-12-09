@@ -10,14 +10,14 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** Erreur renvoyée par eBay, avec son message (souvent en français grâce à Content-Language / Accept-Language). */
-class EbayException(message: String, val code: Int = 0) : Exception(message)
+class EbayException(message: String, val code: Int = 0, /** Délai demandé par eBay (en-tête Retry-After), en secondes. */ val retryAfterSec: Long? = null) : Exception(message)
 
 /**
  * Appels à l'API officielle d'eBay (vendeur) : connexion OAuth de l'utilisateur, conditions de vente, emplacement,
  * images, catégories, inventaire et offres, commandes. Aucune bibliothèque externe : HttpURLConnection et JSON.
  */
 class EbayClient(private val vault: EbayVault, private val clock: () -> Long = System::currentTimeMillis) {
-    private data class Reply(val code: Int, val body: String, val location: String?)
+    private data class Reply(val code: Int, val body: String, val location: String?, val retryAfter: Long? = null)
 
     private var appToken: String = ""
     private var appTokenExpiry: Long = 0
@@ -48,7 +48,7 @@ class EbayClient(private val vault: EbayVault, private val clock: () -> Long = S
         }
         val code = c.responseCode
         val text = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
-        Reply(code, text, c.getHeaderField("Location"))
+        Reply(code, text, c.getHeaderField("Location"), c.getHeaderField("Retry-After")?.trim()?.toLongOrNull())
     }
 
     private fun fail(r: Reply, what: String): Nothing {
@@ -61,7 +61,7 @@ class EbayClient(private val vault: EbayVault, private val clock: () -> Long = S
         }.getOrNull().orEmpty().ifBlank {
             runCatching { JSONObject(r.body).optString("error_description") }.getOrNull().orEmpty().ifBlank { r.body.take(200) }
         }
-        throw EbayException("$what : eBay a répondu ${r.code}. $msg".trim(), r.code)
+        throw EbayException("$what : eBay a répondu ${r.code}. $msg".trim(), r.code, r.retryAfter)
     }
 
     private fun basic() = android.util.Base64.encodeToString("${vault.clientId}:${vault.clientSecret}".toByteArray(), android.util.Base64.NO_WRAP)

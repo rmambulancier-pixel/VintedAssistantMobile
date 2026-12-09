@@ -106,6 +106,15 @@ class EbayAutopilotWorker(context: Context, params: WorkerParameters) : Coroutin
         if (!EbayAutopilotPrefs.anyOn(c) && EbayAutopilotPrefs.pending(c).isEmpty()) return Result.success()
         val service = (c as VintedBoostApp).container.ebay
         if (!service.vault.ready) return Result.success()
+        // Cadencement : plages horaires, plafond du jour, pause après erreur ou limite de débit d'eBay.
+        val pacer = c.container.pacer
+        when (val d = pacer.decide(fr.vintedassistant.mobile.domain.HumanScheduler.Action.PRICE_WATCH)) {
+            is fr.vintedassistant.mobile.domain.HumanScheduler.Decision.Wait -> {
+                fr.vintedassistant.mobile.scheduler.deferWork<EbayAutopilotWorker>(c, "ebay_autopilot", d)
+                return Result.success()
+            }
+            is fr.vintedassistant.mobile.domain.HumanScheduler.Decision.Go -> pacer.pace(d)
+        }
         return try {
             val report = service.autopilot(
                 offers = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.OFFERS),
@@ -117,8 +126,10 @@ class EbayAutopilotWorker(context: Context, params: WorkerParameters) : Coroutin
             val text = report.lines().joinToString("\n").ifBlank { "Rien à faire aujourd'hui." }
             EbayAutopilotPrefs.saveReport(c, text)
             if (!report.isEmpty) notify(c, text)
+            pacer.succeeded(fr.vintedassistant.mobile.domain.HumanScheduler.Action.PRICE_WATCH)
             Result.success()
         } catch (e: Exception) {
+            pacer.failed(fr.vintedassistant.mobile.domain.HumanScheduler.Action.PRICE_WATCH, (e as? EbayException)?.retryAfterSec, e.message.orEmpty())
             EbayAutopilotPrefs.saveReport(c, "Passage interrompu : ${e.message?.take(120)}")
             fr.vintedassistant.mobile.data.ErrorStore.record(c, fr.vintedassistant.mobile.domain.ErrorLog.Source.EBAY, "Pilote automatique eBay", e, "EbayAutopilotWorker")
             if (runAttemptCount < 2) Result.retry() else Result.success()

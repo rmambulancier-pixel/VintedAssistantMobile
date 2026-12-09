@@ -100,7 +100,16 @@ class RepublishReminderWorker(context: Context, params: WorkerParameters) : Coro
                 now = System.currentTimeMillis(),
                 listings = repository.platformListings.first(),
             )
-            if (plan.today.isNotEmpty()) RepublishReminder.notify(applicationContext, plan.today.size)
+            if (plan.today.isNotEmpty()) {
+                // Rappel dans les plages horaires choisies, dans la limite du jour (cadencement).
+                when (val d = container.pacer.decide(fr.vintedassistant.mobile.domain.HumanScheduler.Action.REPUBLISH)) {
+                    is fr.vintedassistant.mobile.domain.HumanScheduler.Decision.Wait -> fr.vintedassistant.mobile.scheduler.deferWork<RepublishReminderWorker>(applicationContext, "republish_reminder", d)
+                    is fr.vintedassistant.mobile.domain.HumanScheduler.Decision.Go -> {
+                        RepublishReminder.notify(applicationContext, plan.today.size)
+                        container.pacer.succeeded(fr.vintedassistant.mobile.domain.HumanScheduler.Action.REPUBLISH)
+                    }
+                }
+            }
             Result.success()
         } catch (e: Exception) {
             fr.vintedassistant.mobile.data.ErrorStore.record(applicationContext, fr.vintedassistant.mobile.domain.ErrorLog.Source.WORKER, "Rappel de republication", e, "RepublishReminder")

@@ -1363,3 +1363,18 @@ Deuxième annonce remplie par Étal (collier tennis, fiche 87) : Opla a refusé 
 - Bêta « Remplir » désactivée pour tous (réglage ignoré, bouton retiré), sans tentative de contourner la détection : c'est une protection d'Opla, et l'utilisateur a demandé dès le départ de ne jamais en contourner.
 - Restent : site Opla dans Étal, photos de la fiche proposées par le sélecteur du site (choix de l'utilisateur), copie du titre, de la description et du prix, « C'est publié », correction d'affichage des fenêtres de choix, relevés.
 - L'aide d'Opla intégré se rouvre une fois pour l'expliquer.
+
+## 1.49.0 (9 décembre 2026) : HumanScheduler (cadencement) et matrice de faisabilité
+
+Dossier 1.3 du projet : matrice de faisabilité puis module de cadencement, branche `feat/human-scheduler` fusionnée sur `dev/reprise`.
+
+- `docs/MATRICE-FAISABILITE.md` : Vinted, Opla, eBay, Android 17, statut (API, local, assisté, incertain, exclu) et preuve (vérifié, test, hypothèse).
+- `domain/HumanScheduler` (logique pure) : plages horaires (passage de minuit compris), délai de base par action ± gigue (35 % par défaut), pause longue occasionnelle (7 %, 45 s à 6 min), plafond par jour civil avec remise à zéro, backoff exponentiel 15 s → 15 min ± 25 %, Retry-After respecté s'il est plus long, dispersion simulée des délais.
+- Base Room v16 : table `scheduler_state` (`SchedulerStateEntity`), migration automatique 15 → 16.
+- `scheduler/Pacer` : réglages (fichier privé), décisions, succès, échecs, journal des 300 dernières décisions, rapport (taux d'exécution, attentes par motif, délai moyen, dispersion).
+- Branché sur : rappel de republication (REPUBLISH), pilote automatique eBay (PRICE_WATCH), synchronisation eBay (REFRESH, pause après erreur seulement : une vente doit se voir vite). Tâche reportée hors plage ou en pause : relancée une fois au moment permis. eBay : `EbayException.retryAfterSec`.
+- Réglages > « Cadencement des tâches automatiques » : plages, gigue, pauses longues, délai et plafond par action, état du jour, copie du diagnostic. Rapport de suivi des erreurs : `cadencement.json`.
+- Le cadencement règle le rythme d'Étal ; il ne sert pas à faire passer un envoi refusé par une plateforme.
+- Bogue trouvé par les tests : gigue à 0 % → tirage dans un intervalle vide, plantage. Corrigé.
+
+Tests : `HumanSchedulerTest` (6) ; 271 tests unitaires.

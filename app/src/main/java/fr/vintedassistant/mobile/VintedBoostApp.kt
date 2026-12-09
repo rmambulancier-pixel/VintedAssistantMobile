@@ -106,6 +106,8 @@ class AppContainer(context: Context) {
     }
 
     val incidents = fr.vintedassistant.mobile.data.IncidentStore(context)
+    /** Cadencement des tâches automatiques (HumanScheduler). */
+    val pacer = fr.vintedassistant.mobile.scheduler.Pacer(context, database.schedulerStateDao())
 
     val dataExport = fr.vintedassistant.mobile.data.DataExport(context, database, articleRepository, purchaseRepository, incidents)
 

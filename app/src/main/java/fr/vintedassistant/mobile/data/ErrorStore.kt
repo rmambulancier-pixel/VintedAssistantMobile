@@ -123,7 +123,7 @@ class ErrorStore private constructor(private val context: Context) {
      * Rapport à envoyer : `resume.txt` lisible, `erreurs.json` complet, `appareil.txt`, et le journal de Vinted
      * intégré s'il existe.
      */
-    suspend fun export(device: String, incidentsJson: String?, now: Long = System.currentTimeMillis()): File = withContext(Dispatchers.IO) {
+    suspend fun export(device: String, incidentsJson: String?, extras: Map<String, String> = emptyMap(), now: Long = System.currentTimeMillis()): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.FRANCE).format(Date(now))
         val out = File(dir, "etal-suivi-erreurs-$stamp.zip")
@@ -135,6 +135,7 @@ class ErrorStore private constructor(private val context: Context) {
             put("erreurs.json", json())
             put("appareil.txt", device)
             incidentsJson?.let { put("journal-vinted-integre.json", it) }
+            extras.forEach { (name, text) -> put(name, text) }
         }
         out
     }

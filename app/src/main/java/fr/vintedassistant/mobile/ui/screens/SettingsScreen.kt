@@ -181,6 +181,9 @@ fun SettingsScreen(
             Text("Suivi des erreurs" + if (errorEntries.isNotEmpty()) " • $week sur 7 jours" else "")
         }
         if (errorsOpen) ErrorJournalDialog(onDismiss = { errorsOpen = false })
+        var pacingOpen by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { pacingOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Cadencement des tâches automatiques") }
+        if (pacingOpen) SchedulerDialog(onDismiss = { pacingOpen = false })
 
         SectionTitle("Fiscalité")
         FiscalSection(onMessage)

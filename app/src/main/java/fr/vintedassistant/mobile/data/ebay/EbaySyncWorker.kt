@@ -22,8 +22,14 @@ class EbaySyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val service = (applicationContext as VintedBoostApp).container.ebay
         if (!service.vault.connected) return Result.success()
+        // Synchronisation de ses propres commandes par l'API officielle : pas de plage horaire (une vente doit se voir
+        // vite), mais respect de la pause après erreur ou limite de débit (429, Retry-After).
+        val pacer = (applicationContext as VintedBoostApp).container.pacer
+        val d = pacer.decide(fr.vintedassistant.mobile.domain.HumanScheduler.Action.REFRESH)
+        if (d is fr.vintedassistant.mobile.domain.HumanScheduler.Decision.Wait && d.reason == fr.vintedassistant.mobile.domain.HumanScheduler.Reason.BACKOFF) return Result.success()
         return try {
             service.sync()
+            pacer.succeeded(fr.vintedassistant.mobile.domain.HumanScheduler.Action.REFRESH)
             // Vendu sur eBay : où la pièce est-elle encore en ligne ? Une notification le dit.
             val repo = (applicationContext as VintedBoostApp).container.articleRepository
             if (service.lastNewSaleIds.isNotEmpty()) {
@@ -38,6 +44,7 @@ class EbaySyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
             Result.success()
         } catch (e: Exception) {
             service.vault.lastSyncReport = "eBay : synchronisation impossible (${e.message?.take(120)})."
+            pacer.failed(fr.vintedassistant.mobile.domain.HumanScheduler.Action.REFRESH, (e as? EbayException)?.retryAfterSec, e.message.orEmpty())
             fr.vintedassistant.mobile.data.ErrorStore.record(applicationContext, fr.vintedassistant.mobile.domain.ErrorLog.Source.EBAY, "Synchronisation eBay", e, "EbaySyncWorker")
             if (runAttemptCount < 3) Result.retry() else Result.success()
         }
