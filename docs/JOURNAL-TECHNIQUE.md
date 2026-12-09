@@ -1388,3 +1388,15 @@ Tests : `HumanSchedulerTest` (6) ; 271 tests unitaires.
 - `STATE.md` à la racine (règles d'ingénierie du projet).
 
 Tests : `BatchCsvTest` (3) ; 274 tests unitaires.
+
+## 1.51.0 (9 décembre 2026) : optimiseur
+
+- Stock > « Optimiseur » (`Optimizer`, `ui/optimizer`) :
+  - mots-clés de recherche de l'utilisateur, gardés dans `mots-cles.txt` (privé), importables depuis un fichier texte de notes ;
+  - trois titres différents par bijou : titre enrichi d'un mot-clé absent, mots-clés en tête, et toujours un titre de 50 caractères au plus ; « Utiliser » enregistre ;
+  - fourchette de prix (quartiles, arrondis à 50 centimes) des ventes de modèles proches, sinon du même type de bijou ; « Prendre la médiane » (historique des prix tenu) ;
+  - description par plateforme, même fond, mise en forme différente : Vinted (deux emojis, puces, hashtags gardés), Opla (sans hashtags), eBay (caractéristiques d'abord), Leboncoin (courte) ; « Copier » ;
+  - photos : luminosité et chaleur de chaque photo comparées à la médiane de la boutique (60 fiches), conseil s'il y a un écart (25 de luminosité, 20 de chaleur).
+- Bogue trouvé par les tests : deux titres seulement quand le mot-clé était déjà dans le titre. Corrigé (candidats de secours).
+
+Tests : `OptimizerTest` (4) ; 278 tests unitaires.
