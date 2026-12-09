@@ -296,7 +296,15 @@ fun OplaWebScreen(
             val raw = web.evalJs(OplaPageScripts.fill(OplaAd.title(a), OplaAd.description(a), OplaAd.fieldPrice(a)))
             val r = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
             rec.put("text", r ?: JSONObject.NULL)
-            status = OplaFill.summary(photoParts, r, OplaAd.fieldPrice(a))
+            // Le site peut effacer un prix qu'il ne reconnaît pas en sortie de champ : on relit ce qui reste.
+            var kept: String? = null
+            if (r?.optString("price") == "filled") {
+                delay(700)
+                kept = web.evalJs(OplaPageScripts.priceValue)
+                rec.put("priceAfter", kept ?: JSONObject.NULL)
+            }
+            status = OplaFill.summary(photoParts, r, OplaAd.fieldPrice(a)) +
+                (if (kept != null && kept != "absent" && kept.isBlank()) " Attention : Opla a effacé le prix, tape-le ou touche « Prix » et colle." else "")
         } catch (e: Exception) {
             rec.put("error", e.message ?: e.javaClass.simpleName)
             status = "Remplissage interrompu : ${e.message ?: "erreur"}."

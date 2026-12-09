@@ -1282,3 +1282,11 @@ Relevé de l'utilisateur : « Remplir » touché hors du formulaire de vente (Op
 - Dépôt des photos : jamais dans un champ de l'en-tête, de la navigation ou d'une zone de recherche, et seulement sur une page /sell.
 - Hors formulaire de vente, l'ajout de photo d'Opla (recherche par photo comprise) ouvre la galerie, sans proposer les photos de la fiche.
 - Relevé : la vente sur le site passe par « Vérifier mon profil » (« Payer et vérifier · 1,00 € »). Décision de l'utilisateur, rien n'est fait par Étal.
+
+## 1.46.2 (9 décembre 2026) : prix d'Opla au format « 7,00 »
+
+Premier vrai essai de « Remplir » sur /sell/create (relevé de l'utilisateur) : 2 photos déposées, titre (champ texte, 80 caractères au plus), description (2 000 caractères au plus) remplis et gardés. Le prix (champ texte en saisie décimale, modèle « 0,00 ») était rempli avec « 7 » puis effacé par la page.
+
+- Prix mis au format du modèle d'Opla : « 7,00 », « 9,90 » (`OplaAd.fieldPrice`).
+- Après le remplissage, Étal relit le champ prix ; s'il est vide, le compte rendu le dit.
+- Structure relevée du formulaire web : une seule page (photos, Titre, Description, Catégorie, Marque, État, Mode de remise, Prix (€), Poids du colis, « Publier l'article »), champ photo `sell-photo-new` (multiple, 20 photos au plus).

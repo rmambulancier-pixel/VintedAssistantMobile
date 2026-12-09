@@ -52,10 +52,10 @@ class OplaSiteTest {
     }
 
     @Test
-    fun fieldPriceUsesADotAndDropsZeroCents() {
+    fun fieldPriceLooksLikeOplasModel() {
         val base = Article(1, "Collier", 100, 990, ArticleStatus.DRAFT, 1)
-        assertEquals("9.90", OplaAd.fieldPrice(base))
-        assertEquals("12", OplaAd.fieldPrice(base.copy(priceCents = 1200)))
-        assertEquals("0.05", OplaAd.fieldPrice(base.copy(priceCents = 5)))
+        assertEquals("9,90", OplaAd.fieldPrice(base))
+        assertEquals("12,00", OplaAd.fieldPrice(base.copy(priceCents = 1200)))
+        assertEquals("0,05", OplaAd.fieldPrice(base.copy(priceCents = 5)))
     }
 }

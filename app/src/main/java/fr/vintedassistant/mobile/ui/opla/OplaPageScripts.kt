@@ -97,6 +97,15 @@ internal object OplaPageScripts {
       }
     """
 
+    /** Valeur actuelle du champ prix, lue après le remplissage pour vérifier qu'Opla l'a gardée. */
+    val priceValue: String = """
+        (function(){
+          $HELPERS
+          const e=fields().find(x=>x.tagName==='INPUT'&&/prix|price/.test(labelOf(x)));
+          return e?String(e.value||''):'absent';
+        })();
+    """.trimIndent()
+
     /** Nombre de photos choisies affichées dans le formulaire (aperçus blob: ou data:), et de champs fichier. */
     val photoState: String = """
         (function(){

@@ -19,11 +19,11 @@ object OplaAd {
     fun price(article: Article): String = Money.formatPlain(article.priceCents)
 
     /**
-     * Prix à coller dans le champ d'Opla : « 9.90 », ou « 12 » en euros ronds. Un champ numérique de page web refuse
-     * la virgule ; le point passe partout.
+     * Prix à mettre dans le champ d'Opla : « 7,00 », comme son modèle « 0,00 ». Relevé du 9 décembre : le champ est un
+     * texte en saisie décimale, et « 7 » y était effacé.
      */
     fun fieldPrice(article: Article): String {
         val c = article.priceCents
-        return if (c % 100 == 0L) (c / 100).toString() else String.format(java.util.Locale.ROOT, "%d.%02d", c / 100, c % 100)
+        return "${c / 100}," + (c % 100).toString().padStart(2, '0')
     }
 }
