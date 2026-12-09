@@ -1378,3 +1378,13 @@ Dossier 1.3 du projet : matrice de faisabilité puis module de cadencement, bran
 - Bogue trouvé par les tests : gigue à 0 % → tirage dans un intervalle vide, plantage. Corrigé.
 
 Tests : `HumanSchedulerTest` (6) ; 271 tests unitaires.
+
+## 1.50.0 (9 décembre 2026) : préparation en lot, CSV et paquets de publication
+
+- Stock > « Préparation en lot · CSV · paquets » : tableau des fiches (filtres En stock, Brouillons, En vente, Toutes), colonnes Titre, Prix, Plancher, Catégorie, État, Marque, Taille, Couleur, Mots-clés, Description, qui défilent ensemble. Une case touchée se modifie ; cases changées surlignées ; enregistrement en une fois (prix : historique des prix tenu comme dans la fiche).
+- Modification groupée de la sélection : prix ± % (arrondi aux 10 centimes, plancher retiré s'il dépasse), prix fixe, ou une colonne de texte.
+- CSV (`BatchCsv`) : séparateur « ; », UTF-8 avec BOM pour les tableurs, guillemets et retours à la ligne gérés, prix « 9,90 ». Import : `id` relie à la fiche, ligne sans `id` = brouillon créé, colonnes absentes inchangées, aperçu (modifiées, créées, sans changement, lignes ignorées avec motif) avant « Appliquer ».
+- Paquets de publication (`PublishPackage`) : ZIP, un dossier par fiche (photos renommées et réencodées en 1600 px, donc sans EXIF ; `annonce.txt` avec version Opla ; `metadonnees.json`), `check-list.txt` par plateforme, `fiches.csv`.
+- `STATE.md` à la racine (règles d'ingénierie du projet).
+
+Tests : `BatchCsvTest` (3) ; 274 tests unitaires.

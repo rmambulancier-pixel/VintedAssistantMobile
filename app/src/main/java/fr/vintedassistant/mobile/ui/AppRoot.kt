@@ -79,6 +79,7 @@ private enum class Overlay(val title: String) {
     PURCHASES("Achats fournisseur"), SUPPLIER("Nihaojewelry"), EXPRESS("Mise en vente express"), INVENTORY("Inventaire"),
     REGISTER("Registre du stock"), SHEET("Fiche stock"), GROWTH("Gagner plus"),
     WISHLIST("À acheter plus tard"), OPLA("Opla intégré"), EBAY_BULK("Mise en vente sur eBay"),
+    BATCH("Préparation en lot"),
 }
 
 /**
@@ -389,6 +390,9 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 modifier = modifier,
                 onOpen = { url -> supplierUrl = url; overlayIndex = Overlay.SUPPLIER.ordinal },
             )
+            Overlay.BATCH -> fr.vintedassistant.mobile.ui.batch.BatchScreen(
+                articles = articles, modifier = modifier, onOpenArticle = { close(); openEditor(it) },
+            )
             Overlay.OPLA -> fr.vintedassistant.mobile.ui.opla.OplaWebScreen(
                 articles = articles,
                 modifier = modifier,
@@ -452,6 +456,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         openPurchases = { overlayIndex = Overlay.PURCHASES.ordinal },
                         openVinted = { vintedQueue = ArrayList(); vintedArticle = null; overlayIndex = Overlay.VINTED.ordinal },
                         openOpla = { oplaArticle = null; overlayIndex = Overlay.OPLA.ordinal },
+                        openBatch = { overlayIndex = Overlay.BATCH.ordinal },
                         openEbayBulk = { ebayOnly = ArrayList(); overlayIndex = Overlay.EBAY_BULK.ordinal },
                         relaunch = { templateId, itemId -> vm.relaunch(templateId, itemId) { created = it } },
                         draftFromPurchase = { itemId -> vm.draftFromPurchase(itemId, ::openEditor) },
