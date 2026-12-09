@@ -305,7 +305,37 @@ fun OplaWebScreen(
                 kept = web.evalJs(OplaPageScripts.priceValue)
                 rec.put("priceAfter", kept ?: JSONObject.NULL)
             }
-            status = OplaFill.summary(photoParts, r, OplaAd.fieldPrice(a)) +
+            // Menus du formulaire (catégorie, état, marque, remise, poids) : chaque option touchée par script, fenêtre
+            // visible ou non. Ce qui n'est pas trouvé est laissé, avec les options vues, pour le relevé.
+            val choices = org.json.JSONArray()
+            val picked = mutableListOf<String>()
+            val missed = mutableListOf<String>()
+            for (pk in fr.vintedassistant.mobile.domain.OplaChoices.pickers(a)) {
+                val one = JSONObject().put("label", pk.label)
+                val opened = web.evalJs(OplaPageScripts.openPicker(pk.label))
+                one.put("open", opened ?: JSONObject.NULL)
+                if (opened != "ok") { missed += pk.label.lowercase(); choices.put(one); continue }
+                delay(700)
+                val path = mutableListOf<String>()
+                var ok = true
+                pk.levels.forEachIndexed { i, pats ->
+                    if (!ok) return@forEachIndexed
+                    val res = web.evalJs(OplaPageScripts.pickOption(pats, pk.firstIfNone && i == pk.levels.lastIndex))
+                        ?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    one.put("level$i", res ?: JSONObject.NULL)
+                    if (res?.optBoolean("ok") == true) { path += res.optString("picked"); delay(600) } else ok = false
+                }
+                one.put("settle", web.evalJs(OplaPageScripts.settlePicker) ?: JSONObject.NULL)
+                if (ok) picked += pk.label.lowercase() + " " + path.joinToString(" › ")
+                else { missed += pk.label.lowercase(); one.put("close", web.evalJs(OplaPageScripts.closePicker) ?: JSONObject.NULL) }
+                delay(400)
+                choices.put(one)
+            }
+            rec.put("pickers", choices)
+            status = OplaFill.summary(photoParts, r, OplaAd.fieldPrice(a)).replace(" Vérifie, complète catégorie et état, puis publie dans Opla.", "") +
+                (if (picked.isNotEmpty()) " Choisi : " + picked.joinToString(" ; ") + "." else "") +
+                (if (missed.isNotEmpty()) " À choisir toi-même : " + missed.joinToString(", ") + "." else "") +
+                " Vérifie tout, puis touche « Publier l'article » dans Opla." +
                 (if (kept != null && kept != "absent" && kept.isBlank()) " Attention : Opla a effacé le prix, tape-le ou touche « Prix » et colle." else "")
         } catch (e: Exception) {
             rec.put("error", e.message ?: e.javaClass.simpleName)

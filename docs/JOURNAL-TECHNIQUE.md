@@ -1329,3 +1329,20 @@ Premier relevé complet (1.47.0) en touchant « Catégorie » : la couche `div.f
 
 - Correction d'affichage injectée à chaque chargement de page (`OplaPageScripts.displayFix`) : feuille de style donnant 80 % de la hauteur de l'écran aux fenêtres de choix. Mise en page seulement, appliquée avec ou sans la bêta.
 - Vu dans la trace : la page d'Opla cherche à charger des fichiers d'extensions Chrome d'outils de vente automatique (dont « stoflow-api-bridge »). Opla repère donc ces extensions sur ordinateur. Échecs vers doubleclick et Google Analytics : connexions refusées par le téléphone (bloqueur ou DNS privé), sans effet sur la vente.
+
+## 1.48.0 (9 décembre 2026) : « Remplir » d'Opla choisit aussi catégorie, état, marque, remise et poids
+
+Relevé 1.47.1 : la correction en « vh » n'a rien changé ; la fenêtre de choix reste à hauteur nulle. Hypothèse : les hauteurs en « vh » valent 0 dans cette WebView.
+
+- Correction d'affichage refaite en pixels (80 % de la hauteur visible), appliquée par un observateur à toute fenêtre `div.fixed.inset-0` dont le contenu est resté à hauteur nulle.
+- Bêta « Remplir » : après photos, titre, description et prix, Étal ouvre chaque menu et touche l'option par script, que la fenêtre se voie ou non (`OplaChoices`, `OplaPageScripts.openPicker`, `pickOption`, `settlePicker`, `closePicker`) :
+  - Catégorie : Femmes (Hommes si la catégorie de la fiche le dit) › Accessoires › Bijoux › Bracelets, Colliers, Boucles d'oreilles, Bagues, Bracelets de cheville, Breloques et pendentifs, Ensembles de bijoux, Broches, Bijoux de corps ou Autres bijoux, selon la catégorie et le titre ;
+  - État : celui de la fiche, sinon « Neuf sans étiquette », sinon « Neuf… » ;
+  - Marque : celle de la fiche, sinon « Sans marque » ou « Autre » ;
+  - Mode de remise : envoi ;
+  - Poids du colis : le plus petit (sinon la première option).
+  Options d'État, Marque, Remise et Poids pas encore vues : motifs probables, et les 30 premières options vues sont gardées dans le relevé pour ajuster. Un menu non résolu est refermé et annoncé « à choisir toi-même ».
+- « Publier l'article » reste un geste de l'utilisateur (sa règle : il garde le contrôle des publications).
+- Motifs passés à JavaScript : échappement propre (`jsEscape`), `Regex.escape` de Kotlin produisant `\Q…\E` que JavaScript ne comprend pas.
+
+Tests : `OplaChoicesTest` (2).

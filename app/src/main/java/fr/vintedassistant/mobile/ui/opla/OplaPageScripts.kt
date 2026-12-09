@@ -98,17 +98,75 @@ internal object OplaPageScripts {
     """
 
     /**
-     * Correction d'affichage des fenêtres de choix d'Opla (catégorie, marque, état). Relevé du 9 décembre : la fenêtre
-     * (`max-h-[80vh] flex-col`) est à hauteur 0 dans la WebView, car sa liste en `flex-1` ne prend aucune place sans
-     * hauteur définie ; on ne voit que le voile gris. On lui donne une hauteur fixe de 80 % de l'écran. Seulement de la
-     * mise en page : rien n'est rempli ni lu.
+     * Correction d'affichage des fenêtres de choix d'Opla (catégorie, marque, état). Relevés du 9 décembre : la fenêtre
+     * blanche (`max-h-[80vh] flex-col`) mesure 0 px dans la WebView, on ne voit que le voile gris. Une hauteur en
+     * « vh » n'y a rien changé (1.47.1) : les hauteurs en « vh » semblent valoir 0 ici. On donne donc, en pixels, 80 %
+     * de la hauteur visible à toute fenêtre de ce type restée à hauteur nulle, à chaque apparition. Mise en page
+     * seulement : rien n'est rempli ni lu.
      */
     val displayFix: String = """
         (function(){
-          if(document.getElementById('etal-opla-fix'))return 'déjà';
-          const s=document.createElement('style');s.id='etal-opla-fix';
-          s.textContent='div.fixed.inset-0>div[class*="max-h-["][class*="flex-col"]{height:80vh!important;}';
-          (document.head||document.documentElement).appendChild(s);return 'ok';
+          if(window.__etalFix)return 'déjà';window.__etalFix=true;
+          function fix(){const h=Math.round(innerHeight*0.8);
+            document.querySelectorAll('div.fixed.inset-0').forEach(o=>{Array.from(o.children).forEach(p=>{
+              if(p.getBoundingClientRect().height<2&&p.scrollHeight>2){p.style.setProperty('max-height',h+'px','important');p.style.setProperty('height',h+'px','important');}});});}
+          new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true});
+          addEventListener('resize',fix);fix();return 'ok';
+        })();
+    """.trimIndent()
+
+    /** Ouvre le menu du formulaire dont le texte commence par [label] (« Catégorie Sélectionner »). */
+    fun openPicker(label: String): String = """
+        (function(l){
+          const b=Array.from(document.querySelectorAll('button,[role="button"]')).find(x=>(x.innerText||'').replace(/\s+/g,' ').trim().toLowerCase().startsWith(l.toLowerCase()));
+          if(!b)return 'absent';b.scrollIntoView({block:'center'});b.click();return 'ok';
+        })(${JSONObject.quote(label)});
+    """.trimIndent()
+
+    /**
+     * Dans la fenêtre de choix ouverte (la dernière couche `div.fixed.inset-0`), touche la première option dont le texte
+     * correspond à un des motifs, dans l'ordre des motifs ; [firstIfNone] : sinon la première option. Renvoie
+     * {ok, picked, options} (options : 30 premiers textes, pour le relevé).
+     */
+    fun pickOption(patterns: List<String>, firstIfNone: Boolean): String {
+        val arr = org.json.JSONArray(patterns).toString()
+        return """
+        (function(pats,first){
+          const layers=Array.from(document.querySelectorAll('div.fixed.inset-0'));const o=layers[layers.length-1];
+          if(!o)return JSON.stringify({ok:false,why:'pas de fenêtre'});
+          const els=Array.from(o.querySelectorAll('button,[role="option"],[role="radio"],li,label'))
+            .filter(e=>!e.querySelector('button,[role="option"],[role="radio"],label'));
+          const txt=e=>(e.innerText||e.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim();
+          const opts=els.map(txt).filter(t=>t&&!/^(fermer|retour|close|back)$/i.test(t));
+          let hit=null;
+          for(const p of pats){const re=new RegExp(p,'i');hit=els.find(e=>{const t=txt(e);return t&&re.test(t)&&!/^(fermer|retour)$/i.test(t);});if(hit)break;}
+          if(!hit&&first)hit=els.find(e=>{const t=txt(e);return t&&!/^(fermer|retour|close|back|rechercher)/i.test(t);});
+          if(!hit)return JSON.stringify({ok:false,why:'option absente',options:opts.slice(0,30)});
+          const picked=txt(hit);hit.click();
+          return JSON.stringify({ok:true,picked:picked.slice(0,60),options:opts.slice(0,30)});
+        })($arr,$firstIfNone);
+        """.trimIndent()
+    }
+
+    /** Après un choix : fenêtre encore ouverte ? Valide si un bouton de validation existe, sinon la ferme. */
+    val settlePicker: String = """
+        (function(){
+          const layers=Array.from(document.querySelectorAll('div.fixed.inset-0'));const o=layers[layers.length-1];
+          if(!o)return 'fermée';
+          const btn=Array.from(o.querySelectorAll('button')).find(b=>/^(valider|enregistrer|ok|confirmer|termin[ée]|appliquer)$/i.test((b.innerText||'').trim()));
+          if(btn){btn.click();return 'validée';}
+          return 'ouverte';
+        })();
+    """.trimIndent()
+
+    /** Ferme la fenêtre de choix ouverte (bouton « Fermer », sinon touche Échap). */
+    val closePicker: String = """
+        (function(){
+          const layers=Array.from(document.querySelectorAll('div.fixed.inset-0'));const o=layers[layers.length-1];
+          if(!o)return 'fermée';
+          const b=Array.from(o.querySelectorAll('button')).find(x=>/fermer|close/i.test((x.getAttribute('aria-label')||'')+' '+(x.innerText||'')));
+          if(b){b.click();return 'bouton';}
+          document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return 'échap';
         })();
     """.trimIndent()
 
