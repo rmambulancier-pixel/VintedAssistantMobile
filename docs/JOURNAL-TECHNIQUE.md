@@ -1297,3 +1297,9 @@ Essai de l'utilisateur : « Remplir » complet (2 photos, titre, description, pr
 
 - « Relevé » décrit aussi les couches par-dessus la page (éléments fixes, dialogues : position, taille, opacité, transformation, début du texte), la taille de l'écran et du clavier, le défilement.
 - Arborescence des catégories relevée dans l'appli Opla : Femmes ou Hommes > Accessoires > Bijoux > Bracelets, Colliers, Boucles d'oreilles, Bagues, Breloques et pendentifs, Bracelets de cheville, Ensembles de bijoux, Bijoux de corps, Broches, Autres bijoux.
+
+## 1.46.4 (9 décembre 2026) : relevé détaillé du choix de catégorie
+
+Relevés 1.46.3 : avec ou sans « Remplir », le choix de catégorie d'Opla est bien dans la page (couche fixe plein écran, z-index 50, opacité 1, listes « Femmes », « Hommes », suggestions « Bracelets ») mais l'écran reste gris. Le problème ne vient donc pas de « Remplir ».
+
+- « Relevé » ajoute l'état de chaque élément entre un choix de la liste et la page (opacité, transformation, animation, transition, fond, filtres), les animations en cours de la page et l'élément réellement sous le doigt à l'endroit du choix.

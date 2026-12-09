@@ -169,6 +169,19 @@ internal object OplaPageScripts {
                 z:st.zIndex,op:st.opacity,vis:st.visibility,tr:st.transform==='none'?'':st.transform.slice(0,40),
                 ov:st.overflowY,text:(e.innerText||'').replace(/\s+/g,' ').trim().slice(0,50)};});
           out.active=document.activeElement?document.activeElement.tagName.toLowerCase():'';
+          // Choix de catégorie présent et « visible » pour la page mais grisé à l'écran (relevés du 9 décembre) :
+          // état de chaque élément entre un choix de la liste et la page, et animations en cours.
+          const pick=Array.from(document.querySelectorAll('button,[role="button"],li,a')).find(b=>/^(femmes|hommes|culture et loisirs)$/i.test((b.innerText||'').trim()));
+          out.chain=[];
+          for(let e=pick;e&&e!==document.body&&out.chain.length<14;e=e.parentElement){const st=getComputedStyle(e);const r=e.getBoundingClientRect();
+            out.chain.push({tag:e.tagName.toLowerCase(),cls:String(e.className||'').slice(0,60),x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height),
+              op:st.opacity,vis:st.visibility,dis:st.display,pos:st.position,z:st.zIndex,tr:st.transform==='none'?'':st.transform.slice(0,40),
+              an:st.animationName==='none'?'':st.animationName+' '+st.animationPlayState,tn:st.transitionProperty==='all'&&st.transitionDuration==='0s'?'':(st.transitionProperty+' '+st.transitionDuration).slice(0,40),
+              bg:st.backgroundColor,bf:(st.backdropFilter||st.webkitBackdropFilter||'none').slice(0,30),f:st.filter==='none'?'':st.filter.slice(0,30),clip:st.clipPath==='none'?'':st.clipPath.slice(0,30)});}
+          try{out.anims=document.getAnimations().slice(0,10).map(a=>({name:a.animationName||a.transitionProperty||a.id||'',state:a.playState,t:a.currentTime==null?null:Math.round(a.currentTime),
+            target:a.effect&&a.effect.target?a.effect.target.tagName.toLowerCase()+'.'+String(a.effect.target.className||'').slice(0,30):''}));}catch(x){out.anims='erreur';}
+          if(pick){const r=pick.getBoundingClientRect();const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+            out.hit=top?(top===pick||pick.contains(top)?'le choix':top.tagName.toLowerCase()+'.'+String(top.className||'').slice(0,50)):'rien';}
           out.buttons=Array.from(document.querySelectorAll('button,[role="button"]')).filter(vis)
             .map(b=>(b.innerText||b.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim().slice(0,30)).filter(Boolean).slice(0,30);
           return JSON.stringify(out);
