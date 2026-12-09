@@ -699,33 +699,16 @@ private fun OplaHelpDialog(betaActive: Boolean, onBeta: (Boolean) -> Unit, onDon
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Surface(
-                    color = if (betaActive) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
-                    shape = MaterialTheme.shapes.medium,
-                ) {
+                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (betaActive) "Bêta « Remplir » : active" else "Bêta « Remplir »", style = MaterialTheme.typography.titleSmall)
+                        Text("Bêta « Remplir » arrêtée", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Un appui sur « Remplir » dépose les photos de la fiche et remplit le titre, la description et le prix " +
-                                "dans le formulaire de vente d'Opla. Tu vérifies, tu complètes et tu publies toi-même.",
+                            "Le 9 décembre, Opla a refusé une annonce remplie par Étal : « envoyée par un outil automatique, ce que " +
+                                "nos conditions d'utilisation n'autorisent pas (article 17) ». Étal ne contourne pas cette protection. " +
+                                "Les photos de la fiche (proposées quand tu ajoutes des photos) et les boutons de copie restent : " +
+                                "ce sont tes gestes, comme avec ta galerie et ton presse-papiers.",
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        Text(
-                            "Risque : l'article 17 des conditions d'utilisation d'Opla interdit ce type d'outil sans leur accord " +
-                                "écrit. Opla prévoit un avertissement, puis des sanctions s'il reste sans effet. Si Opla t'avertit, " +
-                                "arrête la bêta ici.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Text(
-                            "Garde-fous : rien ne se fait sans ton appui sur « Remplir ». Étal ne publie jamais, n'envoie ni " +
-                                "message ni offre, ne lit ni mot de passe ni cookie, et ne contourne aucune protection.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        if (betaActive) {
-                            OutlinedButton(onClick = { onBeta(false) }) { Text("Arrêter la bêta") }
-                        } else {
-                            Button(onClick = { onBeta(true) }) { Text("J'ai compris, activer la bêta") }
-                        }
                     }
                 }
             }

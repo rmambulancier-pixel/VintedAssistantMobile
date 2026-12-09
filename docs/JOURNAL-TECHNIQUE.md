@@ -1355,3 +1355,11 @@ Premier « Remplir » complet réussi (relevé de l'utilisateur) : catégorie Fe
 - Après un « Remplir », si Opla affiche `/sell/published`, la fiche est notée en ligne sur Opla et Étal passe au bijou suivant, sans attendre « C'est publié ».
 
 Tests : `OplaChoicesTest` (3).
+
+## 1.48.2 (9 décembre 2026) : bêta « Remplir » d'Opla arrêtée
+
+Deuxième annonce remplie par Étal (collier tennis, fiche 87) : Opla a refusé la publication. Trace : `POST /api/public/me/articles` → 403, deux fois ; message affiché dans le formulaire : « Cette annonce a été envoyée par un outil automatique, ce que nos conditions d'utilisation n'autorisent pas (article 17). Publie-la directement depuis le site ou l'app Opla. » Opla détecte donc le remplissage par script côté serveur. La première annonce (bracelet, fiche 73) était passée.
+
+- Bêta « Remplir » désactivée pour tous (réglage ignoré, bouton retiré), sans tentative de contourner la détection : c'est une protection d'Opla, et l'utilisateur a demandé dès le départ de ne jamais en contourner.
+- Restent : site Opla dans Étal, photos de la fiche proposées par le sélecteur du site (choix de l'utilisateur), copie du titre, de la description et du prix, « C'est publié », correction d'affichage des fenêtres de choix, relevés.
+- L'aide d'Opla intégré se rouvre une fois pour l'expliquer.

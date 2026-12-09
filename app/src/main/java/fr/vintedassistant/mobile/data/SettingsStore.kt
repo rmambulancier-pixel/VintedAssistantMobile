@@ -109,7 +109,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
         private const val K_DROP = "price_drop_percent"
         private const val K_AI = "ai_enabled"
         private const val K_BETA = "beta_vinted_accepted"
-        private const val K_OPLA_INTRO = "opla_intro_seen_2"
+        private const val K_OPLA_INTRO = "opla_intro_seen_3"
         private const val K_BETA_OPLA = "beta_opla_accepted"
         private const val K_GOAL = "monthly_goal_euros"
         private const val K_BRIEF = "brief_enabled"

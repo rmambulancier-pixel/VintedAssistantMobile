@@ -401,8 +401,9 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 message = message,
                 onDismissMessage = vm::dismissMessage,
                 initialArticleId = oplaArticle,
-                betaAccepted = settings.betaOplaAccepted,
-                onBeta = { on -> vm.updateSettings { it.copy(betaOplaAccepted = on) } },
+                // Bêta « Remplir » arrêtée le 9 décembre : Opla refuse les annonces qu'elle remplit (article 17).
+                betaAccepted = false,
+                onBeta = { vm.updateSettings { it.copy(betaOplaAccepted = false) } },
             )
             Overlay.VINTED -> VintedWebScreen(
                 articles = articles,
