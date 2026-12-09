@@ -97,6 +97,21 @@ internal object OplaPageScripts {
       }
     """
 
+    /**
+     * Correction d'affichage des fenêtres de choix d'Opla (catégorie, marque, état). Relevé du 9 décembre : la fenêtre
+     * (`max-h-[80vh] flex-col`) est à hauteur 0 dans la WebView, car sa liste en `flex-1` ne prend aucune place sans
+     * hauteur définie ; on ne voit que le voile gris. On lui donne une hauteur fixe de 80 % de l'écran. Seulement de la
+     * mise en page : rien n'est rempli ni lu.
+     */
+    val displayFix: String = """
+        (function(){
+          if(document.getElementById('etal-opla-fix'))return 'déjà';
+          const s=document.createElement('style');s.id='etal-opla-fix';
+          s.textContent='div.fixed.inset-0>div[class*="max-h-["][class*="flex-col"]{height:80vh!important;}';
+          (document.head||document.documentElement).appendChild(s);return 'ok';
+        })();
+    """.trimIndent()
+
     /** Valeur actuelle du champ prix, lue après le remplissage pour vérifier qu'Opla l'a gardée. */
     val priceValue: String = """
         (function(){

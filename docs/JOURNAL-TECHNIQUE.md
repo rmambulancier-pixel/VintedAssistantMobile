@@ -1322,3 +1322,10 @@ Pages intégrées (Vinted et Opla) :
 - « Relevé » (Opla) et « Diagnostic » (Vinted) joignent la page, l'affichage, la trace et l'appareil, et sont gardés dans le suivi des erreurs pour partir avec le rapport.
 
 Tests : `ErrorLogTest` (2).
+
+## 1.47.1 (9 décembre 2026) : fenêtres de choix d'Opla visibles
+
+Premier relevé complet (1.47.0) en touchant « Catégorie » : la couche `div.fixed.inset-0.z-50` (voile `bg-black/50`) est là, mais la fenêtre blanche `flex max-h-[80vh] … flex-col overflow-hidden` mesure 0 px de haut, et sa liste `flex-1 overflow-y-auto` aussi : les choix (« Enfants », « Maison »…) sont calculés hors écran. Aucune animation en cours. Une liste en `flex-1` dans une colonne sans hauteur définie ne prend aucune place dans cette WebView (158.0.8127.92).
+
+- Correction d'affichage injectée à chaque chargement de page (`OplaPageScripts.displayFix`) : feuille de style donnant 80 % de la hauteur de l'écran aux fenêtres de choix. Mise en page seulement, appliquée avec ou sans la bêta.
+- Vu dans la trace : la page d'Opla cherche à charger des fichiers d'extensions Chrome d'outils de vente automatique (dont « stoflow-api-bridge »). Opla repère donc ces extensions sur ordinateur. Échecs vers doubleclick et Google Analytics : connexions refusées par le téléphone (bloqueur ou DNS privé), sans effet sur la vente.

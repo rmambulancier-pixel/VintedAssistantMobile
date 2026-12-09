@@ -2,7 +2,7 @@ package fr.vintedassistant.mobile.domain
 
 /**
  * Le site opla.co dans « Opla intégré » : ses pages utiles et ce qui reste dans Étal quand on y navigue.
- * Le site est affiché tel quel. Hors bêta « Remplir », Étal n'y injecte aucun script et n'y lit rien : les conditions
+ * Le site est affiché tel quel. Hors bêta « Remplir », Étal n'y lit rien et n'y ajoute qu'une correction d'affichage : les conditions
  * d'utilisation d'Opla (article 17) interdisent, sans son accord écrit, tout logiciel ou script qui agit sur Opla à la
  * place de l'utilisateur, création d'annonce comprise.
  */

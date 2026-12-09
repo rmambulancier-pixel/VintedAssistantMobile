@@ -104,7 +104,8 @@ private class OplaSession {
 
 /**
  * « Opla intégré » : le site opla.co dans Étal, comme « Vinted intégré ». L'utilisateur s'y connecte et y publie
- * lui-même. Différence voulue avec Vinted : aucun script, ni pour remplir le formulaire ni pour lire les pages. Les
+ * lui-même. Différence voulue avec Vinted : aucun script pour remplir le formulaire ni pour lire les pages (seule une correction
+ * d'affichage des fenêtres de choix, [OplaPageScripts.displayFix]). Les
  * conditions d'utilisation d'Opla (article 17) interdisent, sans son accord écrit, tout logiciel ou script qui agit
  * sur Opla à la place de l'utilisateur, création d'annonce comprise. Étal fait ce que font une galerie et un
  * presse-papiers : il propose les photos de la fiche quand la page demande des photos, copie le titre, la
@@ -517,7 +518,7 @@ fun OplaWebScreen(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 factory = { ctx ->
                     WebView(ctx).apply {
-                        // Le site d'Opla en a besoin pour s'afficher ; Étal n'y ajoute aucun script.
+                        // Le site d'Opla en a besoin pour s'afficher. Hors bêta, Étal n'y ajoute qu'une correction d'affichage.
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.allowFileAccess = false
@@ -550,6 +551,8 @@ fun OplaWebScreen(
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {
+                                // Sans elle, les fenêtres de choix (catégorie…) restent invisibles sous un voile gris.
+                                view.evaluateJavascript(OplaPageScripts.displayFix) { r -> session.trace.note("correction d'affichage : ${r ?: "?"}") }
                                 loading = false
                                 currentUrl = url.orEmpty()
                             }
