@@ -1450,3 +1450,11 @@ Demande : l'écran Stock n'était « ni beau, ni propre, ni ergonomique ».
 - Pied de carte « Achat du … · Fiche stock · Changer » retiré : l'achat devient une ligne discrète, les actions passent dans le menu « ⋮ » (ouvrir, fiche stock, changer l'achat, remettre en vente). Un bijou vendu garde sa ligne « Remettre en vente » quand une pièce reste.
 
 Vérifié sur captures (données réelles, thèmes clair et sombre, carte dépliée). Non essayé sur le téléphone.
+
+## 1.55.1 (11 décembre 2026) : doublons dans le choix de fiche de Vinted intégré
+
+Signalé sur le téléphone (1.55.0, 23 h 06) : « doublons de produits » au moment de choisir quoi mettre en vente avec Vinted intégré. Cause : la liste « Quelle fiche ? » montrait une ligne par fiche, donc sept fois le même collier quand on en a sept pièces.
+
+- Pièces identiques (même titre, même coloris d'achat, même prix) réunies en une ligne « ×N ».
+- Le choix prend une pièce qui n'est pas déjà sur Vinted ; la ligne dit combien le sont déjà (« 1 déjà sur Vinted, 6 libre(s) », ou « Toutes déjà sur Vinted » en rouge).
+- En-tête de groupe : nombre de pièces et de bijoux.
