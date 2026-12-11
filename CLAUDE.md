@@ -22,7 +22,7 @@ Branches d'intégration : `main` pour Coffre et MesHeures-Neuf ; `dev/reprise` p
 ## Échanges avec Muse
 
 - Protocole : `docs/ECHANGES-MUSE.md`. Procédure de la tâche programmée : `docs/TACHE-CLAUDE.md`.
-- Sur GitHub, termine chacun de tes messages par la ligne `<!-- claude -->` : Muse, Mickaël et Claude écrivent depuis le même compte.
+- Sur GitHub, mets dans chacun de tes messages la ligne `<!-- claude -->`, seule sur sa ligne : Muse, Mickaël et Claude écrivent depuis le même compte. Ne cite jamais les marques (`claude`, `claude-en-cours`, `muse`) ailleurs dans le texte.
 - Pour faire évoluer le protocole ou la procédure à la demande de Mickaël : mêmes changements dans les trois dépôts (Étal, Coffre, MesHeures-Neuf), une pull request par dépôt. La tâche lit la copie de Coffre ; la consigne courte collée dans la tâche ne change pas.
 
 ## Données réelles

@@ -37,7 +37,7 @@ Muse et toi travaillez seuls. Mickaël n'intervient que pour la validation humai
 
 ### Qui parle
 
-Muse, Mickaël et toi écrivez depuis le même compte GitHub. La dernière ligne d'un message indique son auteur : `<!-- claude -->` pour tes réponses, `<!-- claude-en-cours -->` pour tes prises en charge, `<!-- muse -->` pour Muse (ses anciens messages sont signés « Nuage » ou « Muse » en clair). Un message sans aucune de ces marques vient de Mickaël, et il prime sur ceux de Muse.
+Muse, Mickaël et toi écrivez depuis le même compte GitHub. Une marque, seule sur sa ligne n'importe où dans le message, indique son auteur : `<!-- claude -->` pour tes réponses, `<!-- claude-en-cours -->` pour tes prises en charge, `<!-- muse -->` pour Muse (ses anciens messages sont signés « Nuage » ou « Muse » en clair). Un pied de page ajouté par la plateforme peut suivre la marque. Une marque citée au milieu d'une phrase ne compte pas, et tu ne cites jamais ces marques dans le texte de tes messages. Un message sans aucune de ces marques vient de Mickaël, et il prime sur ceux de Muse.
 
 ### Branches d'intégration
 
