@@ -30,19 +30,31 @@ class DataExport(
     private val articles: ArticleRepository,
     private val purchases: PurchaseRepository,
     private val incidents: IncidentStore? = null,
+    private val supplies: SupplyRepository? = null,
 ) {
-    suspend fun build(appVersion: String, now: Long = System.currentTimeMillis()): File {
+    companion object {
+        /** Version du format de `donnees.json` ; la 2 reste lisible (mêmes champs, sous les mêmes noms). */
+        const val VERSION = 3
+    }
+
+    /**
+     * Contenu de `donnees.json`, format 3 : celui de la version 2 plus les fournitures, les descriptions complètes,
+     * l'adresse et l'identifiant de chaque annonce. Les champs de la version 2 restent tous, sous le même nom :
+     * un lecteur de la version 2 lit la version 3. Jamais de pseudo d'acheteur, de note de vente ni de photo.
+     */
+    suspend fun payload(appVersion: String, now: Long = System.currentTimeMillis()): Pair<JSONObject, String> {
         val articleList = articles.articles.first()
         val sales = articles.sales.first()
         val orders = purchases.orders.first()
         val stock = StockLedger.build(orders, articleList)
         val notices = db.vintedNotificationDao().getAll()
+        val supplyList = supplies?.items?.first().orEmpty()
         val listings = fr.vintedassistant.mobile.domain.MultiListing.withVinted(articles.platformListings.first(), articleList)
         val report = DataAudit.report(appVersion, now, articleList, sales, stock, listings = listings)
 
         val json = JSONObject()
             .put("format", "vinted-assistant-export")
-            .put("version", 2)
+            .put("version", VERSION)
             .put("app", appVersion)
             .put("exportedAt", now)
             .put("articles", JSONArray().apply {
@@ -59,7 +71,8 @@ class DataExport(
                         .put("favorites", a.favoritesCount ?: JSONObject.NULL).put("views", a.viewsCount ?: JSONObject.NULL)
                         .put("purchaseItemId", a.purchaseItemId ?: JSONObject.NULL)
                         .put("photos", a.photos.size)
-                        .put("descriptionLength", a.description.length).put("keywords", a.keywords))
+                        .put("descriptionLength", a.description.length).put("keywords", a.keywords)
+                        .put("description", a.description).put("vintedUrl", a.vintedUrl))
                 }
             })
             .put("sales", JSONArray().apply {
@@ -77,7 +90,8 @@ class DataExport(
                     put(JSONObject()
                         .put("articleId", l.articleId).put("platform", l.platform)
                         .put("priceCents", l.priceCents ?: JSONObject.NULL).put("publishedAt", l.publishedAt)
-                        .put("removedAt", l.removedAt ?: JSONObject.NULL).put("sku", l.sku))
+                        .put("removedAt", l.removedAt ?: JSONObject.NULL).put("sku", l.sku)
+                        .put("url", l.url).put("externalId", l.externalId))
                 }
             })
             .put("purchaseOrders", JSONArray().apply {
@@ -99,7 +113,19 @@ class DataExport(
             .put("notifications", JSONObject().apply {
                 notices.groupBy { it.kind }.forEach { (kind, list) -> put(kind, list.size) }
             })
+            .put("supplies", JSONArray().apply {
+                supplyList.forEach { s ->
+                    put(JSONObject()
+                        .put("id", s.id).put("boughtAt", s.boughtAt).put("label", s.label).put("kind", s.kind.name)
+                        .put("supplier", s.supplier).put("quantity", s.quantity).put("amountCents", s.amountCents)
+                        .put("unitCents", s.unitCents).put("perParcel", s.perParcel))
+                }
+            })
+        return json to report
+    }
 
+    suspend fun build(appVersion: String, now: Long = System.currentTimeMillis()): File {
+        val (json, report) = payload(appVersion, now)
         return withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() } // un seul export à la fois

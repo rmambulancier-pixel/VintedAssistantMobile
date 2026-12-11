@@ -319,6 +319,9 @@ fun SettingsScreen(
         ) { Text("Exporter les ventes du mois (CSV)") }
         Text("Tableau des ventes du mois en cours (date, prix, coût, frais, cotisations, bénéfice), pour tes déclarations.", style = MaterialTheme.typography.bodySmall)
 
+        SectionTitle("Muse")
+        fr.vintedassistant.mobile.ui.muse.MuseSection(onMessage)
+
         SectionTitle("Objectif et point du matin")
         Field(
             "Objectif de chiffre d'affaires par mois (€), 0 pour aucun",

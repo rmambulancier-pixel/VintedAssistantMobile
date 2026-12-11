@@ -614,6 +614,43 @@ class RepositoryTest {
     }
 
     @Test
+    fun museImportBacksUpFirstAppliesAllOrNothingAndUndoes() = runBlocking {
+        val a = repo.create(fields(price = 2500))
+        val b = repo.create(fields(price = 1500))
+        var priceAtBackup = 0L
+        val importer = fr.vintedassistant.mobile.data.muse.MuseImporter(context, repo, { _ ->
+            priceAtBackup = repo.articles.first().first { it.id == a }.priceCents
+            "test.zip"
+        }, clock = { now })
+        // Sauvegarde ratée : rien n'est appliqué.
+        val failing = fr.vintedassistant.mobile.data.muse.MuseImporter(context, repo, { _ -> throw java.io.IOException("plein") })
+        val refused = try { failing.apply("id;prix\n$a;30\n", "test", "t"); false } catch (e: java.io.IOException) { true }
+        assertTrue(refused)
+        assertEquals(2500L, repo.articles.first().first { it.id == a }.priceCents)
+        // Une ligne fautive : rien n'est appliqué, même la ligne correcte.
+        val bad = try { importer.apply("id;prix\n$a;30\n$b;abc\n", "test", "t"); false } catch (e: IllegalArgumentException) { true }
+        assertTrue(bad)
+        assertEquals(2500L, repo.articles.first().first { it.id == a }.priceCents)
+        // Article vendu entre l'aperçu et la confirmation : refusé.
+        repo.recordSale(b, SaleValidation.Valid(1500, 0, ""))
+        val soldRefused = try { importer.apply("id;prix\n$b;20\n", "test", "t"); false } catch (e: IllegalArgumentException) { true }
+        assertTrue(soldRefused)
+        // Import correct : sauvegarde faite avant, avec l'ancien prix.
+        val imp = importer.apply("id;prix;titre\n$a;30;Pull marin\n", "test", "t")
+        assertEquals(2500L, priceAtBackup)
+        assertEquals("test.zip", imp.backup)
+        assertEquals(3000L, repo.articles.first().first { it.id == a }.priceCents)
+        assertTrue(repo.articles.first().any { it.id == b }) // rien de supprimé
+        // Annulation fiche par fiche.
+        assertTrue(importer.undo(imp.id, a))
+        val back = repo.articles.first().first { it.id == a }
+        assertEquals(2500L, back.priceCents)
+        assertEquals("Pull", back.title)
+        assertTrue(importer.journal.value.first().entries.single().undoneAt != null)
+        assertTrue(!importer.undo(imp.id, a)) // déjà annulée
+    }
+
+    @Test
     fun foreignZipIsRefusedForRestore() = runBlocking {
         val out = java.io.ByteArrayOutputStream()
         java.util.zip.ZipOutputStream(out).use { z ->
