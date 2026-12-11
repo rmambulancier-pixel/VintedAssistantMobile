@@ -131,6 +131,9 @@ class StockActions(
     val alignEbay: (offerId: String, onResult: (String, List<fr.vintedassistant.mobile.domain.EbayCheck.Review>) -> Unit) -> Unit = { _, _ -> },
     /** Dernier contrôle eBay connu. */
     val ebayReview: () -> List<fr.vintedassistant.mobile.domain.EbayCheck.Review> = { emptyList() },
+    /** Regroupement validé (issue #5, étape 3) : modèle [existingId] complété, ou nouveau modèle, et exemplaires rattachés. */
+    val validateModel: (existingId: Long?, title: String, referencePriceCents: Long?, groupKey: String, articleIds: List<Long>) -> Unit =
+        { _, _, _, _, _ -> },
 )
 
 @Composable
@@ -143,7 +146,16 @@ fun StockScreen(
     actions: StockActions,
     sales: List<Sale> = emptyList(),
     issues: List<fr.vintedassistant.mobile.domain.Coherence.Issue> = emptyList(),
+    parents: List<fr.vintedassistant.mobile.domain.ParentModel> = emptyList(),
+    markups: Map<fr.vintedassistant.mobile.domain.SalePlatform, Int> = emptyMap(),
 ) {
+    var validating by remember { mutableStateOf<fr.vintedassistant.mobile.domain.ModelStock.Model?>(null) }
+    validating?.let { m ->
+        ValidateModelDialog(m, parents, LocalLiveListings.current, onDismiss = { validating = null }) { existing, title, ref, ids ->
+            validating = null
+            actions.validateModel(existing, title, ref, m.key, ids)
+        }
+    }
     var view by rememberSaveable { mutableStateOf(StockView.ONLINE) }
     var confirmSale by remember { mutableStateOf<fr.vintedassistant.mobile.domain.Coherence.Issue?>(null) }
     var mixedLot by remember { mutableStateOf<fr.vintedassistant.mobile.domain.Coherence.Issue?>(null) }
@@ -400,7 +412,9 @@ fun StockScreen(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            items(shown, key = { "m:" + it.key }) { m -> ModelCard(m, onOpen = { m.pieces.firstOrNull()?.let { actions.openArticle(it.id) } }) }
+            items(shown, key = { "m:" + it.key }) { m ->
+                ModelCard(m, parents, markups, onOpen = { m.pieces.firstOrNull()?.let { actions.openArticle(it.id) } }, onValidate = { validating = m })
+            }
         } else if (view == StockView.NOT_LISTED) {
             val waiting = fr.vintedassistant.mobile.domain.StockWhere.waiting(stock)
             if (stock.notListed > 0) {
@@ -1214,7 +1228,19 @@ private fun modelsOf(stock: StockOverview?, articles: List<Article>?, sales: Lis
 
 /** Un modèle : exemplaires par état, plateformes, rythme de vente et points de prix. */
 @Composable
-private fun ModelCard(m: fr.vintedassistant.mobile.domain.ModelStock.Model, onOpen: () -> Unit) {
+private fun ModelCard(
+    m: fr.vintedassistant.mobile.domain.ModelStock.Model,
+    parents: List<fr.vintedassistant.mobile.domain.ParentModel>,
+    markups: Map<fr.vintedassistant.mobile.domain.SalePlatform, Int>,
+    onOpen: () -> Unit,
+    onValidate: () -> Unit,
+) {
+    val live = LocalLiveListings.current
+    val parent = remember(m, parents) { fr.vintedassistant.mobile.domain.ParentModels.parentOf(m.pieces, parents) }
+    val divergences = remember(m, parent, live, markups) {
+        parent?.let { fr.vintedassistant.mobile.domain.ParentModels.divergences(it, m.pieces, live, markups) }.orEmpty()
+    }
+    val loose = m.pieces.count { it.modelId == null }
     androidx.compose.material3.Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PhotoThumb(m.imageFile)
@@ -1239,7 +1265,85 @@ private fun ModelCard(m: fr.vintedassistant.mobile.domain.ModelStock.Model, onOp
                     Text("Aucun exemplaire en annonce alors qu'il en reste en réserve.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 m.priceIssues.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                parent?.let { p ->
+                    Text(
+                        "Modèle validé" + (p.referencePriceCents?.let { " • référence ${Money.formatEuros(it)}" } ?: " • sans prix de référence"),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                divergences.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                if (loose > 0) {
+                    TextButton(onClick = onValidate) {
+                        Text(if (parent == null) "Valider ce modèle ($loose exemplaire(s))" else "Rattacher $loose exemplaire(s) au modèle")
+                    }
+                }
             }
         }
     }
+}
+
+/**
+ * Validation d'un regroupement proposé (issue #5, étape 3) : titre, prix de référence, exemplaires à rattacher
+ * (décocher pour scinder), et modèle existant à compléter (fusion). Rien n'est rattaché sans ce choix.
+ */
+@Composable
+private fun ValidateModelDialog(
+    m: fr.vintedassistant.mobile.domain.ModelStock.Model,
+    parents: List<fr.vintedassistant.mobile.domain.ParentModel>,
+    live: List<fr.vintedassistant.mobile.domain.PlatformListing>,
+    onDismiss: () -> Unit,
+    onConfirm: (existingId: Long?, title: String, referencePriceCents: Long?, articleIds: List<Long>) -> Unit,
+) {
+    val own = remember(m, parents) { fr.vintedassistant.mobile.domain.ParentModels.parentOf(m.pieces, parents) }
+    var title by remember { mutableStateOf(own?.title ?: m.title) }
+    var price by remember {
+        mutableStateOf((own?.referencePriceCents ?: fr.vintedassistant.mobile.domain.ParentModels.suggestedReference(m.pieces, live))?.let { Money.formatPlain(it) }.orEmpty())
+    }
+    var target by remember { mutableStateOf(own?.id) }
+    var search by remember { mutableStateOf("") }
+    val loose = remember(m) { m.pieces.filter { it.modelId == null } }
+    var picked by remember { mutableStateOf(loose.map { it.id }.toSet()) }
+    val parsed = price.trim().takeIf { it.isNotEmpty() }?.let { Money.parseEuros(it) }
+    val priceOk = price.isBlank() || (parsed != null && parsed > 0)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (own == null) "Valider ce modèle" else "Rattacher au modèle") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(title, { title = it }, label = { Text("Titre du modèle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    price, { price = it }, label = { Text("Prix de référence (€)") }, singleLine = true, isError = !priceOk,
+                    supportingText = { Text("Prix d'annonce = référence + majoration de la plateforme (Réglages), arrondi à l'euro supérieur.") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text("Exemplaires à rattacher (décoche pour scinder)", style = MaterialTheme.typography.labelMedium)
+                loose.forEach { a ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(a.id in picked, { on -> picked = if (on) picked + a.id else picked - a.id })
+                        Text("${a.title.take(50)} • ${a.status.display} • ${Money.formatEuros(a.priceCents)}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (own == null && parents.isNotEmpty()) {
+                    Text("Ou ajouter à un modèle déjà validé (fusion)", style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(search, { search = it }, label = { Text("Rechercher un modèle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    val q = StockLedger.normalize(search)
+                    val choices = listOf<fr.vintedassistant.mobile.domain.ParentModel?>(null) +
+                        parents.filter { q.isNotEmpty() && StockLedger.normalize(it.title).contains(q) }.take(5)
+                    choices.forEach { p ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.RadioButton(target == p?.id, { target = p?.id; p?.let { title = it.title } })
+                            Text(p?.title ?: "Nouveau modèle", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = title.isNotBlank() && priceOk && picked.isNotEmpty(),
+                onClick = { onConfirm(target, title, parsed, loose.map { it.id }.filter { it in picked }) },
+            ) { Text("Valider") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
 }

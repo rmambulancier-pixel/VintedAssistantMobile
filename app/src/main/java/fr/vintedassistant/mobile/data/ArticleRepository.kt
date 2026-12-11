@@ -69,6 +69,34 @@ class ArticleRepository(
             articles.map { it.toDomain(byArticle[it.id].orEmpty()) }
         }
 
+    private val modelDao = db.modelDao()
+
+    /** Modèles parents validés (issue #5, étape 3). */
+    val parentModels: Flow<List<fr.vintedassistant.mobile.domain.ParentModel>> = modelDao.observeAll().map { l -> l.map { it.toDomain() } }
+
+    /**
+     * Regroupement validé par l'utilisateur : crée le modèle (ou met à jour [existingId], fusion comprise) et y rattache
+     * [articleIds]. Seule `model_id` change sur les fiches : coût, achat, historique et ventes restent intacts.
+     */
+    suspend fun validateModel(
+        existingId: Long?, title: String, referencePriceCents: Long?, groupKey: String, articleIds: List<Long>,
+    ): Long = db.withTransaction {
+        require(title.isNotBlank()) { "Titre du modèle vide" }
+        val now = clock()
+        val first = articleIds.firstNotNullOfOrNull { articleDao.getById(it) }
+        val id = existingId?.let { modelDao.getById(it) }?.let { m ->
+            modelDao.update(m.copy(title = title.trim(), referencePriceCents = referencePriceCents ?: m.referencePriceCents, updatedAt = now))
+            m.id
+        } ?: modelDao.insert(
+            fr.vintedassistant.mobile.data.local.ModelEntity(
+                title = title.trim(), description = first?.description.orEmpty(), category = first?.category.orEmpty(),
+                referencePriceCents = referencePriceCents, groupKey = groupKey, createdAt = now, updatedAt = now,
+            ),
+        )
+        if (articleIds.isNotEmpty()) modelDao.attach(id, articleIds)
+        id
+    }
+
     val sales: Flow<List<Sale>> = saleDao.observeAll().map { list -> list.map { it.toDomain() } }
 
     val notices: Flow<List<VintedNotice>> = noticeDao.observeRecent().map { list ->

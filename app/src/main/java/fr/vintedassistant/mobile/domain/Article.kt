@@ -52,6 +52,8 @@ data class Article(
     val viewsCount: Int? = null,
     /** Produit acheté (module Achats) dont vient cet article, s'il est rattaché. */
     val purchaseItemId: Long? = null,
+    /** Modèle parent validé (issue #5, étape 3) ; null si l'exemplaire n'est rattaché à aucun. */
+    val modelId: Long? = null,
 ) {
     /** Marge brute : prix affiché moins coût d'achat (frais et cotisations non déduits). */
     val marginCents: Long get() = priceCents - costCents

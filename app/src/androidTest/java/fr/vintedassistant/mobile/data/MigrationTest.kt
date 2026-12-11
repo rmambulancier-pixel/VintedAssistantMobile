@@ -4,7 +4,9 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import android.content.Context
+import fr.vintedassistant.mobile.data.local.PreMigrationBackup
 import fr.vintedassistant.mobile.data.local.VintedBoostDatabase
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -24,11 +26,13 @@ class MigrationTest {
     @After
     fun cleanUp() {
         context.deleteDatabase(name)
+        java.io.File(context.filesDir, PreMigrationBackup.DIR).deleteRecursively()
     }
 
     @Test
     fun version1DatabaseIsMigratedWithoutLosingArticles() = runBlocking {
         context.deleteDatabase(name)
+        java.io.File(context.filesDir, PreMigrationBackup.DIR).deleteRecursively()
         val file = context.getDatabasePath(name).apply { parentFile?.mkdirs() }
         SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
             db.execSQL(
@@ -59,6 +63,11 @@ class MigrationTest {
             assertNull(veste.floorPriceCents)
             assertNull(veste.firstPublishedAt)
             assertEquals("", veste.vintedUrl) // colonne v3
+            assertNull(veste.modelId) // colonne v17 : rien n'est rattaché sans validation
+            assertEquals(0, database.modelDao().observeAll().first().size)
+            // Copie intacte de la base v1 faite avant la migration.
+            val copies = java.io.File(context.filesDir, PreMigrationBackup.DIR).listFiles().orEmpty().filter { it.name.startsWith("$name-v1-") }
+            assertEquals(1, copies.size)
             assertEquals(1999L, articles[1].costCents)
             // Les nouvelles tables existent et sont vides.
             assertEquals(0, database.photoDao().forArticle(veste.id).size)

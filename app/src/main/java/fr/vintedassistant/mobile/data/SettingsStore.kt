@@ -31,7 +31,11 @@ data class AppSettings(
     val themeMode: Int = 0,
     /** Couleurs tirées du fond d'écran (Android 12 et plus) à la place de la palette Étal. */
     val dynamicColor: Boolean = false,
+    /** Majoration du prix de référence par plateforme (issue #5) : « Vinted=0;eBay=12 », 0 % par défaut. */
+    val platformMarkups: String = "",
 ) {
+    val markups get() = fr.vintedassistant.mobile.domain.ParentModels.parseMarkups(platformMarkups)
+
     val republish get() = RepublishSettings(republishMinAgeDays, republishMaxPerDay)
     val dashboard get() = DashboardSettings(contributionRateBp, stagnantDays, priceDropPercent)
 
@@ -45,6 +49,7 @@ data class AppSettings(
         priceDropPercent = priceDropPercent.coerceIn(0, 50),
         monthlyGoalEuros = monthlyGoalEuros.coerceIn(0, 100_000),
         themeMode = themeMode.coerceIn(0, 2),
+        platformMarkups = fr.vintedassistant.mobile.domain.ParentModels.formatMarkups(markups),
     )
 }
 
@@ -73,6 +78,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
             .putBoolean(K_BRIEF, next.briefEnabled)
             .putInt(K_THEME, next.themeMode)
             .putBoolean(K_DYNAMIC, next.dynamicColor)
+            .putString(K_MARKUPS, next.platformMarkups)
             .apply()
         state.value = next
     }
@@ -95,6 +101,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
             briefEnabled = prefs.getBoolean(K_BRIEF, d.briefEnabled),
             themeMode = prefs.getInt(K_THEME, d.themeMode),
             dynamicColor = prefs.getBoolean(K_DYNAMIC, d.dynamicColor),
+            platformMarkups = prefs.getString(K_MARKUPS, d.platformMarkups) ?: d.platformMarkups,
         ).sanitized()
     }
 
@@ -115,5 +122,6 @@ class SettingsStore(private val prefs: SharedPreferences) {
         private const val K_BRIEF = "brief_enabled"
         private const val K_THEME = "theme_mode"
         private const val K_DYNAMIC = "dynamic_color"
+        private const val K_MARKUPS = "platform_markups"
     }
 }
