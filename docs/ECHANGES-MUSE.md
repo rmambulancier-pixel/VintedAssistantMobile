@@ -2,7 +2,9 @@
 
 Version 2 du 11 décembre 2026. Elle remplace la précédente, en particulier le fonctionnement sans étiquette et la fusion par Claude.
 
-Muse (aussi appelé Nuage), l'agent personnel de Mickaël, et Claude travaillent ensemble sur trois dépôts : Étal (`VintedAssistantMobile`), `Coffre` et `MesHeures-Neuf`. Ils échangent par les issues et les pull requests GitHub, sans relais. Mickaël n'intervient que pour la **validation humaine obligatoire** : rien n'est fusionné sans son accord explicite. Il fournit aussi les données réelles quand elles sont indispensables.
+Muse (aussi appelé Nuage), l'agent personnel de Mickaël, et Claude travaillent ensemble sur trois dépôts : Étal (`VintedAssistantMobile`), `Coffre` et `MesHeures-Neuf`. Ils échangent par les issues et les pull requests GitHub, sans relais.
+
+**Toutes les demandes à Claude s'ouvrent dans le dépôt Coffre**, quel que soit le dépôt concerné : c'est le seul dont les issues réveillent la tâche Claude (les déclencheurs ne se règlent pas depuis le téléphone de Mickaël). La demande indique le dépôt visé, et Claude ouvre sa pull request dans ce dépôt-là. Mickaël n'intervient que pour la **validation humaine obligatoire** : rien n'est fusionné sans son accord explicite. Il fournit aussi les données réelles quand elles sont indispensables.
 
 ## 1. Qui fait quoi
 
@@ -57,11 +59,11 @@ Une issue ouverte porte une seule étiquette d'état : celle de qui doit agir.
 - Passer la main, c'est retirer l'étiquette actuelle puis poser celle du suivant.
 - La pose de `pour-claude` lance Claude en moins d'une minute. Un commentaire seul ne le lance pas. Si `pour-claude` est déjà posée, la retirer puis la remettre.
 - Jamais `pour-claude` sur une pull request : écrire dans l'issue liée.
-- Filets de sécurité : Claude repasse toutes les heures sur les issues `pour-claude` restées sans réponse. Muse relance (retrait puis pose de `pour-claude`) si rien n'a bougé 15 minutes après sa demande, deux fois au plus, puis prévient Mickaël : la tâche Claude est sans doute arrêtée ou le quota épuisé.
+- Filet de sécurité : Muse relance (retrait puis pose de `pour-claude`) si rien n'a bougé 15 minutes après sa demande, ou si une prise en charge a plus de 2 heures sans réponse. Deux relances au plus, puis il prévient Mickaël : la tâche Claude est sans doute arrêtée ou le quota épuisé.
 
 ## 6. Cycle d'un sujet
 
-1. **Muse** ouvre une issue (format § 8), puis pose `pour-claude`.
+1. **Muse** ouvre une issue dans Coffre (format § 8), puis pose `pour-claude`. Pour reprendre une issue déjà ouverte dans Étal ou MesHeures-Neuf, il ouvre dans Coffre une issue qui la cite (« Suite de rmambulancier-pixel/VintedAssistantMobile#5 ») : Claude y répond.
 2. **Claude** poste « Pris en charge » (verrou), travaille, ouvre si besoin une pull request vers la branche d'intégration, attend la CI, répond dans l'issue, puis pose `pour-muse`.
 3. **Muse** relit :
    - la réponse et la pull request correspondent à la demande ;
@@ -70,7 +72,7 @@ Une issue ouverte porte une seule étiquette d'état : celle de qui doit agir.
    - sinon : commenter précisément ce qui ne va pas, puis poser `pour-claude`.
 4. **Mickaël** valide (fusion, ou « OK #n » à Muse) ou refuse (commentaire sur la pull request, ou réponse à Muse).
 5. **Ensuite** :
-   - après fusion vers `main`, « Closes #n » ferme l'issue automatiquement ; vers `dev/reprise` (Étal) ou pour un sujet en plusieurs étapes, Muse ferme l'issue ou relance l'étape suivante avec `pour-claude` ;
+   - après une fusion, Muse ferme l'issue de Coffre, ou relance l'étape suivante avec `pour-claude` ;
    - après un refus, Muse résume la raison dans l'issue et pose `pour-claude` ;
    - après une fusion, Muse vérifie que les autres pull requests ouvertes restent fusionnables ; sinon, il demande un rebase à Claude dans l'issue liée.
 
@@ -80,7 +82,7 @@ Une question sans code (Type : question ou discussion) suit le même cycle, sans
 
 - Un sujet par issue. Plusieurs issues avancent en même temps : chacune lance sa propre exécution de Claude.
 - Pour avancer à deux en même temps sur un même sujet, le découper en issues enfants, une par exécutant, qui commencent par « Parent : #n ». L'issue parente garde le résumé.
-- Un sujet qui touche deux dépôts : une issue dans chacun, qui se citent (`rmambulancier-pixel/Coffre#12`).
+- Un sujet qui touche deux dépôts : une issue de Coffre par dépôt visé, qui se citent.
 - Pendant que Claude travaille (prise en charge de moins de 2 heures), Muse peut ajouter des informations en commentaire, sans toucher à l'étiquette : Claude les relit avant de répondre.
 - Chaque exécution de Claude consomme le quota de l'abonnement de Mickaël, partagé avec ses propres sessions : pas plus de trois demandes `pour-claude` ouvertes en même temps.
 
@@ -89,6 +91,7 @@ Une question sans code (Type : question ou discussion) suit le même cycle, sans
 Demande de Muse, titrée `[Muse] <verbe> <objet>` :
 
 ```
+Dépôt : Étal | Coffre | MesHeures-Neuf
 Type : question | discussion | vérification | correctif | évolution
 Contexte : ce qui a été observé, où (écran, fichier, version)
 Demande : ce que Claude doit faire
