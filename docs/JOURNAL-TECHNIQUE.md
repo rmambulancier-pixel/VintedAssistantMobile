@@ -1439,3 +1439,14 @@ Constaté sur le téléphone : la machine de Muse joignait bien le serveur par T
 - Le refus dit pourquoi, sans rien révéler : « aucun jeton reçu » ou « N caractères reçus, M attendus ».
 
 Tests : 299 unitaires (forme du jeton et motif du refus).
+
+## 1.55.0 (11 décembre 2026) : écran Stock plus sobre
+
+Demande : l'écran Stock n'était « ni beau, ni propre, ni ergonomique ».
+
+- Huit grands boutons sur quatre rangées, plus « Registre et contrôle » et « Inventaire » plus bas : remplacés par une carte de dix raccourcis (deux rangées de cinq, icône et libellé court). Vinted, Opla et eBay gardent leur couleur ; « Registre » porte le nombre de bijoux à corriger, et l'avertissement rouge ne s'affiche que s'il y en a.
+- Recherche : champ arrondi avec loupe et bouton d'effacement.
+- Liste : les fiches identiques (même bijou, même statut, même prix) forment une seule carte avec la quantité sur la photo, la marge par pièce, le coût et toutes les plateformes ; on déplie pour voir chaque pièce (achat, plateformes, menu). 30 fiches en ligne tiennent en 17 cartes sur les données réelles.
+- Pied de carte « Achat du … · Fiche stock · Changer » retiré : l'achat devient une ligne discrète, les actions passent dans le menu « ⋮ » (ouvrir, fiche stock, changer l'achat, remettre en vente). Un bijou vendu garde sa ligne « Remettre en vente » quand une pièce reste.
+
+Vérifié sur captures (données réelles, thèmes clair et sombre, carte dépliée). Non essayé sur le téléphone.
