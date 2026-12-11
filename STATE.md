@@ -1,11 +1,12 @@
 # STATE
 
 ## État actuel
-- Version 1.55.0 (versionCode 134) sur la branche `feat/stock-pro` (pull request, non fusionnée) ; `dev/reprise` en 1.54.0. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v16.
+- Version 1.55.1 (versionCode 135) sur la branche `feat/stock-pro` (pull request, non fusionnée) ; `dev/reprise` en 1.54.0. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v16.
 - Vérifié par tests : 303 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.55.1 : Vinted intégré, choix de fiche sans doublons (pièces identiques en une ligne « ×N », pièce pas encore sur Vinted choisie d'office).
 - 1.55.0 : écran Stock repensé : dix raccourcis en deux rangées d'icônes (Registre avec le nombre de bijoux à corriger), recherche avec icône, fiches identiques réunies en une carte (quantité, coût, plateformes, pièces dépliables), actions secondaires dans le menu « ⋮ ».
 - 1.54.0 (issue #5, étapes 1, 2 et 4) : Stock « Par modèle » (réserve, annonces par plateforme, ventes sur 30 jours, couverture, prix à vérifier), état par exemplaire déduit sans migration, « Réservé » affiché « Réservé acheteur », alerte de remise en ligne après une vente.
 - 1.53.0 : export format 3, envoi vers Drive, synchronisation par événements, import `modifications-muse.csv` avec sauvegarde et annulation, serveur Tailscale à jeton.
