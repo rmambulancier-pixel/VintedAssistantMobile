@@ -56,7 +56,15 @@ class VintedNotificationListener : NotificationListenerService() {
                         fr.vintedassistant.mobile.domain.MultiListing.toRemove(repository.platformListings.first(), sale.articleId, platform).map { it.platform }
                     }.getOrDefault(emptyList())
                     val reminder = if (elsewhere.isEmpty()) null else "Retire-la de ${elsewhere.joinToString(" et ")}."
-                    SaleNotifier.notify(applicationContext, sale, listOfNotNull(insight, reminder).joinToString(" ").ifBlank { null })
+                    // Modèle : exemplaires restants en réserve, annonce à remettre en ligne sur la plateforme de la vente.
+                    val relist = runCatching {
+                        val articles = repository.articles.first()
+                        val stock = fr.vintedassistant.mobile.domain.StockLedger.build(container.purchaseRepository.orders.first(), articles)
+                        fr.vintedassistant.mobile.domain.ModelStock.afterSale(
+                            stock, repository.platformListings.first(), repository.sales.first(), sale.articleId, platform, System.currentTimeMillis(),
+                        )
+                    }.getOrNull()
+                    SaleNotifier.notify(applicationContext, sale, listOfNotNull(insight, reminder, relist).joinToString(" ").ifBlank { null })
                 }
                 handled.reply?.let { ReplyNotifier.notify(applicationContext, it, platform) }
             } catch (e: Exception) {

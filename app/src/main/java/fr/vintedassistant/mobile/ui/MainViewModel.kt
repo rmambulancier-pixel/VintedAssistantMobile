@@ -283,7 +283,7 @@ class MainViewModel(
             o.status == fr.vintedassistant.mobile.domain.ArticleStatus.ONLINE ->
                 " $t revient en stock" + (o.livePlatforms.distinct().takeIf { it.isNotEmpty() }?.let { ", en vente sur ${it.joinToString(", ")} : vérifie que l'annonce y est bien en ligne." } ?: ", en vente.")
             o.status == fr.vintedassistant.mobile.domain.ArticleStatus.DRAFT -> " $t revient en stock, en brouillon : remets-la en vente."
-            else -> " $t : ${o.status.label.lowercase()}."
+            else -> " $t : ${o.status.display.lowercase()}."
         }
     }
 

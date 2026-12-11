@@ -152,7 +152,7 @@ fun ArticleEditorScreen(
                         FilterChip(
                             selected = current.status == status,
                             onClick = { vm.setStatus(status) },
-                            label = { Text(status.label) },
+                            label = { Text(status.display) },
                         )
                     }
                 }

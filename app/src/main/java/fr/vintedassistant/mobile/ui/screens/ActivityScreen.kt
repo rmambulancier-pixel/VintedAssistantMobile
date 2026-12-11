@@ -132,7 +132,7 @@ fun ActivityScreen(
                                 if (notice?.kind == VintedEventKind.SALE) { onHandled(noticeId); onOpenArticle(a.id) } else chosen = chosen + (noticeId to a.id)
                             }) {
                                 Text("${a.title} • ${Money.formatEuros(a.priceCents)}" + (if (a.vintedUrl.isNotBlank()) " • sur Vinted" else "") +
-                                    (if (!a.status.inStock) " • ${a.status.label}" else ""))
+                                    (if (!a.status.inStock) " • ${a.status.display}" else ""))
                             }
                         }
                     }

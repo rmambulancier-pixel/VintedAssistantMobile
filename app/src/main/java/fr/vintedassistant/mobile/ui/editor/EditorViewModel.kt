@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -36,6 +37,8 @@ class EditorViewModel(
     private val photoStore: PhotoStore,
     private val settingsStore: SettingsStore,
     private val photoEnhancer: fr.vintedassistant.mobile.data.files.PhotoEnhancer,
+    /** Achats, pour situer la pièce vendue dans son modèle (alerte de remise en ligne). */
+    private val purchaseRepository: fr.vintedassistant.mobile.data.PurchaseRepository? = null,
 ) : ViewModel() {
 
     private val articleId = MutableStateFlow(initialId)
@@ -189,7 +192,14 @@ class EditorViewModel(
             is SaleValidation.Valid -> {
                 work("Enregistrement de la vente impossible.") {
                     repository.recordSale(id, v.copy(platform = platform, payment = payment, packagingCents = packaging))
-                    _info.value = "Vente enregistrée. Retrouve-la dans l'onglet Ventes."
+                    val relist = runCatching {
+                        val articles = repository.articles.first()
+                        val stock = fr.vintedassistant.mobile.domain.StockLedger.build(purchaseRepository?.orders?.first().orEmpty(), articles)
+                        fr.vintedassistant.mobile.domain.ModelStock.afterSale(
+                            stock, repository.platformListings.first(), repository.sales.first(), id, platform, System.currentTimeMillis(),
+                        )
+                    }.getOrNull()
+                    _info.value = "Vente enregistrée. Retrouve-la dans l'onglet Ventes." + (relist?.let { " $it" } ?: "")
                 }
                 null
             }
@@ -271,7 +281,7 @@ class EditorViewModel(
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as VintedBoostApp
                 val c = app.container
-                EditorViewModel(articleId, c.articleRepository, c.assistant, c.photoStore, c.settingsStore, c.photoEnhancer)
+                EditorViewModel(articleId, c.articleRepository, c.assistant, c.photoStore, c.settingsStore, c.photoEnhancer, c.purchaseRepository)
             }
         }
     }

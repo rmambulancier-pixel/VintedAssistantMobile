@@ -114,7 +114,7 @@ private fun PickerRow(a: Article, origin: PieceOrigin?, onClick: () -> Unit) {
             }
             Text(
                 listOfNotNull(
-                    a.status.label,
+                    a.status.display,
                     if (a.priceCents > 0) Money.formatEuros(a.priceCents) else "sans prix",
                     if (a.photos.isEmpty()) "sans photo" else "${a.photos.size} photo(s)",
                     "fiche n° ${a.id}",

@@ -11,6 +11,12 @@ enum class ArticleStatus(val label: String) {
     /** Article encore en stock (ni vendu, ni retiré). */
     val inStock: Boolean get() = this == DRAFT || this == ONLINE || this == RESERVED
 
+    /**
+     * Libellé affiché. « Réservé » devient « Réservé acheteur » pour ne pas le confondre avec « en réserve » (pièce
+     * en main sans annonce) ; la valeur en base ne change pas.
+     */
+    val display: String get() = if (this == RESERVED) "Réservé acheteur" else label
+
     companion object {
         fun fromLabel(label: String): ArticleStatus = entries.firstOrNull { it.label == label } ?: DRAFT
     }
