@@ -6,6 +6,7 @@
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.54.0 (issue #5, étapes 1, 2 et 4) : Stock « Par modèle » (réserve, annonces par plateforme, ventes sur 30 jours, couverture, prix à vérifier), état par exemplaire déduit sans migration, « Réservé » affiché « Réservé acheteur », alerte de remise en ligne après une vente.
 - 1.53.0 : export format 3, envoi vers Drive, synchronisation par événements, import `modifications-muse.csv` avec sauvegarde et annulation, serveur Tailscale à jeton.
 - 1.52.0 : planification, macros photo, formats par plateforme et doublons, sauvegarde chiffrée, modifications en lot gardées, batterie dans le suivi des erreurs, regex compilées une fois (volume ×3,3 plus rapide).
 - 1.51.0 : optimiseur.

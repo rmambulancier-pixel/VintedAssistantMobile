@@ -274,7 +274,7 @@ private fun PiecePickerDialog(
                                 Text("${a.title.take(70)} • ${Money.formatEuros(a.priceCents)}", style = MaterialTheme.typography.bodySmall)
                                 Text(
                                     listOfNotNull(
-                                        a.status.label,
+                                        a.status.display,
                                         live[a.id]?.distinct()?.takeIf { it.isNotEmpty() }?.joinToString(prefix = "en ligne sur "),
                                         lotLabel(a, stock)?.let { "lot $it" },
                                     ).joinToString(" • "),
@@ -381,8 +381,8 @@ fun MixedLotDialog(
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(issue.text, style = MaterialTheme.typography.bodySmall)
-                a?.let { Text("« ${it.title.take(60)} » : ${it.status.label.lowercase()}, lot ${lotLabel(it, stock) ?: "?"}", style = MaterialTheme.typography.labelSmall) }
-                partner?.let { Text("« ${it.title.take(60)} » : ${it.status.label.lowercase()}, lot ${lotLabel(it, stock) ?: "?"}", style = MaterialTheme.typography.labelSmall) }
+                a?.let { Text("« ${it.title.take(60)} » : ${it.status.display.lowercase()}, lot ${lotLabel(it, stock) ?: "?"}", style = MaterialTheme.typography.labelSmall) }
+                partner?.let { Text("« ${it.title.take(60)} » : ${it.status.display.lowercase()}, lot ${lotLabel(it, stock) ?: "?"}", style = MaterialTheme.typography.labelSmall) }
                 Text("Regarde le code NH… sur le sachet de la pièce. Si le titre est juste, change le lot ; si c'est le lot, corrige le titre.",
                     style = MaterialTheme.typography.bodySmall)
                 if (a != null && partner != null) {
@@ -402,5 +402,5 @@ fun MixedLotDialog(
 fun saleStateText(sale: Sale, article: Article?): String? = when (sale.shippingStatus) {
     ShippingStatus.CANCELLED -> "Vente annulée : non comptée." + if (article != null && article.status.inStock) " La pièce est de nouveau en stock." else ""
     ShippingStatus.LOST -> "Colis perdu : la pièce ne revient pas, vente comptée pour ${Money.formatEuros(sale.salePriceCents)} touché(s)."
-    else -> if (article != null && article.status != ArticleStatus.SOLD) "Attention : la fiche n° ${article.id} est « ${article.status.label} » alors que cette vente la tient." else null
+    else -> if (article != null && article.status != ArticleStatus.SOLD) "Attention : la fiche n° ${article.id} est « ${article.status.display} » alors que cette vente la tient." else null
 }

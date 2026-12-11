@@ -392,7 +392,7 @@ private fun LinkDialog(item: PurchaseItem, articles: List<Article>, onDismiss: (
                             Column(Modifier.weight(1f)) {
                                 Text(a.title, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                                 Text(
-                                    "${a.status.label} • coût ${if (a.costCents == 0L) "non saisi" else euros(a.costCents)}",
+                                    "${a.status.display} • coût ${if (a.costCents == 0L) "non saisi" else euros(a.costCents)}",
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                             }

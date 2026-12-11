@@ -61,16 +61,17 @@ import java.util.Locale
 /** Vues du stock. « Pas encore en vente » compte des pièces achetées ; les autres, des fiches. */
 private enum class StockView(val label: String) {
     NOT_LISTED("Pas encore en vente"),
+    MODELS("Par modèle"),
     ONLINE("En ligne"),
     DRAFT("Brouillons"),
-    RESERVED("Réservés"),
+    RESERVED("Réservés acheteur"),
     SOLD("Vendus"),
     NO_PURCHASE("Sans achat"),
     ALL("Tous"),
 }
 
 private fun StockView.accepts(a: Article, stock: StockOverview?): Boolean = when (this) {
-    StockView.NOT_LISTED -> false
+    StockView.NOT_LISTED, StockView.MODELS -> false
     StockView.ONLINE -> a.status == ArticleStatus.ONLINE
     StockView.DRAFT -> a.status == ArticleStatus.DRAFT
     StockView.RESERVED -> a.status == ArticleStatus.RESERVED
@@ -198,7 +199,7 @@ fun StockScreen(
             title = { Text("Récupérer cette pièce ?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("La pièce est rattachée à « ${holder.title} » (${holder.status.label.lowercase()}).", style = MaterialTheme.typography.bodyMedium)
+                    Text("La pièce est rattachée à « ${holder.title} » (${holder.status.display.lowercase()}).", style = MaterialTheme.typography.bodyMedium)
                     Text(
                         if (plainDraft) "Ce brouillon n'a ni annonce ni vente : c'est sans doute un doublon de « ${article.title.take(60)} »."
                         else "Cette fiche a une annonce ou une vente : elle passera dans « Sans achat », à rattacher ailleurs.",
@@ -301,6 +302,7 @@ fun StockScreen(
     val chipsIndex = (if (message != null) 1 else 0) + (if (issues.isNotEmpty()) 1 else 0) + 4
     LaunchedEffect(jump) { if (jump > 0) listState.animateScrollToItem(chipsIndex) }
     LaunchedEffect(view) { chipsState.animateScrollToItem(StockView.entries.indexOf(view)) }
+    val models = modelsOf(stock, articles, sales)
     LazyColumn(modifier.padding(horizontal = 16.dp), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         message?.let { msg -> item { Column(Modifier.padding(top = 8.dp)) { MessageCard(msg, onDismissMessage) } } }
         if (issues.isNotEmpty()) {
@@ -377,7 +379,11 @@ fun StockScreen(
         item {
             LazyRow(state = chipsState, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(StockView.entries) { v ->
-                    val count = if (v == StockView.NOT_LISTED) stock.notListed else articles.count { v.accepts(it, stock) }
+                    val count = when (v) {
+                        StockView.NOT_LISTED -> stock.notListed
+                        StockView.MODELS -> models.size
+                        else -> articles.count { v.accepts(it, stock) }
+                    }
                     FilterChip(selected = view == v, onClick = { view = v }, label = { Text("${v.label} ($count)") })
                 }
             }
@@ -385,7 +391,17 @@ fun StockScreen(
         val q = StockLedger.normalize(query)
         fun matches(vararg texts: String) = q.isEmpty() || texts.any { StockLedger.normalize(it).contains(q) }
 
-        if (view == StockView.NOT_LISTED) {
+        if (view == StockView.MODELS) {
+            val shown = models.filter { matches(it.title) }
+            item {
+                Text(
+                    "${shown.size} modèle(s). En réserve : en main sans annonce. Couverture : jours de stock au rythme des " +
+                        "${fr.vintedassistant.mobile.domain.ModelStock.WINDOW_DAYS} derniers jours.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            items(shown, key = { "m:" + it.key }) { m -> ModelCard(m, onOpen = { m.pieces.firstOrNull()?.let { actions.openArticle(it.id) } }) }
+        } else if (view == StockView.NOT_LISTED) {
             val waiting = fr.vintedassistant.mobile.domain.StockWhere.waiting(stock)
             if (stock.notListed > 0) {
                 item {
@@ -882,7 +898,7 @@ private fun ArticlePickerDialog(product: StockProduct, candidates: List<Article>
         header = "${product.name}\nRevient ${product.nextLot?.let { Money.formatEuros(it.landedUnitCents) } ?: "?"} pièce",
         headerImage = product.imageFile,
         empty = "Aucune fiche sans achat. Toutes tes fiches sont déjà rattachées.",
-        entries = sorted.map { a -> Triple(a.photos.firstOrNull(), a.title, "${a.status.label} • coût ${if (a.costCents == 0L) "non saisi" else Money.formatEuros(a.costCents)}") },
+        entries = sorted.map { a -> Triple(a.photos.firstOrNull(), a.title, "${a.status.display} • coût ${if (a.costCents == 0L) "non saisi" else Money.formatEuros(a.costCents)}") },
         onDismiss = onDismiss,
         onPick = { i -> onPick(sorted[i]) },
     )
@@ -953,7 +969,7 @@ private fun LotPickerDialog(
                 if (model != null && variant.isNotBlank()) variant + (e.lot.sku.takeIf { it.isNotBlank() }?.let { " • $it" } ?: "")
                 else variantFirst(e.product.name) + (e.lot.sku.takeIf { it.isNotBlank() }?.let { " • $it" } ?: ""),
                 if (e.holder == null) "Libre • commande du ${dateFormat.format(Date(e.lot.orderedAt))} • revient ${Money.formatEuros(e.lot.landedUnitCents)}"
-                else "Tenue par « ${e.holder.title.take(50)} » (${e.holder.status.label.lowercase()}) • toucher pour l'échanger ou la récupérer",
+                else "Tenue par « ${e.holder.title.take(50)} » (${e.holder.status.display.lowercase()}) • toucher pour l'échanger ou la récupérer",
             )
         },
         onDismiss = onDismiss,
@@ -1095,7 +1111,7 @@ private fun StatusPill(status: ArticleStatus, unknownPlace: Boolean = false) {
     }
     androidx.compose.material3.Surface(color = color.copy(alpha = 0.12f), contentColor = color, shape = androidx.compose.foundation.shape.RoundedCornerShape(50)) {
         Text(
-            if (unknownPlace) "En ligne : où ?" else status.label,
+            if (unknownPlace) "En ligne : où ?" else status.display,
             Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
         )
@@ -1150,7 +1166,7 @@ private fun TemplatePickerDialog(
         headerImage = product.imageFile,
         empty = "Aucune fiche à copier.",
         entries = sorted.map { a ->
-            Triple(a.photos.firstOrNull(), a.title, listOf(a.status.label, a.color.ifBlank { null }, Money.formatEuros(a.priceCents)).filterNotNull().joinToString(" • "))
+            Triple(a.photos.firstOrNull(), a.title, listOf(a.status.display, a.color.ifBlank { null }, Money.formatEuros(a.priceCents)).filterNotNull().joinToString(" • "))
         },
         onDismiss = onDismiss,
         onPick = { i -> onPick(sorted[i]) },
@@ -1181,6 +1197,48 @@ private fun IssuesCard(issues: List<fr.vintedassistant.mobile.domain.Coherence.I
                         },
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Modèles du stock (issue #5), recalculés quand le stock, les annonces ou les ventes changent. */
+@Composable
+private fun modelsOf(stock: StockOverview?, articles: List<Article>?, sales: List<Sale>): List<fr.vintedassistant.mobile.domain.ModelStock.Model> {
+    val live = LocalLiveListings.current
+    return remember(stock, articles, live, sales) {
+        if (stock == null || articles == null) emptyList()
+        else fr.vintedassistant.mobile.domain.ModelStock.build(stock, live, sales, System.currentTimeMillis())
+    }
+}
+
+/** Un modèle : exemplaires par état, plateformes, rythme de vente et points de prix. */
+@Composable
+private fun ModelCard(m: fr.vintedassistant.mobile.domain.ModelStock.Model, onOpen: () -> Unit) {
+    androidx.compose.material3.Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PhotoThumb(m.imageFile)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(m.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                Text(
+                    listOfNotNull(
+                        "${m.reserve} en réserve",
+                        "${m.listed} en annonce" + (m.listedOn.takeIf { it.isNotEmpty() }?.joinToString(", ", " (", ")") { "${it.first} ${it.second}" } ?: ""),
+                        m.held.takeIf { it > 0 }?.let { "$it réservé(s) acheteur" },
+                        m.inTransit.takeIf { it > 0 }?.let { "$it en réassort" },
+                    ).joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    "${m.sold} vendu(s) à expédier • ${m.shipped} expédié(s) • ${m.recentSales} vente(s) sur ${fr.vintedassistant.mobile.domain.ModelStock.WINDOW_DAYS} jours" +
+                        (m.coverageDays?.let { " • couverture $it j" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (m.reserve > 0 && m.listed == 0 && m.recentSales > 0) {
+                    Text("Aucun exemplaire en annonce alors qu'il en reste en réserve.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                m.priceIssues.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             }
         }
     }
