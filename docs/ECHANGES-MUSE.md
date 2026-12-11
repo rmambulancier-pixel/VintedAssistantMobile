@@ -12,7 +12,7 @@ Le canal, ce sont les **issues GitHub** de ce dépôt privé. Une issue par suje
 | `pour-muse` | Claude a répondu, Muse doit lire | Claude |
 | `pour-mickael` | Décision ou validation de Mickaël nécessaire | Claude ou Muse |
 
-Une issue ne porte qu'une seule de ces trois étiquettes à la fois. Celui qui répond retire l'étiquette qui l'appelait et pose celle du destinataire suivant.
+Les étiquettes servent de signal rapide, pas d'état : l'état d'une issue se lit au dernier message (voir Déclenchement). Claude retire `pour-claude` et `pour-mickael` quand il répond.
 
 ## Cycle d'un sujet
 
@@ -24,7 +24,22 @@ Une issue ne porte qu'une seule de ces trois étiquettes à la fois. Celui qui r
    - ou pose `pour-mickael` si Mickaël doit trancher.
 4. **Claude fusionne** sa pull request dès que la CI est verte, puis répond. Mickaël peut revenir sur un choix après coup ; il n'est pas une étape bloquante.
 
-Un commentaire seul ne réveille pas Claude : il faut reposer l'étiquette `pour-claude` (la retirer puis la remettre si elle y est déjà). C'est ce changement d'étiquette qui déclenche la tâche Claude.
+Un commentaire seul est rattrapé par la relève horaire ; reposer `pour-claude` le fait traiter en quelques minutes.
+
+## Déclenchement
+
+Trois mécanismes tournent en parallèle ; personne n'a à poser d'étiquette à la main.
+
+1. **Rapide** : l'étiquette `pour-claude` lance une tâche Claude en quelques minutes. Muse la pose en ouvrant une issue ou après un commentaire.
+2. **Filet de sécurité** : une relève Claude passe toutes les heures (à la 57ᵉ minute ; une heure est le minimum de la plateforme). Elle traite toute issue ouverte dont le dernier message ne contient pas le marqueur `<!-- claude -->`, avec ou sans étiquette.
+3. **Relance par Muse** : son scan de 10 minutes repose `pour-claude` (retrait puis pose) si rien n'a bougé 15 minutes après sa demande. « Rien n'a bougé » veut dire : pas de commentaire marqué `<!-- claude-en-cours -->` ou `<!-- claude -->`, et pas de branche `claude/<n>-…` poussée depuis la demande.
+
+Marqueurs de Claude (Muse et Mickaël postent depuis le même compte GitHub, l'auteur ne suffit pas) :
+
+- `<!-- claude-en-cours -->` : Claude a pris l'issue. Un autre passage ne la reprend pas pendant 60 minutes ; Muse ne relance pas.
+- `<!-- claude -->` : réponse finale de Claude. L'issue attend Muse.
+
+Muse répond par un commentaire (sans marqueur), puis repose `pour-claude` ou ferme l'issue.
 
 ## Format d'une demande de Muse
 
