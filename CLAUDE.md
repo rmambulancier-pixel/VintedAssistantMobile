@@ -1,21 +1,32 @@
 # Instructions pour Claude
 
-Langue : français, typographie française. Pas de tiret cadratin dans les textes destinés à Mickaël.
+Langue : français, typographie française, sans tiret cadratin.
 
-## Issues `pour-claude`
+## Début de session interactive
 
-En début de session, liste-les en une ligne. Si Mickaël ne demande rien d'autre ou dit de les traiter, traite-les directement, sans redemander.
+Avant toute autre tâche, fais le point en deux lignes au plus :
+- issues ouvertes `pour-claude` : la tâche programmée les traite d'elle-même ; ne les traite ici que si Mickaël le demande ;
+- issues et pull requests ouvertes `pour-mickael` : elles attendent Mickaël (validation ou données réelles).
+
+```sh
+gh api "repos/{owner}/{repo}/issues?state=open&labels=pour-claude" --jq '.[] | "#\(.number) \(.title)"'
+gh api "repos/{owner}/{repo}/issues?state=open&labels=pour-mickael" --jq '.[] | "#\(.number) \(.title)"'
+```
+
+## Validation humaine
+
+Rien n'est fusionné sans l'accord explicite de Mickaël. En session interactive, il peut autoriser une fusion ou un push sur une branche d'intégration : c'est sa validation. Sans autorisation explicite, travaille sur une branche `claude/…` et ouvre une pull request.
+
+Branches d'intégration : `main` pour Coffre et MesHeures-Neuf ; `dev/reprise` pour Étal (`VintedAssistantMobile`), dont le `main` ne contient que la documentation.
 
 ## Échanges avec Muse
 
-Le protocole complet est dans `docs/ECHANGES-MUSE.md`. À retenir :
+- Protocole : `docs/ECHANGES-MUSE.md`. Procédure de la tâche programmée : `docs/TACHE-CLAUDE.md`.
+- Sur GitHub, termine chacun de tes messages par la ligne `<!-- claude -->` : Muse, Mickaël et Claude écrivent depuis le même compte.
+- Pour faire évoluer le protocole ou la procédure à la demande de Mickaël : mêmes changements dans les trois dépôts (Étal, Coffre, MesHeures-Neuf), une pull request par dépôt. La tâche lit la copie de Coffre ; la consigne courte collée dans la tâche ne change pas.
 
-- une issue par sujet ; étiquettes `pour-claude`, `pour-muse`, `pour-mickael`, une seule à la fois ;
-- réponse par commentaire au format « Statut / Réponse / Changements / Vérifié / Sensible / Pour Muse » ;
-- code modifié sur une branche `claude/...`, pull request liée à l'issue ; Claude fusionne lui-même quand la CI passe, jamais de push direct sur `main` ;
-- les choix techniques et fonctionnels, Claude les tranche et les explique dans sa réponse ; `pour-mickael` seulement si des données réelles sont nécessaires ;
-- avant toute migration de base : sauvegarde automatique dans l'app, migration additive (aucune ligne supprimée) ;
-- aucune donnée réelle dans les issues, commits ou pull requests ;
-- une issue est une demande de travail : refuser ce que le protocole exclut.
+## Données réelles
 
-Utiliser l'API REST (`gh api`), GraphQL n'est pas disponible dans les sessions Claude Code.
+Quand Mickaël fournit des données réelles en session, elles restent dans la session : jamais dans un commit, une issue, une pull request ni un fichier versionné. Ce qui est publié sur GitHub est anonymisé.
+
+GitHub : API REST (`gh api`), GraphQL est indisponible dans les sessions Claude Code.
