@@ -14,6 +14,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -324,25 +337,20 @@ fun StockScreen(
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = actions.openEbayBulk, modifier = Modifier.weight(1f),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = fr.vintedassistant.mobile.ui.EtalColors.platform(fr.vintedassistant.mobile.domain.SalePlatform.EBAY), contentColor = androidx.compose.ui.graphics.Color.White),
-                ) { Text("Tout sur eBay") }
-                OutlinedButton(onClick = actions.openPurchases, modifier = Modifier.weight(1f)) { Text("Achats fournisseur") }
+            val toFix = remember(stock, sales) {
+                stock?.let { st -> fr.vintedassistant.mobile.domain.StockRegister.build(st, sales).count { it.issues.isNotEmpty() || !it.balanced } } ?: 0
             }
-            // Les deux plateformes « intégrées », côte à côte.
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = actions.openVinted, modifier = Modifier.weight(1f)) { Text("Vinted intégré") }
-                OutlinedButton(onClick = actions.openOpla, modifier = Modifier.weight(1f)) { Text("Opla intégré") }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = actions.openBatch, modifier = Modifier.weight(1f)) { Text("Préparation en lot") }
-                OutlinedButton(onClick = actions.openOptimizer, modifier = Modifier.weight(1f)) { Text("Optimiseur") }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = actions.openPlanning, modifier = Modifier.weight(1f)) { Text("Planification") }
-                OutlinedButton(onClick = actions.openMacros, modifier = Modifier.weight(1f)) { Text("Macros photo") }
+            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StockTools(actions, toFix)
+                if (toFix > 0) {
+                    androidx.compose.material3.Card(
+                        onClick = actions.register,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("$toFix bijou(x) à corriger dans le registre", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
         }
         if (articles == null || stock == null) {
@@ -351,29 +359,17 @@ fun StockScreen(
         }
         item { StockSummary(stock, articles, sales, onPick = { view = it; jump++ }, onSales = actions.openSales, onCompare = { comparePlatform = it }) }
         item {
-            val sheets = remember(stock, sales) { fr.vintedassistant.mobile.domain.StockRegister.build(stock, sales) }
-            val toFix = sheets.count { it.issues.isNotEmpty() || !it.balanced }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (toFix > 0) {
-                    androidx.compose.material3.Card(
-                        onClick = actions.register,
-                        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Contrôle du stock : $toFix bijou(x) à corriger. Touche pour voir et corriger.", Modifier.padding(12.dp))
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = actions.register, modifier = Modifier.weight(1f)) { Text("Registre et contrôle") }
-                    OutlinedButton(onClick = actions.inventory, modifier = Modifier.weight(1f)) { Text("Inventaire") }
-                }
-            }
-        }
-        item {
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
-                label = { Text("Rechercher (nom, marque, catégorie)") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Rechercher un bijou, une marque…") }, singleLine = true,
+                leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = if (query.isEmpty()) null else ({
+                    androidx.compose.material3.IconButton(onClick = { query = "" }) {
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Clear, contentDescription = "Effacer")
+                    }
+                }),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             )
         }
         item {
@@ -460,11 +456,14 @@ fun StockScreen(
             }
         } else {
             val shown = articles.filter { view.accepts(it, stock) && matches(it.title, it.brand, it.category, it.size) }
+            val groups = groupArticles(shown, stock)
             item {
                 Text(
-                    "${shown.size} fiche(s) • coût ${Money.formatEuros(shown.sumOf { it.costCents })} • " +
-                        "prix affichés ${Money.formatEuros(shown.sumOf { it.priceCents })}",
-                    style = MaterialTheme.typography.bodySmall,
+                    "${shown.size} fiche(s)" + (if (groups.size < shown.size) " en ${groups.size} bijou(x)" else "") +
+                        " · coût ${Money.formatEuros(shown.sumOf { it.costCents })} · affiché ${Money.formatEuros(shown.sumOf { it.priceCents })}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
             if (view == StockView.NO_PURCHASE && shown.isNotEmpty()) {
@@ -485,21 +484,31 @@ fun StockScreen(
                     )
                 }
             }
-            items(shown, key = { it.id }) { article ->
-                val product = stock.productOf(article)
-                ArticleRow(article, onClick = { actions.openArticle(article.id) }, footer = {
-                    StockFooter(
-                        article = article,
-                        product = product,
-                        dateFormat = dateFormat,
-                        onRelaunch = {
-                            val lot = product?.nextLot
-                            if (product == null) blindRelaunch = article else if (lot != null) actions.relaunch(article.id, lot.itemId)
-                        },
-                        onLink = { linkArticle = article },
-                        onSheet = product?.let { pr -> { actions.openSheet(pr.key) } },
+            items(groups, key = { "g:" + it.key }) { g ->
+                val menu = PieceMenuActions(
+                    open = { a -> actions.openArticle(a.id) },
+                    sheet = { a -> stock.productOf(a)?.let { actions.openSheet(it.key) } },
+                    link = { a -> linkArticle = a },
+                    relaunch = { a ->
+                        val product = stock.productOf(a)
+                        val lot = product?.nextLot
+                        if (product == null) blindRelaunch = a else if (lot != null) actions.relaunch(a.id, lot.itemId)
+                    },
+                )
+                if (g.items.size == 1) {
+                    val article = g.items.first()
+                    val product = stock.productOf(article)
+                    ArticleRow(
+                        article,
+                        meta = purchaseLine(article, product, dateFormat),
+                        metaWarn = product == null,
+                        trailing = { PieceMenu(article, product, menu) },
+                        footer = if (article.status == ArticleStatus.SOLD && product != null) ({ SoldFooter(product) { menu.relaunch(article) } }) else null,
+                        onClick = { actions.openArticle(article.id) },
                     )
-                })
+                } else {
+                    GroupCard(g.items, stock, dateFormat, menu)
+                }
             }
         }
         item { Text(" ", Modifier.padding(bottom = 72.dp)) }
@@ -837,56 +846,6 @@ private fun Tally(label: String, value: Int, color: androidx.compose.ui.graphics
 }
 
 /** Sous une fiche : d'où elle vient et, pour un bijou vendu encore en stock, la remise en vente. */
-@Composable
-private fun ColumnScope.StockFooter(
-    article: Article,
-    product: StockProduct?,
-    dateFormat: DateFormat,
-    onRelaunch: () -> Unit,
-    onLink: () -> Unit,
-    onSheet: (() -> Unit)? = null,
-) {
-    if (product == null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Aucun achat rattaché", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
-            FooterLink("Rattacher", onLink)
-            if (article.status == ArticleStatus.SOLD) FooterLink("Remettre en vente", onRelaunch)
-        }
-        return
-    }
-    // D'où vient la fiche : commande et coût, modifiable si le rattachement est faux.
-    val lot = product.lots.firstOrNull { it.itemId == article.purchaseItemId }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            lot?.let { "Achat du ${dateFormat.format(Date(it.orderedAt))} · ${Money.formatEuros(it.landedUnitCents)}" } ?: "Achat rattaché",
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-        )
-        onSheet?.let { FooterLink("Fiche stock", it) }
-        FooterLink("Changer", onLink)
-    }
-    if (article.status != ArticleStatus.SOLD) return
-    // Bijou vendu : peut-on le remettre en vente avec une autre pièce du même achat ?
-    val other = product.forSale + product.drafts
-    val (text, relaunch) = when {
-        product.notListed > 0 -> "Encore ${product.notListed} en stock, pas encore en vente." to true
-        product.inTransit > 0 -> "${product.inTransit} en réassort : remise en vente possible à l'arrivée." to false
-        other > 0 -> "Plus de pièce libre : les autres ont déjà une fiche ($other)." to false
-        else -> "Plus aucune pièce en stock pour ce bijou." to false
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text, Modifier.weight(1f).padding(vertical = 8.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = if (relaunch || product.inTransit > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-            fontWeight = if (relaunch) FontWeight.Bold else FontWeight.Normal,
-        )
-        if (relaunch) FooterLink("Remettre en vente", onRelaunch)
-    }
-}
-
 /** Choix de la fiche existante à rattacher à un bijou acheté (fiches sans achat, les plus ressemblantes d'abord). */
 @Composable
 private fun ArticlePickerDialog(product: StockProduct, candidates: List<Article>, onDismiss: () -> Unit, onPick: (Article) -> Unit) {
@@ -1039,6 +998,9 @@ fun ProvideLivePlatforms(content: @Composable () -> Unit) {
 @Composable
 fun ArticleRow(
     article: Article,
+    /** Ligne discrète sous le prix (provenance, achat…). */
+    meta: String? = null,
+    metaWarn: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     onClick: () -> Unit,
@@ -1064,6 +1026,13 @@ fun ArticleRow(
                         "marge ${Money.formatEuros(article.marginCents)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (article.marginCents >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                }
+                meta?.let {
+                    Text(
+                        it, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        color = if (metaWarn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 val on = LocalLivePlatforms.current[article.id].orEmpty().distinct()
@@ -1239,6 +1208,230 @@ private fun ModelCard(m: fr.vintedassistant.mobile.domain.ModelStock.Model, onOp
                     Text("Aucun exemplaire en annonce alors qu'il en reste en réserve.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 m.priceIssues.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            }
+        }
+    }
+}
+
+
+// ---------- Outils ----------
+
+/** Raccourcis de l'écran Stock : deux rangées de cinq, au lieu de huit grands boutons. */
+@Composable
+private fun StockTools(actions: StockActions, toFix: Int) {
+    val I = androidx.compose.material.icons.Icons.Filled
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(Modifier.padding(vertical = 12.dp, horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth()) {
+                ToolTile("Vinted", actions.openVinted, Modifier.weight(1f), letter = "V", tint = fr.vintedassistant.mobile.ui.EtalColors.platform(fr.vintedassistant.mobile.domain.SalePlatform.VINTED))
+                ToolTile("Opla", actions.openOpla, Modifier.weight(1f), letter = "O", tint = fr.vintedassistant.mobile.ui.EtalColors.platform(fr.vintedassistant.mobile.domain.SalePlatform.OPLA))
+                ToolTile("Tout sur eBay", actions.openEbayBulk, Modifier.weight(1f), letter = "e", tint = fr.vintedassistant.mobile.ui.EtalColors.platform(fr.vintedassistant.mobile.domain.SalePlatform.EBAY))
+                ToolTile("Achats", actions.openPurchases, Modifier.weight(1f), icon = I.ShoppingCart)
+                ToolTile("Inventaire", actions.inventory, Modifier.weight(1f), icon = I.Search)
+            }
+            Row(Modifier.fillMaxWidth()) {
+                ToolTile("Registre", actions.register, Modifier.weight(1f), icon = I.CheckCircle, badge = toFix)
+                ToolTile("En lot", actions.openBatch, Modifier.weight(1f), icon = I.List)
+                ToolTile("Optimiseur", actions.openOptimizer, Modifier.weight(1f), icon = I.Build)
+                ToolTile("Planning", actions.openPlanning, Modifier.weight(1f), icon = I.DateRange)
+                ToolTile("Photos", actions.openMacros, Modifier.weight(1f), icon = I.Edit)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolTile(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    letter: String? = null,
+    tint: androidx.compose.ui.graphics.Color? = null,
+    badge: Int = 0,
+) {
+    Column(
+        modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick, role = androidx.compose.ui.semantics.Role.Button)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        androidx.compose.foundation.layout.Box {
+            val bg = tint ?: MaterialTheme.colorScheme.surfaceContainerHighest
+            val fg = if (tint != null) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.primary
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                color = bg, contentColor = fg,
+                modifier = Modifier.size(48.dp),
+            ) {
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                    if (icon != null) androidx.compose.material3.Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+                    else Text(letter.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (badge > 0) {
+                androidx.compose.material3.Badge(Modifier.align(Alignment.TopEnd).padding(start = 0.dp)) { Text(if (badge > 99) "99+" else "$badge") }
+            }
+        }
+        Text(
+            label, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}
+
+// ---------- Liste regroupée ----------
+
+/** Fiches identiques (même bijou, même statut, même prix) réunies en une seule carte. */
+private class ArticleGroup(val key: String, val items: List<Article>)
+
+private fun groupArticles(shown: List<Article>, stock: StockOverview): List<ArticleGroup> =
+    shown.groupBy { a -> (stock.productOf(a)?.key ?: ("t:" + StockLedger.normalize(a.title))) + "|" + a.status.name + "|" + a.priceCents }
+        .map { (k, l) -> ArticleGroup(k, l) }
+
+private fun purchaseLine(a: Article, product: StockProduct?, dateFormat: DateFormat): String {
+    if (product == null) return "Aucun achat rattaché"
+    val lot = product.lots.firstOrNull { it.itemId == a.purchaseItemId } ?: return "Achat rattaché"
+    return "Achat du ${dateFormat.format(Date(lot.orderedAt))} · ${Money.formatEuros(lot.landedUnitCents)}"
+}
+
+private class PieceMenuActions(
+    val open: (Article) -> Unit,
+    val sheet: (Article) -> Unit,
+    val link: (Article) -> Unit,
+    val relaunch: (Article) -> Unit,
+)
+
+/** Actions secondaires d'une pièce, rangées dans le menu « ⋮ ». */
+@Composable
+private fun PieceMenu(article: Article, product: StockProduct?, actions: PieceMenuActions) {
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        androidx.compose.material3.IconButton(onClick = { open = true }, modifier = Modifier.size(36.dp)) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, contentDescription = "Plus d'actions")
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            androidx.compose.material3.DropdownMenuItem(text = { Text("Ouvrir la fiche") }, onClick = { open = false; actions.open(article) })
+            if (product != null) {
+                androidx.compose.material3.DropdownMenuItem(text = { Text("Fiche stock du bijou") }, onClick = { open = false; actions.sheet(article) })
+            }
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(if (product == null) "Rattacher un achat" else "Changer l'achat rattaché") },
+                onClick = { open = false; actions.link(article) },
+            )
+            if (article.status == ArticleStatus.SOLD) {
+                androidx.compose.material3.DropdownMenuItem(text = { Text("Remettre en vente") }, onClick = { open = false; actions.relaunch(article) })
+            }
+        }
+    }
+}
+
+/** Bijou vendu : reste-t-il une pièce pour le remettre en vente ? */
+@Composable
+private fun ColumnScope.SoldFooter(product: StockProduct, onRelaunch: () -> Unit) {
+    val other = product.forSale + product.drafts
+    val (text, relaunch) = when {
+        product.notListed > 0 -> "Encore ${product.notListed} en stock, pas encore en vente." to true
+        product.inTransit > 0 -> "${product.inTransit} en réassort : remise en vente possible à l'arrivée." to false
+        other > 0 -> "Les autres pièces ont déjà une fiche ($other)." to false
+        else -> "Plus aucune pièce en stock." to false
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text, Modifier.weight(1f).padding(vertical = 10.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (relaunch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (relaunch) FooterLink("Remettre en vente", onRelaunch)
+    }
+}
+
+/** Plusieurs pièces du même bijou : une carte, quantité en pastille, détail des pièces à la demande. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun GroupCard(items: List<Article>, stock: StockOverview, dateFormat: DateFormat, actions: PieceMenuActions) {
+    val first = items.first()
+    var expanded by rememberSaveable(first.id) { mutableStateOf(false) }
+    val live = LocalLivePlatforms.current
+    val platforms = items.flatMap { live[it.id].orEmpty() }.distinct()
+    val costs = items.map { it.costCents }
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            androidx.compose.foundation.layout.Box {
+                PhotoThumb(first.photos.firstOrNull(), size = 72.dp, corner = 12.dp)
+                androidx.compose.material3.Surface(
+                    color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp),
+                ) {
+                    Text("×${items.size}", Modifier.padding(horizontal = 7.dp, vertical = 1.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(first.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val details = listOf(first.brand, first.size, first.condition).filter { it.isNotBlank() }.joinToString(" · ")
+                if (details.isNotEmpty()) {
+                    Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(Money.formatEuros(first.priceCents), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    val margin = items.sumOf { it.marginCents } / items.size
+                    Text(
+                        "marge ${Money.formatEuros(margin)} / pièce",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (margin >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                }
+                Text(
+                    "${items.size} pièces · coût " + (if (costs.distinct().size == 1) Money.formatEuros(costs.first()) else "${Money.formatEuros(costs.min())} à ${Money.formatEuros(costs.max())}"),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (platforms.isNotEmpty() || first.status != ArticleStatus.ONLINE) {
+                    androidx.compose.foundation.layout.FlowRow(
+                        Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (first.status != ArticleStatus.ONLINE || platforms.isEmpty()) StatusPill(first.status, unknownPlace = first.status == ArticleStatus.ONLINE && platforms.isEmpty())
+                        platforms.forEach { fr.vintedassistant.mobile.ui.PlatformBadge(it) }
+                    }
+                }
+            }
+            androidx.compose.material3.Icon(
+                if (expanded) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown,
+                contentDescription = if (expanded) "Masquer les pièces" else "Voir les pièces",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (expanded) {
+            items.forEachIndexed { i, a ->
+                val product = stock.productOf(a)
+                HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                Row(
+                    Modifier.fillMaxWidth().clickable { actions.open(a) }.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Pièce ${i + 1}", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            purchaseLine(a, product, dateFormat), style = MaterialTheme.typography.labelMedium,
+                            color = if (product == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    live[a.id].orEmpty().distinct().forEach { fr.vintedassistant.mobile.ui.PlatformBadge(it) }
+                    PieceMenu(a, product, actions)
+                }
             }
         }
     }
