@@ -1458,3 +1458,14 @@ Signalé sur le téléphone (1.55.0, 23 h 06) : « doublons de produits » au mo
 - Pièces identiques (même titre, même coloris d'achat, même prix) réunies en une ligne « ×N ».
 - Le choix prend une pièce qui n'est pas déjà sur Vinted ; la ligne dit combien le sont déjà (« 1 déjà sur Vinted, 6 libre(s) », ou « Toutes déjà sur Vinted » en rouge).
 - En-tête de groupe : nombre de pièces et de bijoux.
+
+## 1.55.2 (12 décembre 2026) : annonce Vinted importée en fiche « Annonce Vinted n° … »
+
+Constaté sur le téléphone : le collier chapelet rempli deux fois dans Vinted intégré le 11 décembre (fiche 107, 22 h 54 et 22 h 55) a donné une annonce que l'import du dressing n'a pas reconnue (titre de la carte illisible) : il a créé la fiche #111 « Annonce Vinted n° 11179926174 », sans achat ni coût, qui apparaît comme doublon et dans « Fiches sans coût d'achat ».
+
+- Import du dressing : une annonce au titre illisible revient à la fiche remplie dans Vinted intégré dans les 48 heures, si elle n'a pas d'annonce Vinted et a le même prix ; sinon à une autre pièce du même bijou sans annonce Vinted. Rien de sûr : nouvelle fiche, comme avant. Jamais pour une annonce vendue.
+- Une fiche reliée par défaut garde son titre ; un titre provisoire est remplacé par le vrai dès qu'il est lu.
+- Points à vérifier : nouvelle rubrique pour ces fiches provisoires, avec « Rendre l'annonce à #… » quand la pièce est sûre (remplissage dans les 48 heures avant la création, même prix). L'annonce passe à la vraie fiche (qui garde son achat), la fiche provisoire (ni achat, ni vente, ni coût) est supprimée. Elles ne sont plus comptées dans « Fiches sans coût d'achat ».
+- Contrôle des annonces : boutons « Ouvrir · Fiche · N'y est plus » sur une ligne.
+
+Tests : 305 unitaires (dont 2 sur ces cas).

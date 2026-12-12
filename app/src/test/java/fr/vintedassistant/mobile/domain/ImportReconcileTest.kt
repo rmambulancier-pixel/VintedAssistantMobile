@@ -92,4 +92,39 @@ class MisattributedSaleTest {
         val sales = listOf(ImportReconcile.SaleRef(35, 3, ange, now - 60 * day))
         assertNull(ImportReconcile.misattributedSale(fiches[1], sales, fiches, setOf(10741442704), now))
     }
+
+    // ---------- Annonce au titre illisible (11 décembre, collier chapelet) ----------
+
+    private val chapelet = "Collier Chapelet Rosaire Acier Inoxydable 304 Doré"
+    private fun piece(id: Long, itemId: Long?, price: Long = 1000, status: ArticleStatus = ONLINE) =
+        Fiche(id, chapelet, itemId, status, hasPurchase = true, hasSale = false, costCents = 203, createdAt = id, priceCents = price)
+
+    @Test
+    fun unreadTitleGoesToTheFicheJustFilledOrASiblingPiece() {
+        val unread = ListingCheck.UNREAD_TITLE + "11179926174"
+        // Fiche remplie encore sans annonce : elle prend l'annonce.
+        assertEquals(107L, ImportReconcile.match(11179926174, unread, false, listOf(piece(107, null), piece(108, null)), null, emptySet(), 1000, listOf(107)))
+        // Fiche remplie déjà reliée (publiée deux fois) : une autre pièce du même bijou sans annonce.
+        assertEquals(108L, ImportReconcile.match(11179926174, unread, false, listOf(piece(107, 11179900000), piece(108, null)), null, emptySet(), 1000, listOf(107)))
+        // Prix différent, ou titre lisible et différent, ou aucun remplissage : rien de sûr, nouvelle fiche.
+        assertNull(ImportReconcile.match(11179926174, unread, false, listOf(piece(107, null, price = 1500)), null, emptySet(), 1000, listOf(107)))
+        assertNull(ImportReconcile.match(11179926174, "Bague", false, listOf(piece(107, null)), null, emptySet(), 1000, listOf(107)))
+        assertNull(ImportReconcile.match(11179926174, unread, false, listOf(piece(107, null)), null, emptySet(), 1000, emptyList()))
+        // Annonce vendue : jamais par ce chemin.
+        assertNull(ImportReconcile.match(11179926174, unread, true, listOf(piece(107, null)), null, emptySet(), 1000, listOf(107)))
+    }
+
+    @Test
+    fun existingPlaceholderFindsItsPieceOnlyFromFillsJustBefore() {
+        val day = 24L * 3600 * 1000
+        val created = 100 * day
+        val p = Fiche(111, ListingCheck.UNREAD_TITLE + "11179926174", 11179926174, ONLINE, false, false, 0, created, priceCents = 1000)
+        val fiches = listOf(p, piece(107, 11179900000), piece(108, null), piece(109, null, status = ArticleStatus.SOLD))
+        assertEquals(108L, ImportReconcile.placeholderTarget(p, fiches, listOf(107L to created - 60_000)))
+        // Remplissage trop ancien ou postérieur : rien.
+        assertNull(ImportReconcile.placeholderTarget(p, fiches, listOf(107L to created - 3 * day)))
+        assertNull(ImportReconcile.placeholderTarget(p, fiches, listOf(107L to created + 60_000)))
+        // Fiche avec un coût ou un achat : ce n'est pas une fiche provisoire.
+        assertNull(ImportReconcile.placeholderTarget(p.copy(costCents = 100), fiches, listOf(107L to created - 60_000)))
+    }
 }

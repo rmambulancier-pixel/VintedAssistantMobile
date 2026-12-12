@@ -72,8 +72,44 @@ class VintedImports internal constructor(
             ImportReconcile.Fiche(
                 it.id, it.title, VintedLinks.itemId(it.vintedUrl), ArticleStatus.fromLabel(it.status),
                 hasPurchase = it.purchaseItemId != null, hasSale = it.id in withSale, costCents = it.costCents, createdAt = it.createdAt,
+                priceCents = it.priceCents,
             )
         }
+    }
+
+    /** Fiches de l'import au titre illisible, avec la fiche à qui revient leur annonce quand elle est sûre. */
+    suspend fun placeholders(hints: List<Pair<Long, Long>>): List<Pair<Long, Long?>> {
+        val fiches = reconcileFiches()
+        return fiches.filter { ImportReconcile.unread(it.title) && it.importedOnly }.map { it.id to ImportReconcile.placeholderTarget(it, fiches, hints) }
+    }
+
+    /**
+     * L'annonce Vinted de la fiche provisoire [placeholderId] passe à [targetId] (en ligne s'il était brouillon), puis la
+     * fiche provisoire est supprimée. Refusé si elle a un achat, une vente ou un coût, ou si la cible a déjà une annonce.
+     */
+    suspend fun mergePlaceholder(placeholderId: Long, targetId: Long): Boolean {
+        val ok = db.withTransaction {
+            val p = articleDao.getById(placeholderId) ?: return@withTransaction false
+            val t = articleDao.getById(targetId) ?: return@withTransaction false
+            val pf = reconcileFiches().firstOrNull { it.id == placeholderId } ?: return@withTransaction false
+            if (!ImportReconcile.unread(p.title) || !pf.importedOnly || t.vintedUrl.isNotBlank() || p.vintedUrl.isBlank()) return@withTransaction false
+            val st = ArticleStatus.fromLabel(t.status)
+            if (!st.inStock) return@withTransaction false
+            articleDao.update(
+                t.copy(
+                    vintedUrl = p.vintedUrl,
+                    status = (if (st == ArticleStatus.DRAFT) ArticleStatus.ONLINE else st).label,
+                    firstPublishedAt = t.firstPublishedAt ?: p.firstPublishedAt ?: clock(),
+                    favoritesCount = p.favoritesCount ?: t.favoritesCount,
+                    viewsCount = p.viewsCount ?: t.viewsCount,
+                    updatedAt = clock(),
+                ),
+            )
+            articleDao.update(p.copy(vintedUrl = "", updatedAt = clock()))
+            true
+        }
+        if (ok) deleteArticle(placeholderId)
+        return ok
     }
 
     data class ReconcileResult(val merged: Int, val removed: Int, val markedSold: Int, val skipItemIds: Set<Long>)
@@ -134,10 +170,12 @@ class VintedImports internal constructor(
         taken: MutableSet<Long>? = null,
         createSold: Boolean = true,
         soldScan: Set<Long>? = null,
+        /** Fiches remplies récemment dans Vinted intégré, la plus récente d'abord (voir [ImportReconcile.match]). */
+        hints: List<Long> = emptyList(),
     ): UpsertResult = db.withTransaction {
         val now = clock()
         val all = articleDao.getAll()
-        val matchId = ImportReconcile.match(listing.itemId, listing.title, sold, reconcileFiches(), scan, taken.orEmpty())
+        val matchId = ImportReconcile.match(listing.itemId, listing.title, sold, reconcileFiches(), scan, taken.orEmpty(), listing.priceCents, hints)
         val existing = matchId?.let { id -> all.firstOrNull { it.id == id } }
         existing?.let { taken?.add(it.id) }
         val (cleanDescription, foundKeywords) = ListingTemplates.splitKeywords(listing.description)
@@ -178,6 +216,9 @@ class VintedImports internal constructor(
         val newPrice = listing.priceCents ?: existing.priceCents
         articleDao.update(
             existing.copy(
+                // Fiche reliée par défaut de titre lisible : elle garde le sien ; un titre provisoire est remplacé.
+                title = if (ImportReconcile.unread(existing.title) && !ImportReconcile.unread(listing.title))
+                    listing.title.take(fr.vintedassistant.mobile.domain.Article.TITLE_MAX_LENGTH) else existing.title,
                 priceCents = newPrice,
                 floorPriceCents = existing.floorPriceCents?.takeIf { it <= newPrice },
                 status = newStatus.label,
