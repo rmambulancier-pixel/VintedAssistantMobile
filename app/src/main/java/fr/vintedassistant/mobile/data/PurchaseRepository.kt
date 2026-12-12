@@ -16,10 +16,14 @@ import fr.vintedassistant.mobile.domain.LandedCost
 import fr.vintedassistant.mobile.domain.PurchaseItem
 import fr.vintedassistant.mobile.domain.PurchaseLine
 import fr.vintedassistant.mobile.domain.PurchaseOrder
+import fr.vintedassistant.mobile.domain.StockJournal
+import fr.vintedassistant.mobile.domain.StockJournal.Kind
 import fr.vintedassistant.mobile.domain.StockLedger
+import fr.vintedassistant.mobile.data.local.toEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** Achats fournisseur : commandes, coût de revient, rattachement aux fiches. */
 class PurchaseRepository(
@@ -31,6 +35,10 @@ class PurchaseRepository(
     private val articleDao = db.articleDao()
     private val saleDao = db.saleDao()
     private val photoDao = db.photoDao()
+    private val journalDao = db.stockActionDao()
+
+    /** Dernières corrections de stock, de la plus récente à la plus ancienne. */
+    val journal: Flow<List<StockJournal.Action>> = journalDao.observeRecent().map { l -> l.map { it.toDomain() } }
 
     val orders: Flow<List<PurchaseOrder>> =
         combine(dao.observeOrders(), dao.observeItems(), articleDao.observePurchaseLinks()) { orders, items, links ->
@@ -170,10 +178,82 @@ class PurchaseRepository(
     suspend fun link(articleId: Long, itemId: Long) = db.withTransaction {
         val item = dao.getItem(itemId) ?: return@withTransaction
         val article = articleDao.getById(articleId) ?: return@withTransaction
-        val moved = article.purchaseItemId != null && article.purchaseItemId != itemId
-        articleDao.update(article.copy(costCents = item.landedUnitCents, purchaseItemId = itemId, updatedAt = clock()))
-        if (moved && article.status == ArticleStatus.SOLD.label) saleDao.syncCost(articleId, item.landedUnitCents)
-        else saleDao.syncCostForImported(articleId, item.landedUnitCents)
+        applyLink(article, item)
+        record(Kind.LINK, "Fiche n° $articleId rattachée à « ${item.name.take(60)} »", articleId = articleId,
+            link = article.purchaseItemId to itemId, costBefore = article.costCents)
+    }
+
+    private suspend fun applyLink(article: ArticleEntity, item: PurchaseItemEntity) {
+        val moved = article.purchaseItemId != null && article.purchaseItemId != item.id
+        articleDao.update(article.copy(costCents = item.landedUnitCents, purchaseItemId = item.id, updatedAt = clock()))
+        if (moved && article.status == ArticleStatus.SOLD.label) saleDao.syncCost(article.id, item.landedUnitCents)
+        else saleDao.syncCostForImported(article.id, item.landedUnitCents)
+    }
+
+    /** Inscrit une action au journal (rien si elle ne change rien). */
+    private suspend fun record(
+        kind: Kind, text: String, itemId: Long? = null, articleId: Long? = null, missing: Pair<Int, Int>? = null,
+        status: Pair<String, String>? = null, link: Pair<Long?, Long?>? = null, costBefore: Long? = null,
+    ) {
+        val a = StockJournal.Action(
+            0, kind, text, clock(), itemId, articleId, missing?.first, missing?.second, status?.first, status?.second,
+            linkChanged = link != null, linkBefore = link?.first, linkAfter = link?.second, costBefore = costBefore,
+        )
+        if (a.changesSomething) journalDao.insert(a.toEntity())
+    }
+
+    /**
+     * Annule une action du journal si l'état qu'elle a laissé n'a pas bougé depuis ; sinon lève une erreur qui
+     * explique pourquoi. La fiche revient d'abord (statut, ligne d'achat), puis les pièces manquantes.
+     */
+    suspend fun undo(actionId: Long) = db.withTransaction {
+        val a = journalDao.getById(actionId)?.toDomain() ?: throw IllegalStateException("Action introuvable.")
+        val item = a.itemId?.let { dao.getItem(it) }
+        val article = a.articleId?.let { articleDao.getById(it) }
+        val back = a.linkBefore?.let { dao.getItem(it) }
+        StockJournal.undoBlocker(a, StockJournal.Current(item != null, item?.missing, article != null, article?.status, article?.purchaseItemId, back != null))
+            ?.let { throw IllegalStateException(it) }
+        if (article != null && (a.touchesStatus || a.linkChanged)) {
+            var x = article
+            if (a.touchesStatus) x = x.copy(status = a.statusBefore!!, updatedAt = clock())
+            if (a.linkChanged && back != null) applyLink(x, back)
+            else {
+                if (a.linkChanged) x = x.copy(purchaseItemId = null, costCents = a.costBefore ?: x.costCents)
+                articleDao.update(x)
+                if (a.linkChanged) saleDao.syncCostForImported(x.id, x.costCents)
+            }
+        }
+        if (item != null && a.touchesMissing) applyMissing(item.id, a.missingBefore!!)
+        journalDao.markUndone(a.id, clock())
+    }
+
+    /**
+     * Pièce signalée manquante finalement reçue (Coffre#21, cas 1), en une seule action annulable : la ligne perd
+     * une pièce manquante (port réparti à nouveau) et, si [articleId] est donné, la fiche créée pour cette pièce
+     * est rattachée à la ligne et prend son coût de revient. Refuse de créer un doublon ([StockJournal.receiveBlocker]).
+     */
+    suspend fun pieceReceivedAfterAll(itemId: Long, articleId: Long?) = db.withTransaction {
+        val item = dao.getItem(itemId) ?: throw IllegalStateException("Produit introuvable")
+        val article = articleId?.let { articleDao.getById(it) ?: throw IllegalStateException("Fiche introuvable") }
+        if (article == null) {
+            check(item.missing > 0) { "Aucune pièce manquante sur cette ligne." }
+        } else {
+            val current = article.purchaseItemId?.let { dao.getItem(it) }
+            StockJournal.receiveBlocker(
+                item.missing, ArticleStatus.fromLabel(article.status).inStock, current?.id, itemId,
+                linkedOnCurrent = current?.let { articleDao.linkedToPurchase(it.id).size } ?: 0,
+                deliveredOnCurrent = current?.let { it.quantity - it.missing } ?: 0,
+            )?.let { throw IllegalStateException(it) }
+        }
+        applyMissing(itemId, item.missing - 1)
+        // Relues après la nouvelle répartition du port : la fiche prend le coût à jour de la ligne.
+        if (article != null) dao.getItem(itemId)?.let { applyLink(articleDao.getById(article.id) ?: article, it) }
+        record(
+            Kind.RECEIVED,
+            "« ${item.name.take(60)} » finalement reçue" + (article?.let { ", fiche n° ${it.id} rattachée" } ?: ""),
+            itemId = itemId, articleId = article?.id, missing = item.missing to item.missing - 1,
+            link = article?.let { it.purchaseItemId to itemId }, costBefore = article?.costCents,
+        )
     }
 
     /** Échange les lignes d'achat de deux fiches (coloris inversés) ; chacune prend le coût de sa nouvelle ligne. */
@@ -234,13 +314,20 @@ class PurchaseRepository(
      * et les frais de port de la commande sont répartis à nouveau sur les pièces reçues ; le coût des fiches
      * encore en stock suit. Les ventes passées gardent leur coût.
      */
-    suspend fun setMissing(itemId: Long, missing: Int) = db.withTransaction {
+    suspend fun setMissing(itemId: Long, missing: Int, kind: Kind = Kind.MISSING) = db.withTransaction {
+        val before = dao.getItem(itemId) ?: throw IllegalStateException("Produit introuvable")
+        applyMissing(itemId, missing)
+        val after = dao.getItem(itemId)?.missing ?: return@withTransaction
+        record(kind, "« ${before.name.take(60)} » : ${before.missing} → $after manquante(s)", itemId = itemId, missing = before.missing to after)
+    }
+
+    private suspend fun applyMissing(itemId: Long, missing: Int) {
         val item = dao.getItem(itemId) ?: throw IllegalStateException("Produit introuvable")
         val linked = articleDao.linkedToPurchase(itemId).size
         val value = missing.coerceIn(0, item.quantity)
         check(item.quantity - value >= linked) { "Des fiches sont rattachées à ces pièces : détache-les d'abord." }
         dao.updateItem(item.copy(missing = value))
-        val order = dao.getOrder(item.orderId) ?: return@withTransaction
+        val order = dao.getOrder(item.orderId) ?: return
         val items = dao.itemsOf(order.id).sortedBy { it.id }
         val landed = allocateDelivered(items.map { Triple(it.unitPriceCents, it.quantity, it.missing) }, order.shippingCents + order.feesCents)
         val now = clock()
@@ -260,12 +347,14 @@ class PurchaseRepository(
     suspend fun applyShortfall(s: fr.vintedassistant.mobile.domain.Inventory.Shortfall) {
         s.missing.forEach { (itemId, k) ->
             val item = dao.getItem(itemId) ?: return@forEach
-            setMissing(itemId, item.missing + k)
+            setMissing(itemId, item.missing + k, Kind.SHORTFALL)
         }
-        val now = clock()
-        s.withdrawDrafts.forEach { a ->
-            articleDao.getById(a.id)?.let { articleDao.update(it.copy(status = ArticleStatus.WITHDRAWN.label, updatedAt = now)) }
-        }
+        s.withdrawDrafts.forEach { a -> articleDao.getById(a.id)?.let { setStatus(it, ArticleStatus.WITHDRAWN, Kind.SHORTFALL) } }
+    }
+
+    private suspend fun setStatus(a: ArticleEntity, status: ArticleStatus, kind: Kind) = db.withTransaction {
+        articleDao.update(a.copy(status = status.label, updatedAt = clock()))
+        record(kind, "Fiche n° ${a.id} « ${a.title.take(50)} » : ${a.status} → ${status.label}", articleId = a.id, status = a.status to status.label)
     }
 
     /**
@@ -311,30 +400,34 @@ class PurchaseRepository(
     suspend fun pieceAbsent(itemId: Long, articleId: Long?) {
         if (articleId == null) {
             val item = dao.getItem(itemId) ?: return
-            setMissing(itemId, item.missing + 1)
+            setMissing(itemId, item.missing + 1, Kind.ABSENT)
         } else {
             val a = articleDao.getById(articleId) ?: return
             check(ArticleStatus.fromLabel(a.status).inStock) { "Fiche plus en stock" }
-            articleDao.update(a.copy(status = ArticleStatus.WITHDRAWN.label, updatedAt = clock()))
+            setStatus(a, ArticleStatus.WITHDRAWN, Kind.ABSENT)
         }
     }
 
     /** Pièce manquante retrouvée : elle revient en main, sans annonce. */
     suspend fun pieceFound(itemId: Long) {
         val item = dao.getItem(itemId) ?: return
-        if (item.missing > 0) setMissing(itemId, item.missing - 1)
+        if (item.missing > 0) setMissing(itemId, item.missing - 1, Kind.FOUND)
     }
 
     /** Fiche retirée remise en stock, en brouillon. */
     suspend fun restoreWithdrawn(articleId: Long) {
         val a = articleDao.getById(articleId) ?: return
-        if (a.status == ArticleStatus.WITHDRAWN.label) articleDao.update(a.copy(status = ArticleStatus.DRAFT.label, updatedAt = clock()))
+        if (a.status == ArticleStatus.WITHDRAWN.label) setStatus(a, ArticleStatus.DRAFT, Kind.RESTORED)
     }
 
     /** Détache l'article ; son coût d'achat est conservé (modifiable à la main). */
     suspend fun unlink(articleId: Long) {
         val article = articleDao.getById(articleId) ?: return
-        articleDao.update(article.copy(purchaseItemId = null, updatedAt = clock()))
+        db.withTransaction {
+            articleDao.update(article.copy(purchaseItemId = null, updatedAt = clock()))
+            record(Kind.UNLINK, "Fiche n° $articleId détachée de sa ligne d'achat", articleId = articleId,
+                link = article.purchaseItemId to null, costBefore = article.costCents)
+        }
     }
 
     suspend fun linkedArticles(itemId: Long): List<Article> = articleDao.linkedToPurchase(itemId).map { it.toDomain() }
