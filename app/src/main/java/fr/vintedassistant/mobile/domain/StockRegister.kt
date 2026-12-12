@@ -43,7 +43,7 @@ object StockRegister {
         val extra: Boolean = false,
     )
 
-    enum class IssueKind { EXTRA_LISTING, SOLD_WITHOUT_SALE, SALE_NOT_SOLD, ORPHAN_SALE, SUSPICIOUS_LINE }
+    enum class IssueKind { EXTRA_LISTING, SOLD_WITHOUT_SALE, SALE_NOT_SOLD, ORPHAN_SALE, SUSPICIOUS_LINE, SOLD_TWIN }
 
     data class Issue(
         val kind: IssueKind,
@@ -103,6 +103,16 @@ object StockRegister {
                 issues += Issue(
                     IssueKind.EXTRA_LISTING,
                     "$over fiche(s) de plus que de pièces reçues dans la commande du ${dateText(lot.orderedAt)} : une fiche est rattachée au mauvais achat ou en double.",
+                    itemId = lot.itemId,
+                )
+            }
+            if (lot.received && lot.toCheck > 0) {
+                val twin = lot.soldTwinLabel.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+                issues += Issue(
+                    IssueKind.SOLD_TWIN,
+                    "${lot.toCheck} pièce(s) sans fiche de la commande du ${dateText(lot.orderedAt)} peut-être déjà vendue(s) : " +
+                        "même bijou, même prix qu'une ligne de la même commande dont la pièce est vendue$twin. " +
+                        "Vérifie le sachet avant toute mise en vente.",
                     itemId = lot.itemId,
                 )
             }

@@ -26,9 +26,21 @@ data class StockLot(
     /** Page du produit chez le fournisseur. */
     val productUrl: String = "",
     val imageUrl: String = "",
+    /**
+     * Ligne jumelle déjà vendue : même commande, même bijou (nom sans la variante), même prix, toutes ses pièces
+     * ont une fiche et l'une est vendue, alors que ce lot n'a aucune fiche. Ses pièces libres sont peut-être la
+     * pièce vendue lue deux fois (code étiquette différent) : à vérifier avant toute mise en vente.
+     */
+    val soldTwinId: Long? = null,
+    /** Variante ou code étiquette de la ligne jumelle, pour la reconnaître. */
+    val soldTwinLabel: String = "",
 ) {
     /** Pièces de ce lot qui n'ont encore aucune fiche. */
     val remaining: Int get() = (quantity - linkedCount).coerceAtLeast(0)
+    /** Pièces sans fiche à vérifier (voir [soldTwinId]) : ni proposées à la vente, ni comptées « sans fiche ». */
+    val toCheck: Int get() = if (soldTwinId != null) remaining else 0
+    /** Pièces sans fiche sûres : prêtes à recevoir une fiche. */
+    val free: Int get() = remaining - toCheck
 }
 
 /**
@@ -46,7 +58,9 @@ data class StockProduct(
 ) {
     val bought: Int get() = lots.sumOf { it.quantity }
     /** Pièces reçues, sans fiche : prêtes à être mises en vente. */
-    val notListed: Int get() = lots.filter { it.received }.sumOf { it.remaining }
+    val notListed: Int get() = lots.filter { it.received }.sumOf { it.free }
+    /** Pièces reçues sans fiche, peut-être déjà vendues sous une ligne jumelle : à vérifier. */
+    val toCheck: Int get() = lots.filter { it.received }.sumOf { it.toCheck }
     /** Pièces commandées, pas encore reçues. */
     val inTransit: Int get() = lots.filter { !it.received }.sumOf { it.remaining }
     val drafts: Int get() = articles.count { it.status == ArticleStatus.DRAFT }
@@ -58,7 +72,7 @@ data class StockProduct(
     val overLinked: Boolean get() = articles.size > bought
 
     /** Lot utilisé pour la prochaine fiche (le plus ancien qui a encore des pièces libres). */
-    val nextLot: StockLot? get() = lots.firstOrNull { it.received && it.remaining > 0 }
+    val nextLot: StockLot? get() = lots.firstOrNull { it.received && it.free > 0 }
 
     /** Vrai si le même bijou a été payé à des prix différents selon la commande. */
     val costVaries: Boolean get() = lots.map { it.landedUnitCents }.distinct().size > 1
@@ -75,6 +89,7 @@ data class StockOverview(
 ) {
     val bought: Int get() = products.sumOf { it.bought }
     val notListed: Int get() = products.sumOf { it.notListed }
+    val toCheck: Int get() = products.sumOf { it.toCheck }
     val drafts: Int get() = products.sumOf { it.drafts }
     val forSale: Int get() = products.sumOf { it.forSale }
     val sold: Int get() = products.sumOf { it.sold }
@@ -82,7 +97,7 @@ data class StockOverview(
     val inTransit: Int get() = products.sumOf { it.inTransit }
 
     /** Valeur d'achat des pièces reçues pas encore en vente. */
-    val notListedValueCents: Long get() = products.sumOf { p -> p.lots.filter { it.received }.sumOf { it.remaining * it.landedUnitCents } }
+    val notListedValueCents: Long get() = products.sumOf { p -> p.lots.filter { it.received }.sumOf { it.free * it.landedUnitCents } }
 
     /** Valeur d'achat des pièces en cours de livraison. */
     val inTransitValueCents: Long get() = products.sumOf { p -> p.lots.filter { !it.received }.sumOf { it.remaining * it.landedUnitCents } }
@@ -138,6 +153,7 @@ object StockLedger {
                 groups.getOrPut(productKey(item.name, item.imageUrl, item.sku)) { mutableListOf() } += order to item
             }
         }
+        val twins = soldTwins(orders, byItem)
         val products = groups.map { (key, entries) ->
             val lots = entries.map { (o, i) ->
                 StockLot(
@@ -146,6 +162,7 @@ object StockLedger {
                     quantity = i.delivered, linkedCount = byItem[i.id]?.size ?: 0,
                     received = o.received, deliveryEta = o.deliveryEta, missing = i.missing, sku = i.sku,
                     productUrl = i.productUrl, imageUrl = i.imageUrl,
+                    soldTwinId = twins[i.id]?.id, soldTwinLabel = twins[i.id]?.let(::twinLabel).orEmpty(),
                 )
             }
             val linked = entries.flatMap { (_, i) -> byItem[i.id].orEmpty() }
@@ -161,6 +178,34 @@ object StockLedger {
         }
         val unlinked = articles.filter { it.purchaseItemId == null || it.purchaseItemId !in knownItems }
         return StockOverview(products, unlinked)
+    }
+
+    /** Nom sans la variante finale entre parenthèses, normalisé. */
+    fun baseName(name: String): String = normalize(name.replace(VARIANT, ""))
+
+    private fun twinLabel(i: PurchaseItem): String = listOfNotNull(
+        VARIANT.find(i.name)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { "variante $it" },
+        i.sku.takeIf { it.isNotBlank() }?.let { "étiquette $it" },
+    ).joinToString(", ")
+
+    /**
+     * Lignes sans aucune fiche d'une commande reçue dont une ligne jumelle (même bijou sans la variante, même prix
+     * payé) a toutes ses pièces rattachées, dont au moins une vendue. Sur la version 1.54.0, une pièce vendue s'est
+     * ainsi retrouvée comptée une seconde fois « reçue sans fiche », sous un autre code étiquette. Clé : ligne à
+     * vérifier ; valeur : ligne jumelle vendue.
+     */
+    fun soldTwins(orders: List<PurchaseOrder>, byItem: Map<Long, List<Article>>): Map<Long, PurchaseItem> {
+        val out = HashMap<Long, PurchaseItem>()
+        orders.filter { it.received }.forEach { o ->
+            o.items.groupBy { baseName(it.name) to it.unitPriceCents }.values.filter { it.size > 1 }.forEach { g ->
+                val sold = g.sortedBy { it.id }.firstOrNull { i ->
+                    val linked = byItem[i.id].orEmpty()
+                    i.delivered > 0 && linked.size >= i.delivered && linked.any { it.status == ArticleStatus.SOLD }
+                } ?: return@forEach
+                g.filter { it.id != sold.id && it.delivered > 0 && byItem[it.id].isNullOrEmpty() }.forEach { out[it.id] = sold }
+            }
+        }
+        return out
     }
 
     /**
