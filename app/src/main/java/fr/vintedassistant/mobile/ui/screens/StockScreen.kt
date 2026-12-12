@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -341,6 +343,7 @@ fun StockScreen(
                 stock?.let { st -> fr.vintedassistant.mobile.domain.StockRegister.build(st, sales).count { it.issues.isNotEmpty() || !it.balanced } } ?: 0
             }
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LinkFixesCard()
                 StockTools(actions, toFix)
                 if (toFix > 0) {
                     androidx.compose.material3.Card(
@@ -1433,6 +1436,47 @@ private fun GroupCard(items: List<Article>, stock: StockOverview, dateFormat: Da
                     PieceMenu(a, product, actions)
                 }
             }
+        }
+    }
+}
+
+
+/** Rattachements d'achat corrigés sans intervention (photo identique ou IA), à voir et éventuellement annuler. */
+@Composable
+private fun LinkFixesCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val auditor = ctx.container().linkAuditor
+    val changes by auditor.changes.collectAsState()
+    val fresh = changes.filter { !it.seen }
+    if (fresh.isEmpty()) return
+    val scope = rememberCoroutineScope()
+    var note by remember { mutableStateOf<String?>(null) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                if (fresh.size == 1) "Rattachement d'achat corrigé" else "${fresh.size} rattachements d'achat corrigés",
+                style = MaterialTheme.typography.titleSmall,
+            )
+            fresh.forEach { c ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Fiche n° ${c.articleId} « ${c.title.take(48)} »", style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(
+                            "${c.fromLabel} → ${c.toLabel} (${c.how})" + if (c.undoneAt != null) " · annulé" else "",
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (c.undoneAt == null) TextButton(onClick = {
+                        scope.launch { note = if (auditor.undo(c)) "Remis comme avant." else "La fiche a changé depuis : rien n'a été touché." }
+                    }) { Text("Annuler") }
+                }
+            }
+            note?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+            TextButton(onClick = { auditor.markSeen() }, modifier = Modifier.align(Alignment.End)) { Text("C'est noté") }
         }
     }
 }

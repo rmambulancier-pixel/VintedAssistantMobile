@@ -1469,3 +1469,15 @@ Constaté sur le téléphone : le collier chapelet rempli deux fois dans Vinted 
 - Contrôle des annonces : boutons « Ouvrir · Fiche · N'y est plus » sur une ligne.
 
 Tests : 305 unitaires (dont 2 sur ces cas).
+
+## 1.56.0 (12 décembre 2026) : rattachements d'achat corrigés sans intervention
+
+Constaté : la fiche n° 2 (bracelet jonc grain de café) était rattachée à la variante 6 (NH57549748, maillons ovales) de la commande du 13 octobre au lieu de la variante 2 (NH55451057). Les quatre lignes portent le même nom chez le fournisseur ; seule la variante change. Mickaël ne veut pas corriger à la main.
+
+- `LinkAudit` : lignes « sœurs » (même commande, même nom sans la variante finale). Une fiche est examinée quand une sœur a une pièce libre (en premier) ou porte une autre fiche.
+- Score de chaque sœur pour la photo de la fiche : 100 si la photo est la photo du fournisseur (fiche créée depuis l'achat), sinon Gemini Nano sur le téléphone (`LinkMatcher` : les deux photos côte à côte, réponse 0 à 100).
+- Correction seulement si c'est net : meilleure sœur à 75 ou plus et 35 points au-dessus de la ligne actuelle, avec une pièce libre ; ou deux fiches qui veulent chacune la ligne de l'autre (inversion). Sinon rien.
+- Lancé une fois par jour, appli ouverte (Gemini Nano l'exige), 12 fiches au plus par passage ; une fiche vérifiée n'est pas reposée à l'IA tant que sa photo et son rattachement ne changent pas. Bouton dans Points à vérifier pour lancer tout de suite.
+- Chaque correction est notée (`rattachements.json`) et affichée en tête de Stock, avec « Annuler » (refusé si la fiche a changé depuis). Le coût de la fiche et de sa vente suit la nouvelle ligne (`PurchaseRepository.link`).
+
+Tests : 310 unitaires (`LinkAuditTest` reprend le cas du 13 octobre). Non vérifié : la qualité du jugement de Gemini Nano sur ces photos, à constater sur le téléphone.
