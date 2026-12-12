@@ -49,6 +49,12 @@ object Coherence {
         return metals to colors
     }
 
+    /**
+     * Finition comparable d'un texte (titre de fiche ou coloris de ligne) : métaux puis couleurs, triés
+     * (« Argent + Rose » et « bracelet rose argenté » donnent tous deux « argent rose »), vide si rien n'est dit.
+     */
+    fun finishOf(text: String): String = tones(text).let { (m, c) -> (m.sorted() + c.sorted()).joinToString(" ") }
+
     /** Le métal que dit un titre : « or » (doré, plaqué or) ou « argent », null s'il n'en dit aucun ou les deux. */
     fun metalOf(text: String): String? = tones(text).first.singleOrNull()
 
