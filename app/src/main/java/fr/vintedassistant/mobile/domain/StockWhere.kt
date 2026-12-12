@@ -46,11 +46,14 @@ object StockWhere {
         )
     }
 
-    /** Une ligne par commande qui a encore des pièces reçues sans fiche, de la plus ancienne à la plus récente. */
+    /**
+     * Une ligne par commande qui a encore des pièces reçues sans fiche, de la plus ancienne à la plus récente.
+     * Les pièces à vérifier ([StockLot.toCheck]) n'y sont pas : on ne propose pas de fiche pour une pièce peut-être vendue.
+     */
     data class FreeLot(val lot: StockLot, val pieces: Int)
 
     fun freeLots(product: StockProduct): List<FreeLot> =
-        product.lots.filter { it.received && it.remaining > 0 }.map { FreeLot(it, it.remaining) }
+        product.lots.filter { it.received && it.free > 0 }.map { FreeLot(it, it.free) }
 
     /** Achats de chaque pièce sans fiche, dans l'ordre où les fiches les prendront (une entrée par pièce). */
     fun freePieces(product: StockProduct): List<Long> =

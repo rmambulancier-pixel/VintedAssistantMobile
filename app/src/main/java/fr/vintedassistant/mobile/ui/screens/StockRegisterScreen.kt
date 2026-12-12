@@ -322,6 +322,20 @@ fun StockSheetScreen(
                                 style = MaterialTheme.typography.labelSmall,
                             )
                             IssueKind.SUSPICIOUS_LINE -> Text("Elle sera retirée au prochain démarrage si aucune fiche n'y est rattachée.", style = MaterialTheme.typography.labelSmall)
+                            IssueKind.SOLD_TWIN -> issue.itemId?.let { itemId ->
+                                Row {
+                                    TextButton(onClick = {
+                                        confirm = "Une pièce de cette ligne passe « jamais reçue ou perdue » : elle sort du stock. Réversible (« Retrouvée »)." to suspend {
+                                            purchases.pieceAbsent(itemId, null)
+                                        }
+                                    }) { Text("Je ne l'ai plus") }
+                                    TextButton(onClick = {
+                                        confirm = "Tu as bien cette pièce en main : une fiche brouillon est créée pour elle." to suspend {
+                                            onOpenArticle(purchases.createDraft(itemId))
+                                        }
+                                    }) { Text("Je l'ai : créer la fiche") }
+                                }
+                            }
                         }
                     }
                 }
