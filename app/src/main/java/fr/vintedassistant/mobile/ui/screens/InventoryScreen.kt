@@ -12,6 +12,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,7 +40,7 @@ import kotlinx.coroutines.launch
  * compté ; à la validation, les écarts sont corrigés (pièces manquantes, brouillons retirés) et le reste signalé.
  */
 @Composable
-fun InventoryScreen(stock: StockOverview?, sales: List<Sale>, modifier: Modifier, onDone: (String) -> Unit) {
+fun InventoryScreen(stock: StockOverview?, sales: List<Sale>, modifier: Modifier, onDone: (String) -> Unit, onGuided: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lines = remember(stock, sales) { stock?.let { Inventory.lines(it, sales) }.orEmpty() }
@@ -106,6 +107,11 @@ fun InventoryScreen(stock: StockOverview?, sales: List<Sale>, modifier: Modifier
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 8.dp),
             )
+        }
+        item {
+            OutlinedButton(onClick = onGuided, modifier = Modifier.fillMaxWidth()) {
+                Text("Inventaire guidé : modèle par modèle, par finition")
+            }
         }
         item {
             val total = lines.sumOf { counted[it.key] ?: it.expected }

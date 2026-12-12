@@ -80,6 +80,7 @@ private enum class Overlay(val title: String) {
     REGISTER("Registre du stock"), SHEET("Fiche stock"), GROWTH("Gagner plus"),
     WISHLIST("À acheter plus tard"), OPLA("Opla intégré"), EBAY_BULK("Mise en vente sur eBay"),
     BATCH("Préparation en lot"), OPTIMIZER("Optimiseur"), PLANNING("Planification"), MACROS("Macros photo"),
+    GUIDED("Inventaire guidé"),
 }
 
 /**
@@ -103,6 +104,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     // Fiche stock ouverte (clé du bijou) et écran d'où elle a été ouverte.
     var sheetKey by rememberSaveable { mutableStateOf("") }
     var sheetFromRegister by rememberSaveable { mutableStateOf(false) }
+    var sheetFromGuided by rememberSaveable { mutableStateOf(false) }
     var expressIds by rememberSaveable { mutableStateOf<ArrayList<Long>>(ArrayList()) }
     // Mise en vente groupée sur eBay : vide = tout le stock publiable, sinon ces fiches seulement.
     var ebayOnly by rememberSaveable { mutableStateOf<ArrayList<Long>>(ArrayList()) }
@@ -220,7 +222,9 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     fun close() {
         overlayIndex = when {
             overlay == Overlay.SUPPLIER -> Overlay.PURCHASES.ordinal
+            overlay == Overlay.SHEET && sheetFromGuided -> Overlay.GUIDED.ordinal
             overlay == Overlay.SHEET && sheetFromRegister -> Overlay.REGISTER.ordinal
+            overlay == Overlay.GUIDED -> Overlay.INVENTORY.ordinal
             else -> Overlay.NONE.ordinal
         }
     }
@@ -346,7 +350,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 stock = stock,
                 sales = sales.orEmpty(),
                 modifier = modifier,
-                onOpenSheet = { sheetKey = it; sheetFromRegister = true; overlayIndex = Overlay.SHEET.ordinal },
+                onOpenSheet = { sheetKey = it; sheetFromRegister = true; sheetFromGuided = false; overlayIndex = Overlay.SHEET.ordinal },
                 onOpenArticle = { openEditor(it) },
             )
             Overlay.SHEET -> fr.vintedassistant.mobile.ui.screens.StockSheetScreen(
@@ -362,6 +366,14 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 sales = sales.orEmpty(),
                 modifier = modifier,
                 onDone = { vm.show(it); close() },
+                onGuided = { overlayIndex = Overlay.GUIDED.ordinal },
+            )
+            Overlay.GUIDED -> fr.vintedassistant.mobile.ui.screens.GuidedInventoryScreen(
+                stock = stock,
+                sales = sales.orEmpty(),
+                modifier = modifier,
+                onOpenSheet = { sheetKey = it; sheetFromGuided = true; overlayIndex = Overlay.SHEET.ordinal },
+                onOpenArticle = { openEditor(it) },
             )
             Overlay.EXPRESS -> ExpressScreen(
                 ids = expressIds,
@@ -491,7 +503,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         markReceived = { orderId -> vm.setOrderReceived(orderId, true) },
                         inventory = { overlayIndex = Overlay.INVENTORY.ordinal },
                         register = { overlayIndex = Overlay.REGISTER.ordinal },
-                        openSheet = { key -> sheetKey = key; sheetFromRegister = false; overlayIndex = Overlay.SHEET.ordinal },
+                        openSheet = { key -> sheetKey = key; sheetFromRegister = false; sheetFromGuided = false; overlayIndex = Overlay.SHEET.ordinal },
                         expressAll = { vm.startExpress { ids -> expressIds = ArrayList(ids); overlayIndex = Overlay.EXPRESS.ordinal } },
                         addToEbay = { templateId, itemIds, sku -> vm.addFreePiecesToEbay(templateId, itemIds, sku) },
                         listingGone = vm::listingGone,
