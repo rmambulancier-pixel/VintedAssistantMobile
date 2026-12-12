@@ -15,8 +15,8 @@ android {
         applicationId = "fr.vintedassistant.mobile"
         minSdk = 26
         targetSdk = 37
-        versionCode = 135
-        versionName = "1.55.1"
+        versionCode = 136
+        versionName = "1.55.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Clé de débogage fixe, versionnée : chaque APK de test a la même signature et

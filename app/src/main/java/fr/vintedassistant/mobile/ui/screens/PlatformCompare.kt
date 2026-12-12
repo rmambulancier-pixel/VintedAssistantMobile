@@ -203,9 +203,10 @@ fun PlatformCompareDialog(
                             }
                         } else {
                             // Boutons sous le texte de l'annonce, pas sous la photo : ils se lisent avec elle.
+                            val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)
                             Row(Modifier.padding(start = 50.dp), horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { openListing(context, platform, e.url) }) { Text("Ouvrir", color = tint) }
-                                TextButton(onClick = { onDismiss(); actions.openArticle(e.articleIds.first()) }) { Text("Fiche") }
+                                TextButton(onClick = { openListing(context, platform, e.url) }, contentPadding = pad) { Text("Ouvrir", color = tint, maxLines = 1) }
+                                TextButton(onClick = { onDismiss(); actions.openArticle(e.articleIds.first()) }, contentPadding = pad) { Text("Fiche", maxLines = 1) }
                                 val review = byOffer[e.offerId]
                                 if (platform == SalePlatform.EBAY && review?.verdict == EbayCheck.Verdict.TOO_FEW) {
                                     TextButton(enabled = !busy, onClick = {
@@ -213,7 +214,7 @@ fun PlatformCompareDialog(
                                         actions.alignEbay(e.offerId) { text, r -> report = text; reviews = r; busy = false }
                                     }) { Text("Aligner (${e.pieces})") }
                                 }
-                                TextButton(onClick = { confirm = e.key }) { Text("N'y est plus", color = MaterialTheme.colorScheme.error) }
+                                TextButton(onClick = { confirm = e.key }, contentPadding = pad) { Text("N'y est plus", color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false) }
                             }
                         }
                     }

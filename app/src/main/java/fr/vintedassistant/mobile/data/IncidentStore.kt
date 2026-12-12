@@ -41,6 +41,15 @@ class IncidentStore(private val context: Context) {
     } catch (e: Exception) { emptyList() }
 
     /** Note un événement. Ne lève jamais d'erreur : le journal ne doit pas gêner la mise en vente. */
+    /** Remplissages réussis de Vinted intégré depuis [sinceMs] : (fiche, date), le plus récent d'abord. */
+    fun fills(sinceMs: Long, now: Long = System.currentTimeMillis()): List<Pair<Long, Long>> =
+        readAll().filter { it.kind == IncidentLog.Kind.FILL && it.ok && now - it.at in 0..sinceMs }
+            .sortedByDescending { it.at }
+            .mapNotNull { e -> runCatching { org.json.JSONObject(e.data).getJSONObject("article").getLong("id") to e.at }.getOrNull() }
+
+    /** Fiches remplies dans Vinted intégré depuis [sinceMs], la plus récente d'abord. */
+    fun recentFills(sinceMs: Long, now: Long = System.currentTimeMillis()): List<Long> = fills(sinceMs, now).map { it.first }.distinct()
+
     fun add(entry: IncidentLog.Entry) {
         scope.launch {
             lock.withLock {

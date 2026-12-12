@@ -390,6 +390,7 @@ private fun FindingsDialog(
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
+            if (f.title == DataAudit.PLACEHOLDER) PlaceholderFix(f, onOpenArticle)
             if (f.title.startsWith("Ventes sans fiche")) {
                 OutlinedButton(onClick = onOpenSales, modifier = Modifier.fillMaxWidth()) { Text("Corriger dans Ventes : « Rattacher à un achat »") }
             }
@@ -401,4 +402,44 @@ private fun FindingsDialog(
             }
         }
     }
+}
+
+
+/**
+ * Fiche créée par l'import pour une annonce dont le titre n'a pas pu être lu, souvent la nouvelle annonce d'une fiche
+ * remplie juste avant dans Vinted intégré : on propose de lui rendre l'annonce, puis de supprimer la fiche en trop.
+ */
+@Composable
+private fun PlaceholderFix(f: DataAudit.Finding, onOpenArticle: (Long) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tick by remember { mutableStateOf(0) }
+    var done by remember { mutableStateOf<String?>(null) }
+    val repo = ctx.container().articleRepository
+    val pairs by androidx.compose.runtime.produceState(emptyList<Triple<Long, Long, String>>(), f, tick) {
+        val hints = ctx.container().incidents.fills(60L * 24 * 3600 * 1000)
+        val all = repo.getAllArticles().associateBy { it.id }
+        value = repo.vintedImports.placeholders(hints).mapNotNull { (p, t) -> t?.let { Triple(p, it, all[it]?.title.orEmpty()) } }
+    }
+    pairs.forEach { (p, t, title) ->
+        Text(
+            "#$p est très probablement l'annonce de la fiche #$t « ${title.take(50)} », remplie dans Vinted intégré au même prix.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                scope.launch {
+                    done = if (repo.vintedImports.mergePlaceholder(p, t)) "Annonce rendue à #$t, fiche #$p supprimée." else "Fusion refusée : une des fiches a changé."
+                    tick++
+                }
+            }) { Text("Rendre l'annonce à #$t") }
+            TextButton(onClick = { onOpenArticle(t) }) { Text("Voir #$t") }
+        }
+    }
+    Text(
+        if (pairs.isEmpty()) "Ouvre la fiche pour la compléter, ou rattache-la à son achat dans Stock."
+        else "La fiche en trop n'a ni achat, ni vente, ni coût : elle est supprimée, la fiche publiée garde son achat et prend l'annonce.",
+        style = MaterialTheme.typography.labelSmall,
+    )
+    done?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
 }
