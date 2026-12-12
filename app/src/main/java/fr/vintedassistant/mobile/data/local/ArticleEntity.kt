@@ -15,7 +15,7 @@ import fr.vintedassistant.mobile.domain.ShippingStatus
  * la migration automatique 1 → 2 conserve toutes les lignes existantes.
  */
 
-@Entity(tableName = "articles")
+@Entity(tableName = "articles", indices = [Index("model_id")])
 data class ArticleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
@@ -43,6 +43,9 @@ data class ArticleEntity(
     // --- v6 ---
     /** Produit acheté (module Achats) dont vient cet article ; fixe son coût d'achat. */
     @ColumnInfo(name = "purchase_item_id") val purchaseItemId: Long? = null,
+    // --- v17 ---
+    /** Modèle parent validé par l'utilisateur ([ModelEntity]) ; null tant que rien n'est rattaché. */
+    @ColumnInfo(name = "model_id") val modelId: Long? = null,
 )
 
 @Entity(
@@ -214,6 +217,7 @@ fun ArticleEntity.toDomain(photos: List<String> = emptyList()) = Article(
     favoritesCount = favoritesCount,
     viewsCount = viewsCount,
     purchaseItemId = purchaseItemId,
+    modelId = modelId,
 )
 
 fun SaleEntity.toDomain() = Sale(

@@ -125,6 +125,8 @@ fun SettingsScreen(
     var hour by rememberSaveable { mutableStateOf(settings.reminderHour.toString()) }
     var stagnant by rememberSaveable { mutableStateOf(settings.stagnantDays.toString()) }
     var drop by rememberSaveable { mutableStateOf(settings.priceDropPercent.toString()) }
+    val platforms = fr.vintedassistant.mobile.domain.MultiListing.PLATFORMS
+    var markups by rememberSaveable { mutableStateOf(platforms.map { (settings.markups[it] ?: 0).toString() }) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -205,6 +207,17 @@ fun SettingsScreen(
             Field("Baisse suggérée (%)", drop, { drop = it }, Modifier.weight(1f), number = true)
         }
 
+        SectionTitle("Majoration par plateforme (%)")
+        Text(
+            "Prix d'annonce d'un modèle validé = prix de référence + majoration, arrondi à l'euro supérieur. 0 % par défaut.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            platforms.forEachIndexed { i, p ->
+                Field(p.label, markups[i], { v -> markups = markups.toMutableList().also { it[i] = v } }, Modifier.weight(1f), number = true)
+            }
+        }
+
         SectionTitle("Rappel quotidien")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Me rappeler les annonces à republier", Modifier.weight(1f))
@@ -232,8 +245,9 @@ fun SettingsScreen(
             onClick = {
                 val parsedRate = Finance.parseRatePercent(rate)
                 val values = listOf(minAge, maxDay, hour, stagnant, drop).map { it.trim().toIntOrNull() }
-                if (parsedRate == null || values.any { it == null }) {
-                    error = "Vérifie les valeurs : nombres entiers, taux entre 0 et 100."
+                val parsedMarkups = markups.map { it.trim().ifEmpty { "0" }.toIntOrNull()?.takeIf { v -> v in 0..fr.vintedassistant.mobile.domain.ParentModels.MAX_MARKUP } }
+                if (parsedRate == null || values.any { it == null } || parsedMarkups.any { it == null }) {
+                    error = "Vérifie les valeurs : nombres entiers, taux entre 0 et 100, majorations entre 0 et ${fr.vintedassistant.mobile.domain.ParentModels.MAX_MARKUP}."
                 } else {
                     error = null
                     onUpdate {
@@ -244,6 +258,7 @@ fun SettingsScreen(
                             reminderHour = values[2]!!,
                             stagnantDays = values[3]!!,
                             priceDropPercent = values[4]!!,
+                            platformMarkups = fr.vintedassistant.mobile.domain.ParentModels.formatMarkups(platforms.zip(parsedMarkups.map { m -> m!! }).toMap()),
                         )
                     }
                     onMessage("Réglages enregistrés.")

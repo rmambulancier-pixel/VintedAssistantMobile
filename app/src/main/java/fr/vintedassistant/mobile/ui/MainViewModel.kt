@@ -67,6 +67,16 @@ class MainViewModel(
     val sales: StateFlow<List<Sale>?> =
         repository.sales.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val parentModels: StateFlow<List<fr.vintedassistant.mobile.domain.ParentModel>> =
+        repository.parentModels.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Regroupement validé par l'utilisateur (issue #5, étape 3) : modèle créé ou complété, exemplaires rattachés. */
+    fun validateModel(existingId: Long?, title: String, referencePriceCents: Long?, groupKey: String, articleIds: List<Long>) =
+        launchSafely("Validation du modèle impossible.") {
+            repository.validateModel(existingId, title, referencePriceCents, groupKey, articleIds)
+            _message.value = "Modèle « ${title.trim().take(40)} » validé : ${articleIds.size} exemplaire(s) rattaché(s)."
+        }
+
     val notices: StateFlow<List<VintedNotice>> =
         repository.notices.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

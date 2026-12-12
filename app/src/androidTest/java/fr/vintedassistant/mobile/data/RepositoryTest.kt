@@ -62,6 +62,30 @@ class RepositoryTest {
     }
 
     @Test
+    fun validatedModelAttachesPiecesWithoutTouchingThem() = runBlocking {
+        val a = repo.create(fields(price = 1500))
+        val b = repo.create(fields(price = 1700))
+        val c = repo.create(fields())
+        val before = repo.getArticle(a)!!
+        val id = repo.validateModel(null, " Bague test ", 1500, "titre:bague test", listOf(a, b))
+        val models = repo.parentModels.first()
+        assertEquals(1, models.size)
+        assertEquals("Bague test", models[0].title)
+        assertEquals(1500L, models[0].referencePriceCents)
+        assertEquals("Joli pull", models[0].description)
+        assertEquals(id, repo.getArticle(a)!!.modelId)
+        assertEquals(id, repo.getArticle(b)!!.modelId)
+        assertNull(repo.getArticle(c)!!.modelId)
+        // Seul le rattachement change : coût, prix, statut et dates restent ceux de l'exemplaire.
+        assertEquals(before.copy(modelId = id), repo.getArticle(a)!!.copy(photos = before.photos))
+        // Fusion : un autre exemplaire rejoint le modèle existant, sans doublon de modèle.
+        repo.validateModel(id, "Bague test", null, "autre", listOf(c))
+        assertEquals(1, repo.parentModels.first().size)
+        assertEquals(1500L, repo.parentModels.first()[0].referencePriceCents)
+        assertEquals(id, repo.getArticle(c)!!.modelId)
+    }
+
+    @Test
     fun createUpdateAndPriceJournal() = runBlocking {
         val id = repo.create(fields())
         repo.update(id, fields(price = 2000, floor = 1800))

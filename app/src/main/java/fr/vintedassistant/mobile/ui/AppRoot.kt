@@ -110,6 +110,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     val settings by vm.settings.collectAsStateWithLifecycle()
     val articles by vm.articles.collectAsStateWithLifecycle()
     val sales by vm.sales.collectAsStateWithLifecycle()
+    val parentModels by vm.parentModels.collectAsStateWithLifecycle()
     val dashboard by vm.dashboard.collectAsStateWithLifecycle()
     val plan by vm.republishPlan.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -458,6 +459,8 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     modifier = modifier,
                     sales = sales.orEmpty(),
                     issues = issues,
+                    parents = parentModels,
+                    markups = settings.markups,
                     actions = StockActions(
                         openArticle = ::openEditor,
                         openPurchases = { overlayIndex = Overlay.PURCHASES.ordinal },
@@ -487,6 +490,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         checkEbay = if (appContext.container().ebay.vault.connected) vm::checkEbayListings else null,
                         alignEbay = vm::alignEbay,
                         ebayReview = { appContext.container().ebay.lastReview },
+                        validateModel = vm::validateModel,
                     ),
                 )
                 Tab.REPUBLISH -> RepublishScreen(
