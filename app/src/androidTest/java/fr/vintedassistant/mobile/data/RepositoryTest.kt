@@ -774,11 +774,54 @@ class RepositoryTest {
         assertEquals(1, purchases.orders.first().single().items.single().missing)
         purchases.pieceFound(item.id)
         assertEquals(0, purchases.orders.first().single().items.single().missing)
+        // Les deux gestes sont au journal ; « Retrouvée » s'annule, puis « Absente ».
+        val journal = purchases.journal.first()
+        assertEquals(listOf(fr.vintedassistant.mobile.domain.StockJournal.Kind.FOUND, fr.vintedassistant.mobile.domain.StockJournal.Kind.ABSENT), journal.take(2).map { it.kind })
+        purchases.undo(journal[0].id)
+        assertEquals(1, purchases.orders.first().single().items.single().missing)
+        purchases.undo(journal[1].id)
+        assertEquals(0, purchases.orders.first().single().items.single().missing)
+        // Déjà annulée : refusée.
+        assertTrue(runCatching { purchases.undo(journal[1].id) }.isFailure)
         // Ligne fantôme « Items Total:7 » retirée, commande vide supprimée.
         purchases.saveOrder("Nihaojewelry", ParsedOrder("NH-F", null, listOf(ParsedOrderLine("Items Total:7", 1450, 1, "", "")),
             shippingCents = 0, feesCents = 0, totalCents = null, url = ""), downloadImages = false, received = true)
         assertEquals(1, purchases.removeSuspiciousLines())
         assertEquals(listOf("NH-R"), purchases.orders.first().map { it.orderRef })
+    }
+
+    /** Coffre#21, cas 1 : variante signalée manquante dont la pièce arrive, et dont la fiche existe déjà « en trop ». */
+    @Test
+    fun missingPieceReceivedAfterAllTakesExtraListingWithoutDuplicate() = runBlocking {
+        val purchases = PurchaseRepository(db, photoStore = null, clock = { now })
+        val order = ParsedOrder("NH-M", null, listOf(
+            ParsedOrderLine("Bague étoile (doré)", 300, 1, "", "", sku = "NH7"),
+            ParsedOrderLine("Bague étoile (argenté)", 300, 1, "", "", sku = "NH8"),
+        ), shippingCents = 200, feesCents = 0, totalCents = null, url = "")
+        purchases.saveOrder("Nihaojewelry", order, downloadImages = false, received = true)
+        val items = purchases.orders.first().single().items
+        val gold = items.first { it.sku == "NH7" }
+        val silver = items.first { it.sku == "NH8" }
+        val silverDraft = purchases.createDraft(silver.id, supplierPhoto = false)
+        purchases.setMissing(gold.id, 1)
+        // La fiche argentée est la pièce reçue de sa ligne : la prendre ferait un doublon.
+        assertTrue(runCatching { purchases.pieceReceivedAfterAll(gold.id, silverDraft) }.isFailure)
+        assertEquals(1, purchases.orders.first().single().items.first { it.sku == "NH7" }.missing)
+        // Fiche créée à part pour la pièce dorée, rattachée par erreur à la ligne argentée : fiche « en trop ».
+        val goldDraft = repo.create(fields().copy(title = "Bague étoile dorée", costCents = 999))
+        purchases.link(goldDraft, silver.id)
+        // La fiche en trop est reprise : plus de manquante, port réparti sur les deux pièces.
+        purchases.pieceReceivedAfterAll(gold.id, goldDraft)
+        val after = purchases.orders.first().single().items
+        assertEquals(0, after.first { it.sku == "NH7" }.missing)
+        assertEquals(gold.id, repo.getArticle(goldDraft)!!.purchaseItemId)
+        assertEquals(400L, repo.getArticle(goldDraft)!!.costCents)
+        assertEquals(400L, repo.getArticle(silverDraft)!!.costCents)
+        // Annulation : la fiche revient sur la ligne argentée, la pièce dorée redevient manquante.
+        purchases.undo(purchases.journal.first().first().id)
+        assertEquals(1, purchases.orders.first().single().items.first { it.sku == "NH7" }.missing)
+        assertEquals(silver.id, repo.getArticle(goldDraft)!!.purchaseItemId)
+        assertEquals(500L, repo.getArticle(silverDraft)!!.costCents)
     }
 
     /** 19 novembre : vente enregistrée sur la mauvaise fiche ; l'import la déplace au lieu d'en créer une seconde. */

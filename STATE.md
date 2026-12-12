@@ -1,11 +1,12 @@
 # STATE
 
 ## État actuel
-- Version 1.56.0 (versionCode 137) sur la branche `feat/stock-pro` (pull request, non fusionnée) ; `dev/reprise` en 1.54.0. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v16.
+- Version 1.57.0 (versionCode 138) sur la branche `claude/coffre-21-journal-stock` (pull request, non fusionnée) ; `dev/reprise` en 1.56.0. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v18.
 - Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.57.0 (Coffre#21, étape 1) : base v18 (table `stock_actions`, ajout seulement) : journal des corrections de stock (absente, retrouvée, manquantes, inventaire, rattachement, détachement, remise en stock), chacune annulable si rien n'a bougé depuis (Registre › Journal). Pièce manquante « Finalement reçue » en une action : sans fiche, ou en reprenant une fiche en trop ou sans achat, doublon refusé.
 - 1.56.0 : rattachements d'achat entre variantes d'un même produit vérifiés chaque jour (photo identique ou Gemini Nano) et corrigés seuls quand c'est net, avec annulation.
 - 1.55.2 : annonce Vinted au titre illisible reliée à la fiche remplie juste avant (ou à une pièce sœur) au lieu de créer « Annonce Vinted n° … » ; correction en un geste dans Points à vérifier.
 - 1.55.1 : Vinted intégré, choix de fiche sans doublons (pièces identiques en une ligne « ×N », pièce pas encore sur Vinted choisie d'office).

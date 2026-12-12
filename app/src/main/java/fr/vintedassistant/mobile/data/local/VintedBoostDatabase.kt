@@ -30,13 +30,14 @@ import androidx.room.RoomDatabase
  * - v15 (1.22.0) : eBay (identifiant d'offre et SKU des annonces).
  * - v16 (1.49.0) : état du cadencement des actions (HumanScheduler).
  * - v17 (1.55.0) : modèles parents (table models, articles.model_id), copie de la base avant migration.
+ * - v18 (1.57.0) : journal annulable des corrections de stock (table stock_actions).
  */
 @Database(
     entities = [
         ArticleEntity::class, PhotoEntity::class, SaleEntity::class, ListingEventEntity::class,
         VintedNotificationEntity::class, PurchaseOrderEntity::class, PurchaseItemEntity::class,
         WishEntity::class, SupplyEntity::class, PlatformListingEntity::class, SchedulerStateEntity::class,
-        ModelEntity::class,
+        ModelEntity::class, StockActionEntity::class,
     ],
     version = VintedBoostDatabase.VERSION,
     exportSchema = true,
@@ -64,6 +65,8 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 15, to = 16),
         // 17 : modèles parents (ajouts seulement : nouvelle table, colonne nullable, index).
         AutoMigration(from = 16, to = 17),
+        // 18 : journal du stock (ajout d'une table seulement).
+        AutoMigration(from = 17, to = 18),
     ],
 )
 abstract class VintedBoostDatabase : RoomDatabase() {
@@ -78,10 +81,11 @@ abstract class VintedBoostDatabase : RoomDatabase() {
     abstract fun platformListingDao(): PlatformListingDao
     abstract fun schedulerStateDao(): SchedulerStateDao
     abstract fun modelDao(): ModelDao
+    abstract fun stockActionDao(): StockActionDao
 
     companion object {
         const val FILE_NAME = "vinted_boost.db"
-        const val VERSION = 17
+        const val VERSION = 18
 
         fun create(context: Context, name: String? = FILE_NAME): VintedBoostDatabase {
             val builder = if (name == null) {

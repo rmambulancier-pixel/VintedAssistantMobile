@@ -105,6 +105,8 @@ fun StockRegisterScreen(stock: StockOverview?, sales: List<Sale>, modifier: Modi
     var scanInfo by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var pendingShot by rememberSaveable { mutableStateOf<String?>(null) }
+    var showJournal by rememberSaveable { mutableStateOf(false) }
+    if (showJournal) StockJournalDialog { showJournal = false }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val path = pendingShot
@@ -181,6 +183,7 @@ fun StockRegisterScreen(stock: StockOverview?, sales: List<Sale>, modifier: Modi
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val labels = listOf("Tous (${sheets.size})", "Chez moi", "En réassort", "À corriger")
                 items(labels.size) { i -> FilterChip(selected = filter == i, onClick = { filter = i }, label = { Text(labels[i]) }) }
+                item { FilterChip(selected = false, onClick = { showJournal = true }, label = { Text("Journal") }) }
             }
         }
         if (shown.isEmpty()) item { Text("Aucun bijou.", Modifier.padding(16.dp)) }
@@ -249,6 +252,31 @@ fun StockSheetScreen(
     }
     val purchases = context.container().purchaseRepository
     val byGroup = Group.entries.associateWith { sheet.count(it) }
+    var receiving by remember { mutableStateOf<Long?>(null) }
+    receiving?.let { itemId ->
+        // Fiches en stock de ce bijou : celles « en trop » d'abord, puis celles de la même commande.
+        val orderRef = sheet.pieces.firstOrNull { it.lot.itemId == itemId }?.lot?.orderRef
+        val candidates = sheet.pieces.filter { it.article != null && it.state.group == Group.IN_HAND }.distinctBy { it.article!!.id }
+            .sortedWith(compareByDescending<StockRegister.Piece> { it.extra }.thenByDescending { it.lot.orderRef == orderRef })
+        AlertDialog(
+            onDismissRequest = { receiving = null },
+            title = { Text("Finalement reçue") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("La pièce revient en stock. Si une fiche a déjà été créée pour elle, choisis-la : elle sera rattachée à cette ligne, sans doublon. Annulable depuis le journal.", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { receiving = null; act("Pièce reçue, sans fiche.") { purchases.pieceReceivedAfterAll(itemId, null) } }) { Text("Sans fiche") }
+                    candidates.forEach { p ->
+                        val a = p.article!!
+                        TextButton(onClick = { receiving = null; act("Pièce reçue, fiche n° ${a.id} rattachée.") { purchases.pieceReceivedAfterAll(itemId, a.id) } }) {
+                            Text("Fiche n° ${a.id} « ${a.title.take(40)} »" + if (p.extra) " (en trop)" else "")
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { receiving = null }) { Text("Annuler") } },
+        )
+    }
 
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -385,7 +413,7 @@ fun StockSheetScreen(
                                         else "La pièce n'est pas chez toi : retire aussi ses annonces (Vinted, Leboncoin…). La fiche n° ${p.article!!.id} passera « Retiré ».") to
                                         suspend { purchases.pieceAbsent(p.lot.itemId, p.article!!.id); Unit }
                                 }) { Text("Absente") }
-                                State.MISSING -> TextButton(onClick = { act("Pièce remise en stock.") { purchases.pieceFound(p.lot.itemId) } }) { Text("Retrouvée") }
+                                State.MISSING -> TextButton(onClick = { receiving = p.lot.itemId }) { Text("Finalement reçue") }
                                 State.WITHDRAWN -> p.article?.let { a -> TextButton(onClick = { act("Fiche remise en brouillon.") { purchases.restoreWithdrawn(a.id) } }) { Text("Remettre en stock") } }
                                 else -> Unit
                             }
