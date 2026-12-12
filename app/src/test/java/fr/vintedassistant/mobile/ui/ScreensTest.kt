@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -220,6 +221,16 @@ class ScreensTest {
     }
 
     @Test fun stockLight() = stock(load(), false, "stock")
+
+    /** Carte d'un bijou en plusieurs pièces, dépliée. */
+    @Test
+    fun stockExpanded() {
+        val data = load()
+        stock(data, false, "stock-tmp")
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Voir les pièces"))[0].performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screens/stock-deplie.png")
+    }
 
     @Test fun stockDark() = stock(load(), true, "stock-sombre")
 }

@@ -13,6 +13,7 @@ object DataAudit {
 
     /** Fiches en ligne dont on ne sait pas où est l'annonce (aucun lien, aucune plateforme enregistrée). */
     const val SHARED_VINTED = "Vrais doublons : plusieurs fiches pour la même annonce Vinted"
+    const val PLACEHOLDER = "Fiches créées par l'import pour une annonce au titre illisible"
     const val ONLINE_UNKNOWN = "Fiches « En ligne » sans annonce reliée : où sont-elles en vente ?"
 
     fun findings(articles: List<Article>, sales: List<Sale>, stock: StockOverview?, listings: List<PlatformListing> = emptyList()): List<Finding> {
@@ -51,7 +52,11 @@ object DataAudit {
         if (zeroCostSales.isNotEmpty()) {
             out += Finding("Ventes sans coût d'achat (bénéfice surestimé)", zeroCostSales.map { "fiche #${it.articleId} « ${it.title.take(60)} » ${Money.formatEuros(it.salePriceCents)}" })
         }
-        val noCost = articles.filter { it.costCents == 0L && it.status != ArticleStatus.WITHDRAWN }
+        val placeholders = articles.filter { ImportReconcile.unread(it.title) && it.costCents == 0L && it.purchaseItemId == null && it.status.inStock }
+        if (placeholders.isNotEmpty()) {
+            out += Finding(PLACEHOLDER, placeholders.map { "#${it.id} « ${it.title.take(60)} » ${Money.formatEuros(it.priceCents)} (${it.status.label})" })
+        }
+        val noCost = articles.filter { it.costCents == 0L && it.status != ArticleStatus.WITHDRAWN && it !in placeholders }
         if (noCost.isNotEmpty()) {
             out += Finding("Fiches sans coût d'achat (marges surestimées)", noCost.map { "#${it.id} « ${it.title.take(60)} » (${it.status.label})" })
         }

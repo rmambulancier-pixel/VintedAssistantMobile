@@ -23,6 +23,7 @@ object ImportReconcile {
         val hasSale: Boolean,
         val costCents: Long,
         val createdAt: Long,
+        val priceCents: Long = 0,
     ) {
         /** Fiche créée par un import (ni achat, ni vente, ni coût) : la seule qu'on s'autorise à fusionner ou retirer. */
         val importedOnly: Boolean get() = !hasPurchase && !hasSale && costCents == 0L && status.inStock
@@ -88,17 +89,54 @@ object ImportReconcile {
      * d'une seule annonce : on ne sait pas alors quelles annonces existent encore, seul un lien vide compte).
      * [taken] : fiches déjà attribuées pendant cet import.
      */
-    fun match(itemId: Long, title: String, sold: Boolean, fiches: List<Fiche>, scan: Set<Long>?, taken: Set<Long>): Long? {
+    fun match(
+        itemId: Long, title: String, sold: Boolean, fiches: List<Fiche>, scan: Set<Long>?, taken: Set<Long>,
+        priceCents: Long? = null, hints: List<Long> = emptyList(),
+    ): Long? {
         fiches.firstOrNull { it.itemId == itemId }?.let { return it.id }
         val key = StockLedger.normalize(title)
         val free = { f: Fiche -> f.itemId == null || (scan != null && f.itemId !in scan) }
-        return best(
+        best(
             fiches.filter {
                 it.id !in taken && it.key == key && free(it) &&
                     (if (sold) it.status == ArticleStatus.SOLD else it.status.inStock)
             },
-        )?.id
+        )?.let { return it.id }
+        // Titre illisible dans le dressing (11 décembre : collier publié depuis Vinted intégré, nouvelle annonce non
+        // reliée, puis importée en fiche « Annonce Vinted n° … » sans coût) : l'annonce revient à la fiche remplie
+        // juste avant dans Vinted intégré, si elle est encore sans annonce Vinted et au même prix.
+        if (sold || !unread(title)) return null
+        return fromHints(hints, fiches, priceCents, exclude = taken)
     }
+
+    /**
+     * Pièce à qui revient une annonce au titre illisible : la fiche remplie dans Vinted intégré si elle est encore sans
+     * annonce Vinted, sinon une autre pièce du même bijou (même titre) sans annonce Vinted. En stock, même prix.
+     */
+    private fun fromHints(hints: List<Long>, fiches: List<Fiche>, priceCents: Long?, exclude: Set<Long>): Long? {
+        val byId = fiches.associateBy { it.id }
+        fun ok(f: Fiche) = f.id !in exclude && f.itemId == null && f.status.inStock && !unread(f.title) && (priceCents == null || f.priceCents == priceCents)
+        return hints.firstNotNullOfOrNull { id ->
+            val h = byId[id] ?: return@firstNotNullOfOrNull null
+            if (ok(h)) h.id else best(fiches.filter { it.key == h.key && ok(it) })?.id
+        }
+    }
+
+    /** Titre provisoire mis par l'import quand la carte du dressing n'a pas pu être lue. */
+    fun unread(title: String): Boolean = title.isBlank() || title.startsWith(ListingCheck.UNREAD_TITLE)
+
+    /**
+     * Fiche déjà créée par l'import pour une annonce au titre illisible : à quelle fiche revient son annonce ?
+     * [hints] : remplissages de Vinted intégré (fiche, date), le plus récent d'abord. Null si rien n'est sûr.
+     */
+    fun placeholderTarget(p: Fiche, fiches: List<Fiche>, hints: List<Pair<Long, Long>>): Long? {
+        if (!unread(p.title) || !p.importedOnly) return null
+        // Seuls comptent les remplissages des 48 heures avant la création de la fiche provisoire.
+        val ids = hints.filter { (_, at) -> at <= p.createdAt && p.createdAt - at <= HINT_WINDOW_MS }.map { it.first }
+        return fromHints(ids, fiches, p.priceCents, exclude = setOf(p.id))
+    }
+
+    const val HINT_WINDOW_MS = 48L * 3600 * 1000
 
     data class SaleRef(val id: Long, val articleId: Long?, val title: String, val soldAt: Long)
 

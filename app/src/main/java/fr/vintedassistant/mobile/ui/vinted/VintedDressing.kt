@@ -306,9 +306,10 @@ internal suspend fun runImport(
     // Anciennes annonces restées en double après une republication : jamais importées (elles écraseraient le lien
     // de la fiche par celui du doublon).
     val doubles = VintedLeftovers.ids(context)
+    val hints = context.container().incidents.recentFills(fr.vintedassistant.mobile.domain.ImportReconcile.HINT_WINDOW_MS)
     all.forEach { (listing, isSold) ->
         if (listing.itemId in fix.skipItemIds || listing.itemId in doubles) return@forEach
-        val res = repository.vintedImports.upsertImported(listing, isSold, scan, taken, createSold, soldIds)
+        val res = repository.vintedImports.upsertImported(listing, isSold, scan, taken, createSold, soldIds, hints)
         if (res.created) created++
         if (res.articleId == 0L) soldUnknown++
     }

@@ -73,14 +73,27 @@ fun ArticlePickerDialog(
                     value = query, onValueChange = { query = it }, singleLine = true,
                     label = { Text("Chercher (ange, doré, croix…)") }, modifier = Modifier.fillMaxWidth(),
                 )
+                val live = fr.vintedassistant.mobile.ui.screens.LocalLivePlatforms.current
+                fun onVinted(a: Article) = a.vintedUrl.isNotBlank() ||
+                    live[a.id].orEmpty().any { fr.vintedassistant.mobile.domain.SalePlatform.of(it) == fr.vintedassistant.mobile.domain.SalePlatform.VINTED }
                 LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                    // Pièces identiques (même bijou, même coloris, même prix) : une seule ligne, avec leur nombre.
+                    // Le choix prend une pièce qui n'est pas déjà sur Vinted.
                     fun group(title: String, list: List<Article>) {
                         if (list.isEmpty()) return
+                        val same = list.groupBy { StockLedger.normalize(it.title) + "|" + origins[it.id]?.variant.orEmpty() + "|" + it.priceCents }.values.toList()
                         item(key = "h-$title") {
-                            Text("$title (${list.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                            Text(
+                                "$title (${list.size}" + (if (same.size < list.size) " pièces, ${same.size} bijoux" else "") + ")",
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                            )
                         }
-                        items(list, key = { it.id }) { a -> PickerRow(a, origins[a.id]) { onPick(a) } }
+                        items(same, key = { it.first().id }) { pieces ->
+                            val free = pieces.filterNot(::onVinted)
+                            val pick = free.firstOrNull() ?: pieces.first()
+                            PickerRow(pick, origins[pick.id], count = pieces.size, onVinted = pieces.size - free.size) { onPick(pick) }
+                        }
                     }
                     group("Prêtes à publier", ready)
                     group("À compléter", incomplete)
@@ -94,7 +107,7 @@ fun ArticlePickerDialog(
 }
 
 @Composable
-private fun PickerRow(a: Article, origin: PieceOrigin?, onClick: () -> Unit) {
+private fun PickerRow(a: Article, origin: PieceOrigin?, count: Int = 1, onVinted: Int = 0, onClick: () -> Unit) {
     val own = a.photos.firstOrNull()
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
@@ -108,7 +121,19 @@ private fun PickerRow(a: Article, origin: PieceOrigin?, onClick: () -> Unit) {
             }
         }
         Column(Modifier.weight(1f)) {
-            Text(a.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+            Text(
+                (if (count > 1) "×$count  " else "") + a.title,
+                style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            if (onVinted > 0) {
+                Text(
+                    if (onVinted == count) (if (count > 1) "Toutes déjà sur Vinted" else "Déjà sur Vinted")
+                    else "$onVinted déjà sur Vinted, ${count - onVinted} libre(s)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (onVinted == count) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             origin?.variant?.takeIf { it.isNotBlank() }?.let {
                 Text("Achat : $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
             }
@@ -117,7 +142,7 @@ private fun PickerRow(a: Article, origin: PieceOrigin?, onClick: () -> Unit) {
                     a.status.display,
                     if (a.priceCents > 0) Money.formatEuros(a.priceCents) else "sans prix",
                     if (a.photos.isEmpty()) "sans photo" else "${a.photos.size} photo(s)",
-                    "fiche n° ${a.id}",
+                    if (count > 1) "fiche n° ${a.id} choisie" else "fiche n° ${a.id}",
                 ).joinToString(" • "),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (a.photos.isEmpty() || a.priceCents <= 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1439,3 +1439,45 @@ Constaté sur le téléphone : la machine de Muse joignait bien le serveur par T
 - Le refus dit pourquoi, sans rien révéler : « aucun jeton reçu » ou « N caractères reçus, M attendus ».
 
 Tests : 299 unitaires (forme du jeton et motif du refus).
+
+## 1.55.0 (11 décembre 2026) : écran Stock plus sobre
+
+Demande : l'écran Stock n'était « ni beau, ni propre, ni ergonomique ».
+
+- Huit grands boutons sur quatre rangées, plus « Registre et contrôle » et « Inventaire » plus bas : remplacés par une carte de dix raccourcis (deux rangées de cinq, icône et libellé court). Vinted, Opla et eBay gardent leur couleur ; « Registre » porte le nombre de bijoux à corriger, et l'avertissement rouge ne s'affiche que s'il y en a.
+- Recherche : champ arrondi avec loupe et bouton d'effacement.
+- Liste : les fiches identiques (même bijou, même statut, même prix) forment une seule carte avec la quantité sur la photo, la marge par pièce, le coût et toutes les plateformes ; on déplie pour voir chaque pièce (achat, plateformes, menu). 30 fiches en ligne tiennent en 17 cartes sur les données réelles.
+- Pied de carte « Achat du … · Fiche stock · Changer » retiré : l'achat devient une ligne discrète, les actions passent dans le menu « ⋮ » (ouvrir, fiche stock, changer l'achat, remettre en vente). Un bijou vendu garde sa ligne « Remettre en vente » quand une pièce reste.
+
+Vérifié sur captures (données réelles, thèmes clair et sombre, carte dépliée). Non essayé sur le téléphone.
+
+## 1.55.1 (11 décembre 2026) : doublons dans le choix de fiche de Vinted intégré
+
+Signalé sur le téléphone (1.55.0, 23 h 06) : « doublons de produits » au moment de choisir quoi mettre en vente avec Vinted intégré. Cause : la liste « Quelle fiche ? » montrait une ligne par fiche, donc sept fois le même collier quand on en a sept pièces.
+
+- Pièces identiques (même titre, même coloris d'achat, même prix) réunies en une ligne « ×N ».
+- Le choix prend une pièce qui n'est pas déjà sur Vinted ; la ligne dit combien le sont déjà (« 1 déjà sur Vinted, 6 libre(s) », ou « Toutes déjà sur Vinted » en rouge).
+- En-tête de groupe : nombre de pièces et de bijoux.
+
+## 1.55.2 (12 décembre 2026) : annonce Vinted importée en fiche « Annonce Vinted n° … »
+
+Constaté sur le téléphone : le collier chapelet rempli deux fois dans Vinted intégré le 11 décembre (fiche 107, 22 h 54 et 22 h 55) a donné une annonce que l'import du dressing n'a pas reconnue (titre de la carte illisible) : il a créé la fiche #111 « Annonce Vinted n° 11179926174 », sans achat ni coût, qui apparaît comme doublon et dans « Fiches sans coût d'achat ».
+
+- Import du dressing : une annonce au titre illisible revient à la fiche remplie dans Vinted intégré dans les 48 heures, si elle n'a pas d'annonce Vinted et a le même prix ; sinon à une autre pièce du même bijou sans annonce Vinted. Rien de sûr : nouvelle fiche, comme avant. Jamais pour une annonce vendue.
+- Une fiche reliée par défaut garde son titre ; un titre provisoire est remplacé par le vrai dès qu'il est lu.
+- Points à vérifier : nouvelle rubrique pour ces fiches provisoires, avec « Rendre l'annonce à #… » quand la pièce est sûre (remplissage dans les 48 heures avant la création, même prix). L'annonce passe à la vraie fiche (qui garde son achat), la fiche provisoire (ni achat, ni vente, ni coût) est supprimée. Elles ne sont plus comptées dans « Fiches sans coût d'achat ».
+- Contrôle des annonces : boutons « Ouvrir · Fiche · N'y est plus » sur une ligne.
+
+Tests : 305 unitaires (dont 2 sur ces cas).
+
+## 1.56.0 (12 décembre 2026) : rattachements d'achat corrigés sans intervention
+
+Constaté : la fiche n° 2 (bracelet jonc grain de café) était rattachée à la variante 6 (NH57549748, maillons ovales) de la commande du 13 octobre au lieu de la variante 2 (NH55451057). Les quatre lignes portent le même nom chez le fournisseur ; seule la variante change. Mickaël ne veut pas corriger à la main.
+
+- `LinkAudit` : lignes « sœurs » (même commande, même nom sans la variante finale). Une fiche est examinée quand une sœur a une pièce libre (en premier) ou porte une autre fiche.
+- Score de chaque sœur pour la photo de la fiche : 100 si la photo est la photo du fournisseur (fiche créée depuis l'achat), sinon Gemini Nano sur le téléphone (`LinkMatcher` : les deux photos côte à côte, réponse 0 à 100).
+- Correction seulement si c'est net : meilleure sœur à 75 ou plus et 35 points au-dessus de la ligne actuelle, avec une pièce libre ; ou deux fiches qui veulent chacune la ligne de l'autre (inversion). Sinon rien.
+- Lancé une fois par jour, appli ouverte (Gemini Nano l'exige), 12 fiches au plus par passage ; une fiche vérifiée n'est pas reposée à l'IA tant que sa photo et son rattachement ne changent pas. Bouton dans Points à vérifier pour lancer tout de suite.
+- Chaque correction est notée (`rattachements.json`) et affichée en tête de Stock, avec « Annuler » (refusé si la fiche a changé depuis). Le coût de la fiche et de sa vente suit la nouvelle ligne (`PurchaseRepository.link`).
+
+Tests : 310 unitaires (`LinkAuditTest` reprend le cas du 13 octobre). Non vérifié : la qualité du jugement de Gemini Nano sur ces photos, à constater sur le téléphone.
