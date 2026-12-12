@@ -347,6 +347,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 sales = sales.orEmpty(),
                 modifier = modifier,
                 onOpenSheet = { sheetKey = it; sheetFromRegister = true; overlayIndex = Overlay.SHEET.ordinal },
+                onOpenArticle = { openEditor(it) },
             )
             Overlay.SHEET -> fr.vintedassistant.mobile.ui.screens.StockSheetScreen(
                 key = sheetKey,

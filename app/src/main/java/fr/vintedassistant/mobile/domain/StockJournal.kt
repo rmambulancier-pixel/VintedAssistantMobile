@@ -15,6 +15,8 @@ object StockJournal {
         RESTORED("Fiche remise en stock"),
         LINK("Fiche rattachée"),
         UNLINK("Fiche détachée"),
+        /** Fiche créée pour une pièce trouvée sans fiche ; l'annuler la passe « Retiré » (rien n'est supprimé). */
+        CREATED("Fiche créée pour une pièce sans fiche"),
         ;
 
         companion object {

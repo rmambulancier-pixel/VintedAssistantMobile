@@ -95,7 +95,7 @@ private fun BalanceLine(bought: Int, byGroup: Map<Group, Int>, accounted: Int) {
  * les points à corriger ; la recherche par nom ou par code produit, et le scan de l'étiquette du sachet.
  */
 @Composable
-fun StockRegisterScreen(stock: StockOverview?, sales: List<Sale>, modifier: Modifier, onOpenSheet: (String) -> Unit) {
+fun StockRegisterScreen(stock: StockOverview?, sales: List<Sale>, modifier: Modifier, onOpenSheet: (String) -> Unit, onOpenArticle: (Long) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sheets = remember(stock, sales) { stock?.let { StockRegister.build(it, sales) }.orEmpty() }
@@ -107,6 +107,8 @@ fun StockRegisterScreen(stock: StockOverview?, sales: List<Sale>, modifier: Modi
     var pendingShot by rememberSaveable { mutableStateOf<String?>(null) }
     var showJournal by rememberSaveable { mutableStateOf(false) }
     if (showJournal) StockJournalDialog { showJournal = false }
+    var showLoose by rememberSaveable { mutableStateOf(false) }
+    if (showLoose) LoosePieceDialog(sheets, onOpenArticle = { showLoose = false; onOpenArticle(it) }) { showLoose = false }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val path = pendingShot
@@ -184,6 +186,7 @@ fun StockRegisterScreen(stock: StockOverview?, sales: List<Sale>, modifier: Modi
                 val labels = listOf("Tous (${sheets.size})", "Chez moi", "En réassort", "À corriger")
                 items(labels.size) { i -> FilterChip(selected = filter == i, onClick = { filter = i }, label = { Text(labels[i]) }) }
                 item { FilterChip(selected = false, onClick = { showJournal = true }, label = { Text("Journal") }) }
+                item { FilterChip(selected = false, onClick = { showLoose = true }, label = { Text("Pièce sans fiche") }) }
             }
         }
         if (shown.isEmpty()) item { Text("Aucun bijou.", Modifier.padding(16.dp)) }

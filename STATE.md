@@ -1,11 +1,12 @@
 # STATE
 
 ## État actuel
-- Version 1.57.0 (versionCode 138) sur la branche `claude/coffre-21-journal-stock` (pull request, non fusionnée) ; `dev/reprise` en 1.56.0. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v18.
+- Version 1.58.0 (versionCode 139) sur la branche `claude/coffre-21-piece-sans-fiche` (pull request, non fusionnée) ; `dev/reprise` en 1.57.0. Appli « Étal » (ex-Vinted Boost), Kotlin + Compose + Room v18.
 - Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.58.0 (Coffre#21, étape 2) : Registre › « Pièce sans fiche » : recherche du bijou, puis, avant toute création, fiche déjà en stock (deux fiches pour une pièce), vente au colis à préparer, retour d'une vente partie (annulation de la vente) ; ensuite ligne d'achat avec pièce libre ou à vérifier, pièce manquante finalement reçue, ou fiche sans achat (coût 0 à saisir). Fiche reprise du modèle validé, sinon de la fiche du bijou. Création journalisée, annulable tant que la fiche reste en brouillon (elle passe « Retiré », rien n'est supprimé). Sans migration.
 - 1.57.0 (Coffre#21, étape 1) : base v18 (table `stock_actions`, ajout seulement) : journal des corrections de stock (absente, retrouvée, manquantes, inventaire, rattachement, détachement, remise en stock), chacune annulable si rien n'a bougé depuis (Registre › Journal). Pièce manquante « Finalement reçue » en une action : sans fiche, ou en reprenant une fiche en trop ou sans achat, doublon refusé.
 - 1.56.0 : rattachements d'achat entre variantes d'un même produit vérifiés chaque jour (photo identique ou Gemini Nano) et corrigés seuls quand c'est net, avec annulation.
 - 1.55.2 : annonce Vinted au titre illisible reliée à la fiche remplie juste avant (ou à une pièce sœur) au lieu de créer « Annonce Vinted n° … » ; correction en un geste dans Points à vérifier.
