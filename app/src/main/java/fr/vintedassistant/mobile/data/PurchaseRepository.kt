@@ -256,6 +256,45 @@ class PurchaseRepository(
         )
     }
 
+    /**
+     * Pièce en main sans fiche (Coffre#21, étape 2) : crée une fiche brouillon pour elle, en une seule action annulable.
+     * Avec [itemId], la fiche est rattachée à cette ligne d'achat et prend son coût de revient : une pièce libre de la
+     * ligne, sinon une pièce marquée manquante, alors finalement reçue (port réparti à nouveau). Sans ligne, la fiche
+     * garde [costCents] (0 : coût à saisir). L'annulation passe la fiche « Retiré », la détache et rend la pièce
+     * manquante, seulement si la fiche est encore en brouillon sur la même ligne.
+     */
+    suspend fun createForLoosePiece(itemId: Long?, draft: fr.vintedassistant.mobile.domain.LoosePiece.Draft, costCents: Long = 0): Long = db.withTransaction {
+        val item = itemId?.let { dao.getItem(it) ?: throw IllegalStateException("Produit introuvable") }
+        var missing: Pair<Int, Int>? = null
+        if (item != null) {
+            check(dao.getOrder(item.orderId)?.received != false) { "Commande pas encore reçue : la pièce est en réassort." }
+            val linked = articleDao.linkedToPurchase(item.id).size
+            if (linked >= item.quantity - item.missing) {
+                check(item.missing > 0) { "Toutes les pièces de cette ligne ont déjà une fiche : choisis une autre ligne ou « aucun achat »." }
+                applyMissing(item.id, item.missing - 1)
+                missing = item.missing to item.missing - 1
+            }
+        }
+        val landed = item?.let { dao.getItem(it.id)?.landedUnitCents }
+        val now = clock()
+        val id = articleDao.insert(
+            ArticleEntity(
+                title = draft.title, costCents = landed ?: costCents.coerceAtLeast(0), priceCents = draft.priceCents,
+                status = ArticleStatus.DRAFT.label, createdAt = now, updatedAt = now, category = draft.category,
+                description = draft.description, purchaseItemId = item?.id, modelId = draft.modelId,
+            ),
+        )
+        record(
+            Kind.CREATED,
+            "Fiche n° $id « ${draft.title.take(50)} » créée pour une pièce sans fiche" +
+                (item?.let { " (achat « ${it.name.take(40)} »" + (if (missing != null) ", pièce manquante finalement reçue)" else ")") } ?: ", sans achat"),
+            itemId = item?.id, articleId = id, missing = missing,
+            status = ArticleStatus.WITHDRAWN.label to ArticleStatus.DRAFT.label,
+            link = item?.let { null to it.id }, costBefore = costCents.coerceAtLeast(0),
+        )
+        id
+    }
+
     /** Échange les lignes d'achat de deux fiches (coloris inversés) ; chacune prend le coût de sa nouvelle ligne. */
     suspend fun swapLinks(articleA: Long, articleB: Long) = db.withTransaction {
         val a = articleDao.getById(articleA) ?: return@withTransaction

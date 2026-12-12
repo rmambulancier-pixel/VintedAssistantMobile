@@ -824,6 +824,45 @@ class RepositoryTest {
         assertEquals(500L, repo.getArticle(silverDraft)!!.costCents)
     }
 
+    /** Coffre#21, étape 2 : pièce en main sans fiche, sur une ligne sans pièce libre puis sans achat ; création annulable. */
+    @Test
+    fun loosePieceTakesMissingSlotOrNoPurchaseAndUndoes() = runBlocking {
+        val purchases = PurchaseRepository(db, photoStore = null, clock = { now })
+        val order = ParsedOrder("NH-L", null, listOf(
+            ParsedOrderLine("Bague lune (doré)", 300, 2, "", "", sku = "NH5"),
+            ParsedOrderLine("Bague lune (argenté)", 300, 1, "", "", sku = "NH6"),
+        ), shippingCents = 300, feesCents = 0, totalCents = null, url = "")
+        purchases.saveOrder("Nihaojewelry", order, downloadImages = false, received = true)
+        val gold = purchases.orders.first().single().items.first { it.sku == "NH5" }
+        purchases.createDraft(gold.id, supplierPhoto = false)
+        purchases.setMissing(gold.id, 1)
+        val draft = fr.vintedassistant.mobile.domain.LoosePiece.Draft("Bague lune dorée", "Texte", "Bagues", 1200, null)
+        // La ligne dorée n'a plus de pièce libre : la pièce manquante est finalement reçue et prend la fiche.
+        val id = purchases.createForLoosePiece(gold.id, draft)
+        val after = purchases.orders.first().single().items.first { it.sku == "NH5" }
+        assertEquals(0, after.missing)
+        val created = repo.getArticle(id)!!
+        assertEquals(gold.id, created.purchaseItemId)
+        assertEquals(after.landedUnitCents, created.costCents)
+        assertEquals(ArticleStatus.DRAFT, created.status)
+        assertEquals(1200L, created.priceCents)
+        // Plus aucune pièce libre ni manquante : refus, rien ne change.
+        assertTrue(runCatching { purchases.createForLoosePiece(gold.id, draft) }.isFailure)
+        // Annulation : la fiche passe « Retiré », détachée, et la pièce redevient manquante.
+        purchases.undo(purchases.journal.first().first().id)
+        assertEquals(1, purchases.orders.first().single().items.first { it.sku == "NH5" }.missing)
+        val undone = repo.getArticle(id)!!
+        assertEquals(ArticleStatus.WITHDRAWN, undone.status)
+        assertEquals(null, undone.purchaseItemId)
+        // Sans achat connu : coût 0, aucune ligne ; publiée entre-temps, l'annulation est refusée.
+        val loose = purchases.createForLoosePiece(null, draft.copy(title = "Bague soleil"))
+        assertEquals(0L, repo.getArticle(loose)!!.costCents)
+        assertEquals(null, repo.getArticle(loose)!!.purchaseItemId)
+        repo.setStatus(loose, ArticleStatus.ONLINE)
+        assertTrue(runCatching { purchases.undo(purchases.journal.first().first().id) }.isFailure)
+        assertEquals(ArticleStatus.ONLINE, repo.getArticle(loose)!!.status)
+    }
+
     /** 19 novembre : vente enregistrée sur la mauvaise fiche ; l'import la déplace au lieu d'en créer une seconde. */
     @Test
     fun importMovesMisattributedSaleInsteadOfDuplicating() = runBlocking {
