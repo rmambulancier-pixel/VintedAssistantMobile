@@ -395,6 +395,20 @@ private fun FindingsDialog(
                 OutlinedButton(onClick = onOpenSales, modifier = Modifier.fillMaxWidth()) { Text("Corriger dans Ventes : « Rattacher à un achat »") }
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        var linkNote by remember { mutableStateOf<String?>(null) }
+        var linkBusy by remember { mutableStateOf(false) }
+        OutlinedButton(enabled = !linkBusy, onClick = {
+            linkBusy = true
+            scope.launch {
+                linkNote = runCatching { ctx.container().linkAuditor.run().note }.getOrElse { "Vérification interrompue." }
+                linkBusy = false
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (linkBusy) "Vérification…" else "Vérifier les rattachements d'achat (IA)") }
+        Text(
+            linkNote ?: "Variantes d'un même produit (même nom chez le fournisseur) : la photo de chaque fiche est comparée à celles du fournisseur, et le rattachement est corrigé quand c'est net. Fait aussi chaque jour tout seul.",
+            style = MaterialTheme.typography.labelSmall,
+        )
         if (issues > 0) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             OutlinedButton(onClick = onOpenStock, modifier = Modifier.fillMaxWidth()) {

@@ -111,6 +111,8 @@ class AppContainer(context: Context) {
     val labelScanner = fr.vintedassistant.mobile.data.files.LabelScanner(context)
 
     val purchaseRepository = fr.vintedassistant.mobile.data.PurchaseRepository(database, photoStore)
+    /** Rattachements d'achat entre variantes d'un même produit, vérifiés et corrigés (photo identique ou IA). */
+    val linkAuditor by lazy { fr.vintedassistant.mobile.data.LinkAuditor(context, articleRepository, purchaseRepository, photoStore, assistant) }
 
     val articleRepository = ArticleRepository(
         db = database,

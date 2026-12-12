@@ -125,6 +125,13 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     // Fiche créée par « Remettre en vente » : que faire ensuite ?
     var created by rememberSaveable { mutableStateOf<Long?>(null) }
 
+    // Rattachements d'achat entre variantes : vérifiés une fois par jour, appli ouverte (l'IA du téléphone l'exige).
+    val auditContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(8_000)
+        runCatching { auditContext.container().linkAuditor.runIfDue() }
+    }
+
     LaunchedEffect(tabRequest) {
         if (tabRequest > 0) {
             tabIndex = initialTab.ordinal
