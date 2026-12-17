@@ -16,6 +16,9 @@
         <package android:name="com.depop" />
         <!-- MoneyPilot (comptes du foyer) : échange local, voir docs/echange-moneypilot.md. -->
         <package android:name="app.moneypilot" />
+        <!-- Centre de commandement : savoir si MesHeures et Coffre sont installés, et les ouvrir. -->
+        <package android:name="com.mesheures.app" />
+        <package android:name="fr.coffre.app" />
         <provider android:authorities="app.moneypilot.echange" />
     </queries>
 
@@ -58,6 +61,19 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Centre de commandement (Coffre#26) : une ligne par application, lecture seule. -->
+        <receiver
+            android:name=".widget.CommandCenterWidget"
+            android:exported="false"
+            android:label="@string/command_center_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/command_center_widget_info" />
+        </receiver>
 
         <!-- Widget d'écran d'accueil : ventes du mois, colis à déposer, stock. -->
         <receiver
