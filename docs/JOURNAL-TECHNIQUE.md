@@ -1522,3 +1522,11 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - Hypothèse : l'agent « ordinateur » annoncé ne correspond pas au reste du navigateur (Android), incohérence qui peut faire échouer la vérification. Étal ne contourne pas la vérification ; il cesse seulement de se présenter autrement qu'il n'est : la version mobile devient le mode par défaut, « Version ordinateur » reste au choix une fois connecté.
 - Le diagnostic repère l'échec (lecture du seul texte d'échec affiché), affiche « Ça coince ? » et explique : désactiver « Version ordinateur », recharger, recommencer ; si l'échec revient, publier depuis l'appli Depop et relier par « Reprendre des annonces ».
 - Tests : 371, 0 échec. Non vérifié : que la version mobile passe la vérification.
+
+## 1.66.0 (17 déc 2026) · Alerte bénéfice net
+
+- Réglages > Alerte bénéfice net : plancher et cible en pourcentage du prix de vente, saisis sur le téléphone (aucune valeur personnelle dans le dépôt ; vides, l'alerte est éteinte).
+- Bénéfice net d'une vente = prix − achat − frais − emballage − cotisations au taux des réglages (`Finance.netCents`). Orange sous la cible, rouge sous le plancher.
+- Notification immédiate (canal « Alerte bénéfice net », priorité haute) quand une vente de moins de 30 jours, enregistrée ou corrigée, passe en orange ou en rouge, et quand le mois en cours passe sous un seuil. Une fois par niveau, de nouveau si ça s'aggrave. À la mise en route ou au changement de seuils, les ventes déjà là sont notées sans notification ; seul l'état du mois est signalé.
+- Taux du mois affiché en couleur sous les seuils. Domaine pur `ProfitAlert`, testé avec des valeurs d'exemple.
+- Tests : 374, 0 échec. Non vérifié sur le téléphone : réception de la notification.

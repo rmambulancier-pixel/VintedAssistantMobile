@@ -44,6 +44,7 @@ class VintedBoostApp : Application() {
         runCatching { fr.vintedassistant.mobile.reminders.ShippingReminder.schedule(this) }
         runCatching { fr.vintedassistant.mobile.reminders.AutoBackup.schedule(this) }
         runCatching { watchWidget() }
+        runCatching { watchProfit() }
         runCatching { watchMuse() }
         // eBay : synchronisation régulière, et immédiate après une vente enregistrée ailleurs.
         runCatching {
@@ -74,6 +75,21 @@ class VintedBoostApp : Application() {
             ) { _, _, _, _ -> Unit }
                 .debounce(30_000)
                 .collect { if (muse.syncEnabled) fr.vintedassistant.mobile.data.muse.MuseSyncWorker.now(this@VintedBoostApp) }
+        }
+    }
+
+    /** Alerte bénéfice net : vérifiée à chaque vente enregistrée ou corrigée, et quand les seuils changent. */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun watchProfit() {
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+        scope.launch {
+            kotlinx.coroutines.flow.combine(container.articleRepository.sales, container.settingsStore.settings) { s, st -> s to st }
+                .debounce(1_500)
+                .collect { (sales, st) ->
+                    runCatching {
+                        fr.vintedassistant.mobile.notifications.ProfitWatch.check(this@VintedBoostApp, sales, st.contributionRateBp, st.profitFloorBp, st.profitTargetBp)
+                    }
+                }
         }
     }
 

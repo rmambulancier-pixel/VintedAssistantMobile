@@ -35,6 +35,9 @@ data class AppSettings(
     val dynamicColor: Boolean = false,
     /** Majoration du prix de référence par plateforme (issue #5) : « Vinted=0;eBay=12 », 0 % par défaut. */
     val platformMarkups: String = "",
+    /** Alerte bénéfice net, en points de base (5000 = 50 %) ; 0 : éteinte. Valeurs saisies sur le téléphone seulement. */
+    val profitFloorBp: Int = 0,
+    val profitTargetBp: Int = 0,
 ) {
     val markups get() = fr.vintedassistant.mobile.domain.ParentModels.parseMarkups(platformMarkups)
 
@@ -52,6 +55,8 @@ data class AppSettings(
         monthlyGoalEuros = monthlyGoalEuros.coerceIn(0, 100_000),
         themeMode = themeMode.coerceIn(0, 2),
         platformMarkups = fr.vintedassistant.mobile.domain.ParentModels.formatMarkups(markups),
+        profitFloorBp = profitFloorBp.coerceIn(0, 10_000),
+        profitTargetBp = profitTargetBp.coerceIn(0, 10_000).coerceAtLeast(profitFloorBp.coerceIn(0, 10_000)),
     )
 }
 
@@ -82,6 +87,8 @@ class SettingsStore(private val prefs: SharedPreferences) {
             .putInt(K_THEME, next.themeMode)
             .putBoolean(K_DYNAMIC, next.dynamicColor)
             .putString(K_MARKUPS, next.platformMarkups)
+            .putInt(K_PROFIT_FLOOR, next.profitFloorBp)
+            .putInt(K_PROFIT_TARGET, next.profitTargetBp)
             .apply()
         state.value = next
     }
@@ -106,6 +113,8 @@ class SettingsStore(private val prefs: SharedPreferences) {
             themeMode = prefs.getInt(K_THEME, d.themeMode),
             dynamicColor = prefs.getBoolean(K_DYNAMIC, d.dynamicColor),
             platformMarkups = prefs.getString(K_MARKUPS, d.platformMarkups) ?: d.platformMarkups,
+            profitFloorBp = prefs.getInt(K_PROFIT_FLOOR, d.profitFloorBp),
+            profitTargetBp = prefs.getInt(K_PROFIT_TARGET, d.profitTargetBp),
         ).sanitized()
     }
 
@@ -128,5 +137,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
         private const val K_THEME = "theme_mode"
         private const val K_DYNAMIC = "dynamic_color"
         private const val K_MARKUPS = "platform_markups"
+        private const val K_PROFIT_FLOOR = "profit_floor_bp"
+        private const val K_PROFIT_TARGET = "profit_target_bp"
     }
 }

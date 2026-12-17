@@ -120,6 +120,8 @@ fun SettingsScreen(
     LaunchedEffect(Unit) { onCheckAi() }
 
     var rate by rememberSaveable { mutableStateOf(Finance.formatRate(settings.contributionRateBp).removeSuffix(" %")) }
+    var floor by rememberSaveable { mutableStateOf(if (settings.profitFloorBp == 0) "" else fr.vintedassistant.mobile.domain.ProfitAlert.percent(settings.profitFloorBp).removeSuffix(" %")) }
+    var target by rememberSaveable { mutableStateOf(if (settings.profitTargetBp == 0) "" else fr.vintedassistant.mobile.domain.ProfitAlert.percent(settings.profitTargetBp).removeSuffix(" %")) }
     var minAge by rememberSaveable { mutableStateOf(settings.republishMinAgeDays.toString()) }
     var maxDay by rememberSaveable { mutableStateOf(settings.republishMaxPerDay.toString()) }
     var hour by rememberSaveable { mutableStateOf(settings.reminderHour.toString()) }
@@ -196,6 +198,12 @@ fun SettingsScreen(
             "0 pour un particulier. Micro-entrepreneur : saisis le taux applicable à ton activité (vérifie-le sur le site de l'Urssaf).",
             style = MaterialTheme.typography.bodySmall,
         )
+        SectionTitle("Alerte bénéfice net")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field("Plancher (%)", floor, { floor = it }, Modifier.weight(1f), decimal = true)
+            Field("Cible (%)", target, { target = it }, Modifier.weight(1f), decimal = true)
+        }
+        ProfitStatus(settings)
 
         SectionTitle("Republication")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -244,15 +252,22 @@ fun SettingsScreen(
         Button(
             onClick = {
                 val parsedRate = Finance.parseRatePercent(rate)
+                val parsedFloor = if (floor.isBlank()) 0 else Finance.parseRatePercent(floor)
+                val parsedTarget = if (target.isBlank()) 0 else Finance.parseRatePercent(target)
+                val profitOk = parsedFloor != null && parsedTarget != null && (parsedFloor == 0 && parsedTarget == 0 || parsedFloor in 1..parsedTarget)
                 val values = listOf(minAge, maxDay, hour, stagnant, drop).map { it.trim().toIntOrNull() }
                 val parsedMarkups = markups.map { it.trim().ifEmpty { "0" }.toIntOrNull()?.takeIf { v -> v in 0..fr.vintedassistant.mobile.domain.ParentModels.MAX_MARKUP } }
-                if (parsedRate == null || values.any { it == null } || parsedMarkups.any { it == null }) {
+                if (!profitOk) {
+                    error = "Alerte bénéfice : plancher et cible entre 0 et 100, le plancher au plus égal à la cible (les deux vides pour l'éteindre)."
+                } else if (parsedRate == null || values.any { it == null } || parsedMarkups.any { it == null }) {
                     error = "Vérifie les valeurs : nombres entiers, taux entre 0 et 100, majorations entre 0 et ${fr.vintedassistant.mobile.domain.ParentModels.MAX_MARKUP}."
                 } else {
                     error = null
                     onUpdate {
                         it.copy(
                             contributionRateBp = parsedRate,
+                            profitFloorBp = parsedFloor!!,
+                            profitTargetBp = parsedTarget!!,
                             republishMinAgeDays = values[0]!!,
                             republishMaxPerDay = values[1]!!,
                             reminderHour = values[2]!!,
@@ -434,6 +449,33 @@ private fun FiscalSection(onMessage: (String) -> Unit) {
     }
 }
 
+
+/** Taux de bénéfice net du mois en cours, coloré selon plancher et cible. */
+@Composable
+private fun ProfitStatus(settings: AppSettings) {
+    val sales by LocalContext.current.container().articleRepository.sales.collectAsState(initial = emptyList())
+    val pa = fr.vintedassistant.mobile.domain.ProfitAlert
+    if (!pa.enabled(settings.profitFloorBp, settings.profitTargetBp)) {
+        Text(
+            "Éteinte. Saisis plancher et cible : Étal te prévient tout de suite quand une vente, ou le mois, passe sous la cible " +
+                "(orange) ou sous le plancher (rouge). Bénéfice net = prix − achat − frais − emballage − cotisations ; " +
+                "les valeurs restent sur le téléphone.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        return
+    }
+    val month = java.time.YearMonth.now(java.time.ZoneId.of("Europe/Paris"))
+    val r = remember(sales, settings) { pa.monthRateBp(sales, month, settings.contributionRateBp) }
+    if (r == null) { Text("Aucune vente ce mois-ci.", style = MaterialTheme.typography.bodySmall); return }
+    val lv = pa.level(r, settings.profitFloorBp, settings.profitTargetBp)
+    val color = when (lv) {
+        fr.vintedassistant.mobile.domain.ProfitAlert.Level.RED -> androidx.compose.ui.graphics.Color(0xFFC62828)
+        fr.vintedassistant.mobile.domain.ProfitAlert.Level.ORANGE -> androidx.compose.ui.graphics.Color(0xFFEF6C00)
+        else -> androidx.compose.ui.graphics.Color(0xFF2E7D32)
+    }
+    Text("Ce mois : ${pa.percent(r)} de bénéfice net", color = color, style = MaterialTheme.typography.bodyLarge)
+    Text("Cotisations comptées au taux saisi ci-dessus (${Finance.formatRate(settings.contributionRateBp)}).", style = MaterialTheme.typography.bodySmall)
+}
 
 /** Thème clair, sombre ou automatique, et couleurs du fond d'écran en option. */
 @Composable
