@@ -1,0 +1,151 @@
+package fr.vintedassistant.mobile.domain
+
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+/**
+ * Bénéfice net en pourcentage du chiffre d'affaires, toutes charges comprises (Coffre#25) : coût d'achat, frais de
+ * plateforme et de paiement, envoi non refacturé, emballage, cotisations sociales (micro-entreprise, vente de
+ * marchandises) et impôt éventuel. Plancher 60 %, cible 62 % : vert au-dessus de 62 %, orange de 60 à 62 % inclus,
+ * rouge sous 60 %. Mêmes valeurs que MoneyPilot. Calcul pur, sans Android : l'affichage et la notification s'appuient dessus.
+ */
+object NetMargin {
+    /** Cotisations vente de marchandises, taux prudent : 12,4 % du chiffre d'affaires. */
+    const val NORMAL_RATE_BP = 1240
+    /** Cotisations avec l'ACRE, première année (création après le 1er juillet 2026) : 9,3 %. */
+    const val ACRE_RATE_BP = 930
+    /** Abattement forfaitaire micro-fiscal des ventes : 71 %. */
+    const val SALES_ABATEMENT_BP = 7100
+    const val FLOOR_BP = 6000
+    const val TARGET_BP = 6200
+    /** Chiffre d'affaires annuel approximatif avant impôt sur la base du foyer : estimation, jamais une garantie. */
+    const val TAX_FREE_REVENUE_ESTIMATE_CENTS = 14_700_000L
+
+    /**
+     * Paramètres modifiables. [taxRateBp] : impôt appliqué au chiffre d'affaires (0 par défaut : aucun versement
+     * libératoire). [acre] : taux ACRE au lieu du taux normal, sauf si [contributionRateBp] est donné.
+     */
+    data class Params(
+        val acre: Boolean = false,
+        val contributionRateBp: Int? = null,
+        val taxRateBp: Int = 0,
+        val floorBp: Int = FLOOR_BP,
+        val targetBp: Int = TARGET_BP,
+        val abatementBp: Int = SALES_ABATEMENT_BP,
+        val taxFreeRevenueEstimateCents: Long = TAX_FREE_REVENUE_ESTIMATE_CENTS,
+    ) {
+        val effectiveContributionBp: Int get() = (contributionRateBp ?: if (acre) ACRE_RATE_BP else NORMAL_RATE_BP).coerceIn(0, Finance.MAX_RATE_BP)
+        val effectiveTaxBp: Int get() = taxRateBp.coerceIn(0, Finance.MAX_RATE_BP)
+    }
+
+    enum class Level(val label: String) {
+        GREEN("vert"), ORANGE("orange"), RED("rouge"),
+        /** Chiffre d'affaires nul : pas de pourcentage. */
+        NONE("sans objet"),
+    }
+
+    /** Détail du calcul, en centimes. */
+    data class Breakdown(
+        val revenueCents: Long,
+        val costCents: Long,
+        val feesCents: Long,
+        val shippingCents: Long,
+        val packagingCents: Long,
+        val contributionsCents: Long,
+        val taxCents: Long,
+        val floorBp: Int,
+        val targetBp: Int,
+    ) {
+        val chargesCents: Long get() = costCents + feesCents + shippingCents + packagingCents + contributionsCents + taxCents
+        val netCents: Long get() = revenueCents - chargesCents
+
+        /** Pourcentage en points de base (6270 = 62,70 %), arrondi au plus proche ; null sans chiffre d'affaires. */
+        val percentBp: Int? get() = if (revenueCents <= 0) null else BigDecimal.valueOf(netCents).multiply(BigDecimal.valueOf(10_000))
+            .divide(BigDecimal.valueOf(revenueCents), 0, RoundingMode.HALF_UP).toInt()
+
+        /** Seuils comparés sur les montants exacts, sans arrondi : 59,99 % reste rouge. */
+        val level: Level get() = when {
+            revenueCents <= 0 -> Level.NONE
+            netCents * 10_000 < floorBp.toLong() * revenueCents -> Level.RED
+            netCents * 10_000 > targetBp.toLong() * revenueCents -> Level.GREEN
+            else -> Level.ORANGE
+        }
+
+        /** Lignes du détail, à afficher sous le pourcentage. */
+        fun lines(): List<String> = buildList {
+            add("Chiffre d'affaires : ${Money.formatEuros(revenueCents)}")
+            add("Coût d'achat : −${Money.formatEuros(costCents)}")
+            add("Frais plateforme et paiement : −${Money.formatEuros(feesCents)}")
+            if (shippingCents > 0) add("Envoi non refacturé : −${Money.formatEuros(shippingCents)}")
+            add("Emballage : −${Money.formatEuros(packagingCents)}")
+            add("Cotisations sociales : −${Money.formatEuros(contributionsCents)}")
+            add("Impôt : −${Money.formatEuros(taxCents)}")
+            add("Bénéfice net : ${Money.formatEuros(netCents)}" + (percentBp?.let { " (${formatPercent(it)})" } ?: ""))
+        }
+    }
+
+    fun compute(
+        revenueCents: Long, costCents: Long, feesCents: Long, packagingCents: Long = 0, shippingCents: Long = 0,
+        params: Params = Params(),
+    ): Breakdown = Breakdown(
+        revenueCents = revenueCents,
+        costCents = costCents,
+        feesCents = feesCents,
+        shippingCents = shippingCents,
+        packagingCents = packagingCents,
+        contributionsCents = Finance.contributionsCents(revenueCents, params.effectiveContributionBp),
+        taxCents = Finance.contributionsCents(revenueCents, params.effectiveTaxBp),
+        floorBp = params.floorBp,
+        targetBp = params.targetBp,
+    )
+
+    /** Une vente : son prix, son coût et ses frais copiés à la vente ; [shippingCents] : envoi payé et non refacturé. */
+    fun ofSale(sale: Sale, params: Params = Params(), shippingCents: Long = 0): Breakdown =
+        compute(sale.salePriceCents, sale.costCents, sale.feesCents, sale.packagingCents, shippingCents, params)
+
+    /** Synthèse d'une période : ventes annulées exclues, montants additionnés avant le pourcentage. */
+    fun ofPeriod(sales: List<Sale>, params: Params = Params()): Breakdown {
+        val list = sales.filter { it.counted }.map { ofSale(it, params) }
+        return Breakdown(
+            list.sumOf { it.revenueCents }, list.sumOf { it.costCents }, list.sumOf { it.feesCents }, list.sumOf { it.shippingCents },
+            list.sumOf { it.packagingCents }, list.sumOf { it.contributionsCents }, list.sumOf { it.taxCents }, params.floorBp, params.targetBp,
+        )
+    }
+
+    /** « 62,7 % » : une décimale, virgule française. */
+    fun formatPercent(bp: Int): String {
+        val tenths = BigDecimal.valueOf(bp.toLong()).divide(BigDecimal.TEN, 0, RoundingMode.HALF_UP).toLong()
+        val sign = if (tenths < 0) "-" else ""
+        val abs = kotlin.math.abs(tenths)
+        return "$sign${abs / 10},${abs % 10} %"
+    }
+
+    /** Repère de l'impôt, affiché comme une estimation paramétrable. */
+    fun taxNote(params: Params): String =
+        "Impôt : ${Finance.formatRate(params.effectiveTaxBp)} du chiffre d'affaires (aucun versement libératoire par défaut). " +
+            "Abattement micro-fiscal ventes : ${Finance.formatRate(params.abatementBp)}. " +
+            "Estimation sans impôt jusqu'à environ ${Money.formatEuros(params.taxFreeRevenueEstimateCents)} de chiffre d'affaires annuel : " +
+            "estimation à vérifier, pas une garantie."
+
+    /** Alerte à envoyer : titre et texte explicites (pourcentage, seuil franchi, article). */
+    data class Alert(val key: String, val level: Level, val title: String, val text: String)
+
+    /**
+     * Anti-doublon : [lastNotified] est le dernier niveau notifié pour [key] (une vente, un article, une annonce).
+     * Orange ou rouge : alerte si le niveau diffère du dernier notifié, donc toujours la première fois.
+     * Vert : pas d'alerte, et le souvenir est effacé pour qu'une nouvelle dégradation alerte de nouveau.
+     * Renvoie l'alerte éventuelle et le niveau à retenir.
+     */
+    fun decide(key: String, subject: String, b: Breakdown, lastNotified: Level?): Pair<Alert?, Level?> {
+        val level = b.level
+        if (level != Level.ORANGE && level != Level.RED) return null to null
+        if (level == lastNotified) return null to lastNotified
+        val pct = b.percentBp?.let { formatPercent(it) } ?: "?"
+        val title = if (level == Level.RED) "Bénéfice net sous le plancher : $pct" else "Bénéfice net sous la cible : $pct"
+        val threshold = if (level == Level.RED) "plancher de ${formatPercent(b.floorBp)} franchi"
+            else "entre ${formatPercent(b.floorBp)} et ${formatPercent(b.targetBp)}, sous la cible"
+        val text = "${subject.take(60)} : bénéfice net $pct du prix toutes charges comprises ($threshold). " +
+            "Bénéfice ${Money.formatEuros(b.netCents)} sur ${Money.formatEuros(b.revenueCents)}."
+        return Alert(key, level, title, text) to level
+    }
+}

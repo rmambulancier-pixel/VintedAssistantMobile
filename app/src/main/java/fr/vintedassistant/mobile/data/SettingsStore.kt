@@ -35,7 +35,13 @@ data class AppSettings(
     val dynamicColor: Boolean = false,
     /** Majoration du prix de référence par plateforme (issue #5) : « Vinted=0;eBay=12 », 0 % par défaut. */
     val platformMarkups: String = "",
+    /** Bénéfice net (Coffre#25) : ACRE la première année, cotisations 9,3 % au lieu de 12,4 %. */
+    val netAcre: Boolean = false,
+    /** Bénéfice net : impôt en points de base du chiffre d'affaires, 0 par défaut (aucun versement libératoire). */
+    val netTaxRateBp: Int = 0,
 ) {
+    val netMargin get() = fr.vintedassistant.mobile.domain.NetMargin.Params(acre = netAcre, taxRateBp = netTaxRateBp)
+
     val markups get() = fr.vintedassistant.mobile.domain.ParentModels.parseMarkups(platformMarkups)
 
     val republish get() = RepublishSettings(republishMinAgeDays, republishMaxPerDay)
@@ -52,6 +58,7 @@ data class AppSettings(
         monthlyGoalEuros = monthlyGoalEuros.coerceIn(0, 100_000),
         themeMode = themeMode.coerceIn(0, 2),
         platformMarkups = fr.vintedassistant.mobile.domain.ParentModels.formatMarkups(markups),
+        netTaxRateBp = netTaxRateBp.coerceIn(0, 10_000),
     )
 }
 
@@ -82,6 +89,8 @@ class SettingsStore(private val prefs: SharedPreferences) {
             .putInt(K_THEME, next.themeMode)
             .putBoolean(K_DYNAMIC, next.dynamicColor)
             .putString(K_MARKUPS, next.platformMarkups)
+            .putBoolean(K_NET_ACRE, next.netAcre)
+            .putInt(K_NET_TAX, next.netTaxRateBp)
             .apply()
         state.value = next
     }
@@ -106,6 +115,8 @@ class SettingsStore(private val prefs: SharedPreferences) {
             themeMode = prefs.getInt(K_THEME, d.themeMode),
             dynamicColor = prefs.getBoolean(K_DYNAMIC, d.dynamicColor),
             platformMarkups = prefs.getString(K_MARKUPS, d.platformMarkups) ?: d.platformMarkups,
+            netAcre = prefs.getBoolean(K_NET_ACRE, d.netAcre),
+            netTaxRateBp = prefs.getInt(K_NET_TAX, d.netTaxRateBp),
         ).sanitized()
     }
 
@@ -128,5 +139,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
         private const val K_THEME = "theme_mode"
         private const val K_DYNAMIC = "dynamic_color"
         private const val K_MARKUPS = "platform_markups"
+        private const val K_NET_ACRE = "net_margin_acre"
+        private const val K_NET_TAX = "net_margin_tax_bp"
     }
 }

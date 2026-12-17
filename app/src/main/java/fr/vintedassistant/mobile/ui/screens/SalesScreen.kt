@@ -76,6 +76,8 @@ fun SalesScreen(
     /** Filtre demandé depuis une autre page (Stock : « En route vers l'acheteur »…). */
     requestedFilter: SalesFilter? = null,
     onFilterConsumed: () -> Unit = {},
+    /** Paramètres du bénéfice net toutes charges (Coffre#25). */
+    netParams: fr.vintedassistant.mobile.domain.NetMargin.Params = fr.vintedassistant.mobile.domain.NetMargin.Params(),
 ) {
     var attachFor by remember { mutableStateOf<Sale?>(null) }
     var platformFor by remember { mutableStateOf<Sale?>(null) }
@@ -180,6 +182,7 @@ fun SalesScreen(
             SalesFilter.FIX -> "Ventes sans fiche (coût inconnu) et ventes qui ressemblent à une même vente enregistrée deux fois."
             else -> null
         }
+        if (filter == SalesFilter.ALL && sales.any { it.counted }) item { NetMarginPeriodCard(sales, netParams, now) }
         hint?.let { item { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         if (filter == SalesFilter.PAYOUTS) item { PayoutsHeader(sales) }
         val shown = lists[filter].orEmpty()
@@ -201,6 +204,7 @@ fun SalesScreen(
             SaleCard(
                 sale = sale,
                 netCents = Finance.netCents(sale, contributionRateBp),
+                netMargin = if (sale.counted) fr.vintedassistant.mobile.domain.NetMargin.ofSale(sale, netParams) else null,
                 date = if (sale.dateKnown) dateFormat.format(Date(sale.soldAt)) else "Date inconnue (import Vinted)",
                 due = if (sale.onVinted) ShippingDeadline.due(sale, now) else null,
                 onStatus = { actions.status(sale.id, it) },
@@ -234,6 +238,7 @@ fun SalesScreen(
 private fun SaleCard(
     sale: Sale,
     netCents: Long,
+    netMargin: fr.vintedassistant.mobile.domain.NetMargin.Breakdown? = null,
     date: String,
     due: ShippingDeadline.Due?,
     onStatus: (ShippingStatus) -> Unit,
@@ -265,6 +270,7 @@ private fun SaleCard(
                 color = if (!sale.counted) MaterialTheme.colorScheme.outline
                 else if (netCents >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
+            netMargin?.let { NetMarginLine(it) }
             if (sale.counted) SalePayoutLine(sale)
             state?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall,

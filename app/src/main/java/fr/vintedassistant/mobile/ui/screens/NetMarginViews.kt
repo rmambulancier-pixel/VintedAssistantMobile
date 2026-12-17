@@ -1,0 +1,150 @@
+package fr.vintedassistant.mobile.ui.screens
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import fr.vintedassistant.mobile.data.AppSettings
+import fr.vintedassistant.mobile.domain.Finance
+import fr.vintedassistant.mobile.domain.NetMargin
+import fr.vintedassistant.mobile.domain.Sale
+import fr.vintedassistant.mobile.reminders.RepublishReminder
+import fr.vintedassistant.mobile.ui.Field
+import java.time.Instant
+import java.time.ZoneId
+
+private val Green = Color(0xFF2E7D32)
+private val Orange = Color(0xFFE65100)
+
+@Composable
+fun netMarginColor(level: NetMargin.Level): Color = when (level) {
+    NetMargin.Level.GREEN -> Green
+    NetMargin.Level.ORANGE -> Orange
+    NetMargin.Level.RED -> MaterialTheme.colorScheme.error
+    NetMargin.Level.NONE -> MaterialTheme.colorScheme.outline
+}
+
+/** « 62,7 % net · orange (sous la cible) » : le mot accompagne toujours la couleur. */
+fun netMarginSummary(b: NetMargin.Breakdown): String {
+    val pct = b.percentBp?.let(NetMargin::formatPercent) ?: return "Bénéfice net : sans objet (prix nul)"
+    val word = when (b.level) {
+        NetMargin.Level.GREEN -> "vert, au-dessus de la cible de ${NetMargin.formatPercent(b.targetBp)}"
+        NetMargin.Level.ORANGE -> "orange, sous la cible de ${NetMargin.formatPercent(b.targetBp)}"
+        NetMargin.Level.RED -> "rouge, sous le plancher de ${NetMargin.formatPercent(b.floorBp)}"
+        NetMargin.Level.NONE -> "sans objet"
+    }
+    return "Bénéfice net toutes charges : $pct ($word)"
+}
+
+/** Pourcentage coloré ; un appui déplie le détail du calcul. [note] : précision sous le détail (estimation…). */
+@Composable
+fun NetMarginLine(b: NetMargin.Breakdown, note: String? = null, startOpen: Boolean = false) {
+    var open by rememberSaveable { mutableStateOf(startOpen) }
+    Column(Modifier.fillMaxWidth().clickable { open = !open }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            netMarginSummary(b) + if (open) "" else " ▸ détail",
+            color = netMarginColor(b.level),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (open) {
+            b.lines().forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+/** Synthèse du mois en cours et de l'année civile, en tête de l'écran Ventes. */
+@Composable
+fun NetMarginPeriodCard(sales: List<Sale>, params: NetMargin.Params, now: Long = System.currentTimeMillis()) {
+    val zone = ZoneId.systemDefault()
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val (month, year) = remember(sales, params, today) {
+        fun day(s: Sale) = Instant.ofEpochMilli(s.soldAt).atZone(zone).toLocalDate()
+        val dated = sales.filter { it.dateKnown }
+        NetMargin.ofPeriod(dated.filter { day(it).year == today.year && day(it).month == today.month }, params) to
+            NetMargin.ofPeriod(dated.filter { day(it).year == today.year }, params)
+    }
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Bénéfice net, toutes charges comprises", style = MaterialTheme.typography.titleSmall)
+            Text("Ce mois-ci", style = MaterialTheme.typography.labelLarge)
+            NetMarginLine(month)
+            Text("Depuis le 1er janvier", style = MaterialTheme.typography.labelLarge)
+            NetMarginLine(year)
+            Text(
+                "Vert au-dessus de ${NetMargin.formatPercent(params.targetBp)}, orange de ${NetMargin.formatPercent(params.floorBp)} " +
+                    "à ${NetMargin.formatPercent(params.targetBp)}, rouge sous ${NetMargin.formatPercent(params.floorBp)}. " +
+                    "Cotisations ${Finance.formatRate(params.effectiveContributionBp)}" + (if (params.acre) " (ACRE)" else "") +
+                    ", impôt ${Finance.formatRate(params.effectiveTaxBp)} : modifiables dans Réglages, Bénéfice net.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Réglages du bénéfice net : ACRE, impôt, autorisation des notifications d'alerte. */
+@Composable
+fun NetMarginSettingsSection(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit, onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val params = settings.netMargin
+    var tax by rememberSaveable { mutableStateOf(Finance.formatRate(settings.netTaxRateBp).removeSuffix(" %")) }
+    var allowed by remember { mutableStateOf(RepublishReminder.canNotify(context)) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        allowed = RepublishReminder.canNotify(context)
+        onMessage(if (granted) "Alertes de bénéfice net autorisées." else "Sans autorisation des notifications, les alertes orange et rouge restent visibles dans Ventes et sur les fiches, mais aucune notification ne s'affiche.")
+    }
+    Text(
+        "Plancher ${NetMargin.formatPercent(params.floorBp)}, cible ${NetMargin.formatPercent(params.targetBp)} du prix, toutes charges comprises. " +
+            "Notification immédiate si une vente ou une fiche passe orange ou rouge.",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "ACRE, première année : cotisations ${Finance.formatRate(NetMargin.ACRE_RATE_BP)} au lieu de ${Finance.formatRate(NetMargin.NORMAL_RATE_BP)}",
+            Modifier.weight(1f),
+        )
+        Switch(
+            checked = settings.netAcre,
+            onCheckedChange = { on -> onUpdate { it.copy(netAcre = on) } },
+            modifier = Modifier.semantics { contentDescription = "ACRE première année" },
+        )
+    }
+    Field("Impôt, en % du chiffre d'affaires", tax, { tax = it }, decimal = true)
+    OutlinedButton(onClick = {
+        val bp = Finance.parseRatePercent(tax)
+        if (bp == null) onMessage("Taux d'impôt invalide (exemple : 0 ou 1).")
+        else { onUpdate { it.copy(netTaxRateBp = bp) }; onMessage("Impôt du bénéfice net : ${Finance.formatRate(bp)}.") }
+    }, modifier = Modifier.fillMaxWidth()) { Text("Enregistrer l'impôt") }
+    Text(NetMargin.taxNote(params), style = MaterialTheme.typography.bodySmall)
+    if (!allowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Text("Notifications non autorisées : les alertes ne s'afficheront pas.", color = MaterialTheme.colorScheme.error)
+        OutlinedButton(onClick = { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Autoriser les alertes de bénéfice net")
+        }
+    }
+}

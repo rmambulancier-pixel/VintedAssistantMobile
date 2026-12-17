@@ -44,6 +44,7 @@ class VintedBoostApp : Application() {
         runCatching { fr.vintedassistant.mobile.reminders.ShippingReminder.schedule(this) }
         runCatching { fr.vintedassistant.mobile.reminders.AutoBackup.schedule(this) }
         runCatching { watchWidget() }
+        runCatching { watchNetMargin() }
         runCatching { watchMuse() }
         // eBay : synchronisation régulière, et immédiate après une vente enregistrée ailleurs.
         runCatching {
@@ -74,6 +75,27 @@ class VintedBoostApp : Application() {
             ) { _, _, _, _ -> Unit }
                 .debounce(30_000)
                 .collect { if (muse.syncEnabled) fr.vintedassistant.mobile.data.muse.MuseSyncWorker.now(this@VintedBoostApp) }
+        }
+    }
+
+    /**
+     * Bénéfice net (Coffre#25) : à chaque changement d'une vente, d'une fiche (prix, offre acceptée) ou des réglages
+     * (ACRE, impôt), recalcul et notification immédiate des ventes et fiches passées orange ou rouge. Le processus
+     * tourne aussi quand une vente arrive en arrière-plan (lecture des notifications, synchronisation eBay).
+     */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun watchNetMargin() {
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+        scope.launch {
+            kotlinx.coroutines.flow.combine(
+                container.articleRepository.articles,
+                container.articleRepository.sales,
+                container.settingsStore.settings,
+            ) { a, s, st -> Triple(a, s, st.netMargin) }
+                .debounce(1_500)
+                .collect { (a, s, p) ->
+                    runCatching { fr.vintedassistant.mobile.notifications.NetMarginNotifier.check(this@VintedBoostApp, s, a, p) }
+                }
         }
     }
 
