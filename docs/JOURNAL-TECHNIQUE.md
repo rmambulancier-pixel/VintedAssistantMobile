@@ -1508,3 +1508,10 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - « Reprendre des annonces » : liens Depop collés (ceux de Muse), fiche proposée par ressemblance des mots de l'adresse et du prix, pièces vendues et liens déjà notés exclus, aperçu modifiable, rien n'est noté avant « Relier ». Domaine pur `DepopLinks`, testé.
 - Diagnostic : journal des pages (adresse sans paramètres), codes HTTP, erreurs réseau et de script ; bandeau « Ça coince ? » après 20 s de chargement, page blanche ou écran de connexion Google ; verdict en clair (connexion Google refusée en vue intégrée → « Continue with email », refus 403/429 sans contournement, page blanche → recharger ou changer de mode) et rapport copiable. Domaine pur `DepopDiagnosis`, testé.
 - Tests : 369, 0 échec. Constaté : capture de l'écran Depop. Hypothèse non vérifiée : comportement réel du formulaire Depop et de la connexion Google.
+
+## 1.65.1 (17 déc 2026) · Depop intégré : connexion par lien e-mail
+
+- Constaté (rapport de diagnostic de Mickaël) : la connexion « Continue with email » mène à `/magic-link/`, Depop envoie un lien par e-mail ; touché depuis l'e-mail, ce lien s'ouvre hors d'Étal.
+- Sur cette page, Étal explique quoi faire : copier l'adresse du lien dans l'e-mail, puis « Coller un lien ». « Coller un lien » accepte aussi les liens de suivi des e-mails (premier lien https si aucun lien depop.com).
+- Le bruit de la console de Depop (`%c… font-size:0;color:transparent`) n'est plus compté comme erreur de script.
+- Tests : 370, 0 échec.

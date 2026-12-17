@@ -206,7 +206,7 @@ fun DepopWebScreen(
         val clip = runCatching { context.getSystemService(ClipboardManager::class.java)?.primaryClip }.getOrNull()
         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
         val link = DepopSite.linkIn(text)
-        if (link == null) status = "Aucun lien Depop copié. Sur le lien (e-mail de connexion, annonce) : appui long, « Copier l'adresse du lien »."
+        if (link == null) status = "Aucun lien copié. Sur le lien (e-mail de connexion, annonce) : appui long, « Copier l'adresse du lien »."
         else { session.webView?.loadUrl(link); status = null }
     }
 
@@ -476,6 +476,7 @@ fun DepopWebScreen(
                                 loading = false
                                 currentUrl = url.orEmpty()
                                 note("chargée", DepopDiagnosis.clean(url))
+                                if (DepopSite.isMagicLinkPage(url)) status = DepopSite.MAGIC_HINT
                             }
 
                             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
@@ -499,7 +500,8 @@ fun DepopWebScreen(
                         }
                         webChromeClient = object : WebChromeClient() {
                             override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
-                                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) note("console", m.message().orEmpty())
+                                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR &&
+                                    !DepopSite.consoleNoise(m.message().orEmpty())) note("console", m.message().orEmpty())
                                 return true
                             }
 

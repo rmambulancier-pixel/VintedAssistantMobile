@@ -30,6 +30,7 @@ object DepopDiagnosis {
                 out += "Connexion Google ou Apple en cours dans la vue intégrée. Google refuse souvent ces vues et la page peut " +
                     "rester blanche après le choix du compte. Reviens en arrière et choisis « Continue with email » : Depop envoie " +
                     "un code ou un lien par e-mail, qui marche dans Étal."
+            Regex("depop\\.com/magic-link").containsMatchIn(f.url) -> out += DepopSite.MAGIC_HINT
             last?.kind == "http" && (last.text.startsWith("403") || last.text.startsWith("429")) ->
                 out += "Depop refuse l'accès (${last.text}). Étal n'essaie pas de passer outre : attends quelques minutes, " +
                     "repasse en version mobile, ou publie depuis l'appli Depop."

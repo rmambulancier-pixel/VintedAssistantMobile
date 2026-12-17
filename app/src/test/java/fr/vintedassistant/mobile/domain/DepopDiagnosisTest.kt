@@ -28,4 +28,13 @@ class DepopDiagnosisTest {
         val report = DepopDiagnosis.report("1.65.0", facts("https://www.depop.com/?token=abc"), listOf("ok"))
         assertFalse(report.contains("abc"))
     }
+
+    @Test fun magicLinkPage() {
+        val f = DepopDiagnosis.Facts("https://www.depop.com/magic-link/", false, 0, 121, true, emptyList())
+        assertTrue(DepopDiagnosis.verdict(f).first().contains("Coller un lien"))
+        assertTrue(DepopSite.consoleNoise("%c%d font-size:0;color:transparent NaN"))
+        assertFalse(DepopSite.consoleNoise("TypeError: x is undefined"))
+        assertTrue(DepopSite.linkIn("Log in: https://www.depop.com/magic-link/?token=abc.") == "https://www.depop.com/magic-link/?token=abc")
+        assertTrue(DepopSite.linkIn("<https://u123.ct.sendgrid.net/ls/click?upn=xyz>") == "https://u123.ct.sendgrid.net/ls/click?upn=xyz")
+    }
 }

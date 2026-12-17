@@ -11,7 +11,16 @@ object DepopSite {
 
     private val PRODUCT = Regex("""https?://(?:www\.)?depop\.com/products/([A-Za-z0-9_-]+)/?""")
     private val NOT_PRODUCT = setOf("create", "edit", "new")
-    private val LINK = Regex("""https?://(?:www\.)?depop\.com/\S+""")
+    private val LINK = Regex("""https?://(?:[\w-]+\.)*depop\.com/\S+""")
+    private val ANY = Regex("""https://[\w.-]+\.[a-z]{2,}/\S+""")
+    const val MAGIC_HINT = "Depop t'a envoyé un lien de connexion par e-mail. Ne le touche pas directement : il s'ouvrirait dans " +
+        "Chrome ou l'appli Depop, pas dans Étal. Dans l'e-mail, fais un appui long sur le bouton de connexion, « Copier l'adresse " +
+        "du lien », puis reviens ici et touche « Coller un lien »."
+
+    fun isMagicLinkPage(url: String?): Boolean = url.orEmpty().contains("depop.com/magic-link")
+
+    /** Bruit de la console de Depop (style vide, pas une erreur) : « %c%d font-size:0;color:transparent ». */
+    fun consoleNoise(message: String): Boolean = message.startsWith("%c") && message.contains("font-size:0")
 
     /** Navigation gardée dans Étal : le web (connexion, vérifications comprises), sauf les boutiques d'applis. */
     fun staysInApp(scheme: String?, host: String?): Boolean {
@@ -34,7 +43,9 @@ object DepopSite {
         return u.contains("depop.com/products/create") || u.contains("/edit") || u.contains("sellinghub")
     }
 
-    fun linkIn(text: String?): String? = LINK.find(text.orEmpty())?.value?.trimEnd('.', ',', ')')
+    /** Lien Depop collé ; à défaut, le premier lien https (les e-mails passent souvent par un lien de suivi qui redirige vers Depop). */
+    fun linkIn(text: String?): String? =
+        (LINK.find(text.orEmpty()) ?: ANY.find(text.orEmpty()))?.value?.trimEnd('.', ',', ')', '>')
 
     /**
      * Agent « ordinateur » : Depop propose la publication sur son site surtout pour ordinateur. Même moteur, même
