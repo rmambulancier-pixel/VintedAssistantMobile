@@ -17,7 +17,7 @@ gh api "repos/{owner}/{repo}/issues?state=open&labels=pour-mickael" --jq '.[] | 
 
 Rien n'est fusionné sans l'accord explicite de Mickaël. En session interactive, il peut autoriser une fusion ou un push sur une branche d'intégration : c'est sa validation. Sans autorisation explicite, travaille sur une branche `claude/…` et ouvre une pull request.
 
-Branches d'intégration : `main` pour Coffre et MesHeures-Neuf ; `dev/reprise` pour Étal (`VintedAssistantMobile`), dont le `main` ne contient que la documentation.
+Branches d'intégration : `main` pour Coffre, MesHeures-Neuf et Money-Pilot ; `dev/reprise` pour Étal (`VintedAssistantMobile`), dont le `main` ne contient que la documentation.
 
 ## Échanges avec Muse
 
