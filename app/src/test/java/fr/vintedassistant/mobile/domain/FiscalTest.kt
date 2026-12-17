@@ -39,7 +39,10 @@ class FiscalTest {
         val l = Fiscal.year(sales, 2026, "Leboncoin")
         assertEquals(2, l.sales)
         assertFalse(l.reached)
-        assertEquals(listOf("Vinted", "Leboncoin"), Fiscal.platformsOf(sales, 2026))
+        assertEquals(listOf("Vinted", "eBay", "Leboncoin", "Depop", "Opla"), Fiscal.platformsOf(sales, 2026))
+        // Les cinq plateformes restent affichées sans aucune vente.
+        assertEquals(listOf("Vinted", "eBay", "Leboncoin", "Depop", "Opla"), Fiscal.platformsOf(emptyList(), 2026))
+        assertEquals("Opla : DAC7 2026, 0/30 ventes, 0,00 € sur 2 000 €.", Fiscal.text(Fiscal.year(emptyList(), 2026, "Opla")))
     }
 
     @Test fun `registre des achats`() {

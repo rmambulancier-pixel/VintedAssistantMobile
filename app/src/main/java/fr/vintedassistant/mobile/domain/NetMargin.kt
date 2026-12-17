@@ -6,18 +6,18 @@ import java.math.RoundingMode
 /**
  * Bénéfice net en pourcentage du chiffre d'affaires, toutes charges comprises (Coffre#25) : coût d'achat, frais de
  * plateforme et de paiement, envoi non refacturé, emballage, cotisations sociales (micro-entreprise, vente de
- * marchandises) et impôt éventuel. Plancher 60 %, cible 65 % : vert au-dessus de 65 %, orange de 60 à 65 % inclus,
- * rouge sous 60 %. Calcul pur, sans Android : l'affichage et la notification s'appuient dessus.
+ * marchandises) et impôt éventuel. Plancher 60 %, cible 62 % : vert au-dessus de 62 %, orange de 60 à 62 % inclus,
+ * rouge sous 60 %. Mêmes valeurs que MoneyPilot. Calcul pur, sans Android : l'affichage et la notification s'appuient dessus.
  */
 object NetMargin {
-    /** Cotisations vente de marchandises, taux normal : 12,3 % du chiffre d'affaires. */
-    const val NORMAL_RATE_BP = 1230
+    /** Cotisations vente de marchandises, taux prudent : 12,4 % du chiffre d'affaires. */
+    const val NORMAL_RATE_BP = 1240
     /** Cotisations avec l'ACRE, première année (création après le 1er juillet 2026) : 9,3 %. */
     const val ACRE_RATE_BP = 930
     /** Abattement forfaitaire micro-fiscal des ventes : 71 %. */
     const val SALES_ABATEMENT_BP = 7100
     const val FLOOR_BP = 6000
-    const val TARGET_BP = 6500
+    const val TARGET_BP = 6200
     /** Chiffre d'affaires annuel approximatif avant impôt sur la base du foyer : estimation, jamais une garantie. */
     const val TAX_FREE_REVENUE_ESTIMATE_CENTS = 14_700_000L
 

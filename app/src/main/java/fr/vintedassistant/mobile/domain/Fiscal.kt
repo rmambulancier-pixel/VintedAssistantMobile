@@ -6,7 +6,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Repères fiscaux, sans conseil : seuils de déclaration DAC7 de Vinted (30 ventes ou 2 000 € sur l'année civile,
+ * Repères fiscaux, sans conseil : seuils de déclaration DAC7 par plateforme (Vinted, eBay, Leboncoin, Depop, Opla : 30 ventes ou 2 000 € sur l'année civile,
  * l'un ou l'autre) et registres exportables (livre des recettes, registre des achats), tirés des ventes et des
  * commandes fournisseur déjà dans l'application.
  */
@@ -33,12 +33,15 @@ object Fiscal {
         return Year(year, list.size, list.sumOf { it.salePriceCents }, list.count { !it.dateKnown }, SalePlatform.of(platform).label)
     }
 
-    /** Plateformes en ligne (hors vente directe et « autre ») qui ont des ventes dans l'année, Vinted d'abord. */
-    fun platformsOf(sales: List<Sale>, year: Int): List<String> {
-        val online = setOf(SalePlatform.VINTED, SalePlatform.LEBONCOIN, SalePlatform.EBAY, SalePlatform.OPLA, SalePlatform.DEPOP)
-        val used = sales.filter { it.counted && yearOf(it.soldAt) == year }.map { SalePlatform.of(it.platform) }.toSet()
-        return (listOf(SalePlatform.VINTED) + used.filter { it in online && it != SalePlatform.VINTED }).map { it.label }
-    }
+    /** Plateformes en ligne suivies pour DAC7, chacune avec son propre seuil, dans l'ordre d'affichage. */
+    val DAC7_PLATFORMS = listOf(SalePlatform.VINTED, SalePlatform.EBAY, SalePlatform.LEBONCOIN, SalePlatform.DEPOP, SalePlatform.OPLA)
+
+    /**
+     * Plateformes à afficher pour DAC7 : les cinq plateformes en ligne, toujours, même sans vente dans l'année
+     * (0/30 ventes), pour suivre chaque seuil séparément. [sales] et [year] restent pour la compatibilité.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun platformsOf(sales: List<Sale>, year: Int): List<String> = DAC7_PLATFORMS.map { it.label }
 
     fun text(y: Year): String = when {
         y.reached -> "${y.platform} : seuil DAC7 ${y.year} atteint (${y.sales} ventes, ${Money.formatEuros(y.revenueCents)}). " +
