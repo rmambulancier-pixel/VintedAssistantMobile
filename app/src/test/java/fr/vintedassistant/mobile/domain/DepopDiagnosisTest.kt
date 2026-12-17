@@ -37,4 +37,12 @@ class DepopDiagnosisTest {
         assertTrue(DepopSite.linkIn("Log in: https://www.depop.com/magic-link/?token=abc.") == "https://www.depop.com/magic-link/?token=abc")
         assertTrue(DepopSite.linkIn("<https://u123.ct.sendgrid.net/ls/click?upn=xyz>") == "https://u123.ct.sendgrid.net/ls/click?upn=xyz")
     }
+
+    @Test fun securityCheckFailedIsExplainedNotBypassed() {
+        val e = listOf(DepopDiagnosis.Event(1, "vérification", "échec"))
+        val desk = DepopDiagnosis.verdict(DepopDiagnosis.Facts("https://www.depop.com/login/", false, 0, 300, true, e)).first()
+        assertTrue(desk.contains("ne la contourne pas") && desk.contains("désactive-la"))
+        val mob = DepopDiagnosis.verdict(DepopDiagnosis.Facts("https://www.depop.com/login/", false, 0, 300, false, e)).first()
+        assertFalse(mob.contains("désactive-la"))
+    }
 }

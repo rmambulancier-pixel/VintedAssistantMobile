@@ -1515,3 +1515,10 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - Sur cette page, Étal explique quoi faire : copier l'adresse du lien dans l'e-mail, puis « Coller un lien ». « Coller un lien » accepte aussi les liens de suivi des e-mails (premier lien https si aucun lien depop.com).
 - Le bruit de la console de Depop (`%c… font-size:0;color:transparent`) n'est plus compté comme erreur de script.
 - Tests : 370, 0 échec.
+
+## 1.65.2 (17 déc 2026) · Depop intégré : échec de la vérification de sécurité
+
+- Constaté (capture de Mickaël) : à la connexion par e-mail, la vérification Cloudflare de Depop échoue dans la vue intégrée (« Security verification failed »), en « Version ordinateur ».
+- Hypothèse : l'agent « ordinateur » annoncé ne correspond pas au reste du navigateur (Android), incohérence qui peut faire échouer la vérification. Étal ne contourne pas la vérification ; il cesse seulement de se présenter autrement qu'il n'est : la version mobile devient le mode par défaut, « Version ordinateur » reste au choix une fois connecté.
+- Le diagnostic repère l'échec (lecture du seul texte d'échec affiché), affiche « Ça coince ? » et explique : désactiver « Version ordinateur », recharger, recommencer ; si l'échec revient, publier depuis l'appli Depop et relier par « Reprendre des annonces ».
+- Tests : 371, 0 échec. Non vérifié : que la version mobile passe la vérification.

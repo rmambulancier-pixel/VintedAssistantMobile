@@ -87,7 +87,7 @@ private class DepopSession {
  * la description (titre court en première ligne, au plus cinq hashtags) et le prix, et note l'annonce publiée.
  * Aucun script ne remplit ni ne lit les pages : les conditions de Depop interdisent les robots et l'accès automatisé
  * non autorisés. Depop dit que la publication sur son site se fait surtout sur ordinateur : la « Version ordinateur »
- * (activée d'office) présente Étal comme un navigateur d'ordinateur, comme le ferait Chrome.
+ * (désactivée d'office depuis 1.65.2 : elle peut faire échouer la vérification Cloudflare) présente Étal comme un navigateur d'ordinateur, comme le ferait Chrome.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -113,7 +113,7 @@ fun DepopWebScreen(
     val scope = rememberCoroutineScope()
     val tint = platformTint(SalePlatform.DEPOP)
     var selectedId by rememberSaveable { mutableStateOf(initialArticleId) }
-    var desktop by rememberSaveable { mutableStateOf(true) }
+    var desktop by rememberSaveable { mutableStateOf(false) }
     var help by rememberSaveable { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     var askPhotos by remember { mutableStateOf(false) }
@@ -273,6 +273,7 @@ fun DepopWebScreen(
         scope.launch {
             val chars = session.webView?.evalJs("(function(){return String(document.body?document.body.innerText.trim().length:0);})();")
                 ?.trim('"')?.toIntOrNull()
+            if (session.webView?.evalJs(DepopDiagnosis.CHECK_FAILED_JS)?.contains("1") == true) note("vérification", "échec de la vérification de sécurité")
             val f = DepopDiagnosis.Facts(currentUrl, loading, if (loading) System.currentTimeMillis() - loadingSince else 0, chars, desktop, events.toList())
             val v = DepopDiagnosis.verdict(f)
             diagnosis = v to DepopDiagnosis.report(fr.vintedassistant.mobile.ui.screens.appVersion(context), f, v)
@@ -289,7 +290,9 @@ fun DepopWebScreen(
             val chars = session.webView?.evalJs("(function(){return String(document.body?document.body.innerText.trim().length:0);})();")
                 ?.trim('"')?.toIntOrNull()
             val h = currentUrl.substringAfter("://").substringBefore('/')
-            if (chars == 0 || h.endsWith("accounts.google.com")) stuck = true
+            val failed = session.webView?.evalJs(DepopDiagnosis.CHECK_FAILED_JS)?.contains("1") == true
+            if (failed) note("vérification", "échec de la vérification de sécurité")
+            if (chars == 0 || failed || h.endsWith("accounts.google.com")) stuck = true
         }
     }
 
@@ -563,9 +566,9 @@ private fun DepopHelpDialog(betaActive: Boolean, onBeta: (Boolean) -> Unit, onDo
                         "Depop, puis « C'est publié » ici : l'annonce est comptée dans l'encadré Depop.",
                 )
                 Text(
-                    "Depop prévoit la publication sur son site surtout pour ordinateur : « Version ordinateur » est activée " +
-                        "d'office, la page est plus large, pince pour zoomer. Si la création d'annonce n'apparaît pas, ouvre le " +
-                        "« Selling Hub » puis « Drafts ».",
+                    "Connecte-toi en version mobile : la vérification de sécurité de Depop peut échouer en « Version ordinateur ». " +
+                        "Une fois connecté, si la création d'annonce n'apparaît pas, active « Version ordinateur » (page plus large, " +
+                        "pince pour zoomer) ou ouvre le « Selling Hub » puis « Drafts ».",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(

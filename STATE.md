@@ -1,7 +1,7 @@
 # STATE
 
 ## État actuel
-- Version 1.65.1 (versionCode 147) sur la branche `feat/depop-visible` (pull request, non fusionnée) ; `dev/reprise` en 1.62.0.
+- Version 1.65.2 (versionCode 148) sur la branche `feat/depop-visible` (pull request, non fusionnée) ; `dev/reprise` en 1.62.0.
 - Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 

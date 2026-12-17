@@ -16,6 +16,10 @@ object DepopDiagnosis {
         val events: List<Event>,
     )
 
+    /** Lit seulement si la page affiche l'échec de la vérification de sécurité de Depop (Cloudflare). */
+    const val CHECK_FAILED_JS = "(function(){var t=document.body?document.body.innerText:'';" +
+        "return /verification failed|échec de la vérification/i.test(t)?'1':'0';})();"
+
     /** Adresse sans paramètres ni ancre : schéma, domaine et chemin. */
     fun clean(url: String?): String = url.orEmpty().substringBefore('#').substringBefore('?').take(120)
 
@@ -30,6 +34,13 @@ object DepopDiagnosis {
                 out += "Connexion Google ou Apple en cours dans la vue intégrée. Google refuse souvent ces vues et la page peut " +
                     "rester blanche après le choix du compte. Reviens en arrière et choisis « Continue with email » : Depop envoie " +
                     "un code ou un lien par e-mail, qui marche dans Étal."
+            f.events.any { it.kind == "vérification" } ->
+                out += "La vérification de sécurité de Depop (Cloudflare) a refusé la vue intégrée. Étal ne la contourne pas. " +
+                    (if (f.desktop) "La « Version ordinateur » fait passer Étal pour un ordinateur alors que c'est un téléphone, ce qui peut " +
+                        "faire échouer la vérification : désactive-la, touche « Recharger » et recommence la connexion. "
+                    else "Touche « Recharger » et recommence une fois. ") +
+                    "Si l'échec revient, Depop intégré n'est pas utilisable pour la connexion : publie depuis l'appli Depop et relie " +
+                    "les annonces avec « Reprendre des annonces »."
             Regex("depop\\.com/magic-link").containsMatchIn(f.url) -> out += DepopSite.MAGIC_HINT
             last?.kind == "http" && (last.text.startsWith("403") || last.text.startsWith("429")) ->
                 out += "Depop refuse l'accès (${last.text}). Étal n'essaie pas de passer outre : attends quelques minutes, " +
