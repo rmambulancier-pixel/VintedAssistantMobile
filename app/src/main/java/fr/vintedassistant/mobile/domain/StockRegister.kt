@@ -72,11 +72,18 @@ object StockRegister {
         val inHandCostCents: Long get() = pieces.filter { it.state.group == Group.IN_HAND }.sumOf { it.article?.costCents ?: it.lot.landedUnitCents }
     }
 
-    fun build(stock: StockOverview, sales: List<Sale>): List<Sheet> {
+    /** Clé d'un « ce n'est pas ce bijou » donné pour une vente sans fiche : vente et bijou. */
+    fun notHereKey(saleId: Long, productKey: String) = "$saleId@$productKey"
+
+    /**
+     * [notHere] : ventes sans fiche dont l'utilisateur a dit qu'elles ne viennent pas de ce bijou (il est chez lui).
+     * La vente n'est alors plus proposée sur ce bijou ; elle reste proposée ailleurs.
+     */
+    fun build(stock: StockOverview, sales: List<Sale>, notHere: Set<String> = emptySet()): List<Sheet> {
         val saleOf = sales.filter { it.articleId != null && it.counted }.groupBy { it.articleId!! }
             .mapValues { (_, l) -> l.maxByOrNull { it.soldAt }!! }
         val orphans = sales.filter { it.counted && it.articleId == null }
-        return stock.products.map { p -> sheet(p, saleOf, orphans) }
+        return stock.products.map { p -> sheet(p, saleOf, orphans.filter { notHereKey(it.id, p.key) !in notHere }) }
     }
 
     private fun sheet(p: StockProduct, saleOf: Map<Long, Sale>, orphans: List<Sale>): Sheet {

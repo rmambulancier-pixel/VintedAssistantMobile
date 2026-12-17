@@ -1494,3 +1494,10 @@ Constaté sur le téléphone (1.62.0) : ni raccourci ni encadré Depop sur l'Acc
 - Captures d'écran de test : la carte des rattachements ne plante plus hors de l'appli.
 
 Aucune migration, aucune donnée modifiée. Tests : 358 unitaires (`DepopTallyTest`). Signature inchangée (certificat SHA-256 2d2ccbde…517d2).
+
+## 1.64.0 (17 décembre 2026) : Depop intégré, registre « pas ce bijou »
+
+- Depop intégré (`ui/depop/DepopWebScreen.kt`, `DepopSite`) : le site depop.com dans Étal, sur le modèle d'Opla intégré. Choix du bijou (sans ceux déjà sur Depop), photos de la fiche proposées quand la page en demande (quatre au plus), « Description » (titre court en première ligne, Depop n'a pas de champ titre ; cinq hashtags au plus), « Prix », « C'est publié » (lien de l'annonce noté s'il est affiché). Aucun script de remplissage ni de lecture : les conditions de Depop interdisent robots et accès automatisé non autorisés. « Version ordinateur » activée d'office, l'aide de Depop présentant la publication sur son site comme faite sur ordinateur ; adresses de vente et du Selling Hub à confirmer sur le téléphone. Ouvert par le raccourci Depop de Stock et depuis la comparaison Depop (qui garde aussi l'appli).
+- Registre du stock : une vente sans fiche proposée sur un bijou que Mickaël a bien chez lui (bracelet trèfle doré onyx, 17 décembre) avait seulement « La pièce vendue est : … » ; ajout de « Pas ce bijou : il est chez moi », gardé dans les préférences (`RegisterChoices`), pris en compte par le registre, l'inventaire guidé et le compteur de Stock. La vente reste proposée sur les autres bijoux. Le cas « peut-être déjà vendue » gardait déjà « Je l'ai : créer la fiche ».
+
+Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTest`, registre). Capture de l'écran Depop intégré (cadre sans site).

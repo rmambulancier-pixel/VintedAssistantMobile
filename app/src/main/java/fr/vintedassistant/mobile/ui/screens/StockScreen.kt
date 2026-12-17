@@ -102,6 +102,8 @@ class StockActions(
     val openVinted: () -> Unit,
     /** « Opla intégré » : annonces préparées pour l'appli Opla, publiées par l'utilisateur. */
     val openOpla: () -> Unit = {},
+    /** Depop intégré : le site Depop dans Étal. */
+    val openDepop: () -> Unit = {},
     /** « Préparation en lot » : tableau des fiches, CSV, paquets de publication. */
     val openBatch: () -> Unit = {},
     /** « Optimiseur » : titres, prix, descriptions par plateforme, cohérence des photos. */
@@ -358,8 +360,9 @@ fun StockScreen(
             }
         }
         item {
-            val toFix = remember(stock, sales) {
-                stock?.let { st -> fr.vintedassistant.mobile.domain.StockRegister.build(st, sales).count { it.issues.isNotEmpty() || !it.balanced } } ?: 0
+            val notHere = rememberNotHere()
+            val toFix = remember(stock, sales, notHere) {
+                stock?.let { st -> fr.vintedassistant.mobile.domain.StockRegister.build(st, sales, notHere).count { it.issues.isNotEmpty() || !it.balanced } } ?: 0
             }
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LinkFixesCard()
@@ -1342,14 +1345,14 @@ private fun StockTools(actions: StockActions, toFix: Int) {
         Column(Modifier.padding(vertical = 12.dp, horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             fun tint(p: fr.vintedassistant.mobile.domain.SalePlatform) = fr.vintedassistant.mobile.ui.EtalColors.platform(p)
-            // Les cinq plateformes, dans l'ordre des encadrés du bilan : intégrées (Vinted, Opla) ou appli (Leboncoin, Depop).
+            // Les cinq plateformes, dans l'ordre des encadrés du bilan : intégrées (Vinted, Opla, Depop) ou appli (Leboncoin).
             Row(Modifier.fillMaxWidth()) {
                 ToolTile("Vinted", actions.openVinted, Modifier.weight(1f), letter = "V", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.VINTED))
                 ToolTile("Leboncoin", { openSellerApp(ctx, fr.vintedassistant.mobile.domain.SalePlatform.LEBONCOIN.label) }, Modifier.weight(1f), letter = "L",
                     tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.LEBONCOIN))
                 ToolTile("Tout sur eBay", actions.openEbayBulk, Modifier.weight(1f), letter = "e", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.EBAY))
                 ToolTile("Opla", actions.openOpla, Modifier.weight(1f), letter = "O", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.OPLA))
-                ToolTile("Depop", { openSellerApp(ctx, fr.vintedassistant.mobile.domain.SalePlatform.DEPOP.label) }, Modifier.weight(1f), letter = "D",
+                ToolTile("Depop", actions.openDepop, Modifier.weight(1f), letter = "D",
                     tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.DEPOP))
             }
             Row(Modifier.fillMaxWidth()) {

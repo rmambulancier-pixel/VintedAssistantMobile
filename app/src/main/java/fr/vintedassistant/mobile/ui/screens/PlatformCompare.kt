@@ -170,6 +170,10 @@ fun PlatformCompareDialog(
                             SalePlatform.VINTED -> OutlinedButton(onClick = { onDismiss(); actions.openVinted() }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Ouvrir Vinted intégré")
                             }
+                            SalePlatform.DEPOP -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { onDismiss(); actions.openDepop() }, modifier = Modifier.weight(1f)) { Text("Depop intégré") }
+                                OutlinedButton(onClick = { openSellerApp(context, platform.label) }, modifier = Modifier.weight(1f)) { Text("Appli Depop") }
+                            }
                             else -> OutlinedButton(onClick = { openSellerApp(context, platform.label) }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Ouvrir ${platform.label}")
                             }

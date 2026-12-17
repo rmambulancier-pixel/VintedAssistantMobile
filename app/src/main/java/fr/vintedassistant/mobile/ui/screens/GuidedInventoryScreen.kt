@@ -52,8 +52,9 @@ fun GuidedInventoryScreen(
 ) {
     val context = LocalContext.current
     val parents by context.container().articleRepository.parentModels.collectAsState(initial = emptyList())
-    val models = remember(stock, sales, parents) {
-        stock?.let { GuidedInventory.models(StockRegister.build(it, sales), it.unlinked, sales, parents) }.orEmpty()
+    val notHere = rememberNotHere()
+    val models = remember(stock, sales, parents, notHere) {
+        stock?.let { GuidedInventory.models(StockRegister.build(it, sales, notHere), it.unlinked, sales, parents) }.orEmpty()
     }
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     val counted = remember { mutableStateMapOf<String, Int>().apply { putAll(GuidedInventory.decode(prefs.getString(K_COUNTS, null))) } }

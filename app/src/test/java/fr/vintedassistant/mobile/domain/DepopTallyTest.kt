@@ -57,4 +57,16 @@ class DepopTallyTest {
         assertEquals("Mets-la en pause sur Leboncoin.", PlatformTally.reminder(listOf("Leboncoin")))
         assertEquals(null, PlatformTally.reminder(emptyList()))
     }
+
+    @Test
+    fun registerAnswerNotHereRemovesTheSaleFromThatJewelOnly() {
+        val now = 100L
+        val order = PurchaseOrder(1, "Nihao", "NH1", now, 300, 0, 0,
+            listOf(PurchaseItem(10, 1, "Bracelet trèfle doré strass noirs onyx", null, 150, 1, 150, 0, sku = "NH53003563")))
+        val sale = Sale(5, null, "Bracelet trèfle doré strass noirs", "", 800, 150, 0, now, null)
+        val stock = StockLedger.build(listOf(order), emptyList())
+        val key = stock.products.single().key
+        assertEquals(1, StockRegister.build(stock, listOf(sale)).single().issues.count { it.kind == StockRegister.IssueKind.ORPHAN_SALE })
+        assertEquals(0, StockRegister.build(stock, listOf(sale), setOf(StockRegister.notHereKey(5, key))).single().issues.size)
+    }
 }
