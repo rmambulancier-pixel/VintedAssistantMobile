@@ -16,7 +16,8 @@
         <package android:name="com.depop" />
         <!-- MoneyPilot (comptes du foyer) : échange local, voir docs/echange-moneypilot.md. -->
         <package android:name="app.moneypilot" />
-        <!-- Centre de commandement : savoir si MesHeures et Coffre sont installés, et les ouvrir. -->
+        <!-- Centre de commandement : savoir si MesHeures et Coffre sont installés, les ouvrir et lire leur ligne
+             (content://<paquet>.resume/ligne, lecture seule). -->
         <package android:name="com.mesheures.app" />
         <package android:name="fr.coffre.app" />
         <provider android:authorities="app.moneypilot.echange" />
@@ -73,6 +74,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/command_center_widget_info" />
+        </receiver>
+
+        <!-- Étal compact 4 × 1 (Coffre#26) : ventes, net et colis sur une ligne, pour les pages 2 à 4. -->
+        <receiver
+            android:name=".widget.EtalCompactWidget"
+            android:exported="false"
+            android:label="@string/etal_compact_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/etal_compact_widget_info" />
         </receiver>
 
         <!-- Widget d'écran d'accueil : ventes du mois, colis à déposer, stock. -->

@@ -5,9 +5,11 @@ import fr.vintedassistant.mobile.domain.CommandCenter.Reading
 import fr.vintedassistant.mobile.domain.CommandCenter.Source
 import fr.vintedassistant.mobile.domain.CommandCenter.Tone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Centre de commandement (Coffre#26). Exemples inventés. */
 class CommandCenterTest {
     private fun summary(parcels: Int) = WidgetSummary(
         monthLabel = "Ventes de décembre", revenue = "120,00 €", goalPercent = null, goalText = "",
@@ -35,17 +37,80 @@ class CommandCenterTest {
         assertEquals(listOf(App.ETAL), lines.map { it.app })
     }
 
-    @Test fun `lecture pas encore reliee, ligne grise sans chiffre`() {
+    @Test fun `source illisible, ligne grise sans chiffre`() {
         val lines = CommandCenter.lines(CommandCenter.etal(summary(0)), Source(true), Source(true), Source(true))
         assertEquals(listOf(App.MESHEURES, App.ETAL, App.MONEYPILOT), lines.map { it.app })
-        val mh = lines.first()
-        assertEquals(Tone.DIM, mh.tone)
-        assertTrue(mh.main.none { it.isDigit() } && mh.status.isEmpty())
+        lines.filter { it.app != App.ETAL }.forEach { l ->
+            assertEquals(Tone.DIM, l.tone)
+            assertTrue(l.main.none { it.isDigit() } && l.status.isEmpty() && l.bars.isEmpty())
+        }
     }
 
-    @Test fun `Coffre sans alerte, page calme`() {
+    @Test fun `Coffre sans alerte ou illisible, page calme`() {
+        val calm = CommandCenter.parse("""{"version":1,"principal":"","statut":"","ton":"normal"}""")
+        assertEquals(listOf(App.ETAL), CommandCenter.lines(null, Source(false), Source(false), Source(true, calm)).map { it.app })
         val lines = CommandCenter.lines(null, Source(false), Source(false), Source(true, null))
         assertEquals(listOf(App.ETAL), lines.map { it.app })
         assertEquals(Tone.DIM, lines.single().tone)
+    }
+
+    @Test fun `Coffre, une alerte unique`() {
+        val alert = CommandCenter.parse("""{"version":1,"principal":"Audience demain","statut":"demain","ton":"orange"}""")
+        val line = CommandCenter.lines(null, Source(false), Source(false), Source(true, alert)).last()
+        assertEquals(App.COFFRE, line.app)
+        assertEquals("Audience demain", line.main)
+        assertEquals(Tone.ORANGE, line.tone)
+    }
+
+    @Test fun `ligne MesHeures avec ses barres semaine et quatorzaine`() {
+        val r = CommandCenter.parse(
+            """{"version":1,"principal":"Service · 7h00 → 19h00","statut":"Demain · 7h00 → 19h00","ton":"orange",
+               "barres":[{"libelle":"Sem.","valeur":"44h00 / 48h00","pourcent":92,"ton":"orange"},
+                         {"libelle":"Quat.","valeur":"52h00 / 70h00","pourcent":74,"ton":"vert"}]}""",
+        )!!
+        val line = CommandCenter.lines(null, Source(true, r), Source(false), Source(false)).first()
+        assertEquals(App.MESHEURES, line.app)
+        assertEquals("Demain · 7h00 → 19h00", line.status)
+        assertEquals(2, line.bars.size)
+        assertEquals(92, line.bars[0].percent)
+        assertEquals(Tone.ORANGE, line.bars[0].tone)
+        assertEquals("52h00 / 70h00", line.bars[1].value)
+    }
+
+    @Test fun `document inconnu ou casse, illisible`() {
+        assertNull(CommandCenter.parse("""{"version":2,"principal":"x"}"""))
+        assertNull(CommandCenter.parse("pas du json"))
+        assertNull(CommandCenter.parse(null))
+    }
+
+    @Test fun `benefice net, vert au-dessus de 62, orange de 60 a 62, rouge sous 60`() {
+        fun at(net: Long) = CommandCenter.netProfit(NetMargin.compute(10_000, 10_000 - net - 1240, 0))
+        // Chiffre d'affaires 100 € ; cotisations 12,40 € au taux normal ; coût ajusté pour viser le bénéfice voulu.
+        assertEquals(Tone.GREEN, at(6_250)!!.second)
+        assertEquals("Bénéfice 62,5 %", at(6_250)!!.first)
+        assertEquals(Tone.ORANGE, at(6_200)!!.second)
+        assertEquals(Tone.ORANGE, at(6_000)!!.second)
+        assertEquals(Tone.RED, at(5_999)!!.second)
+        assertNull(CommandCenter.netProfit(NetMargin.ofPeriod(emptyList())))
+    }
+
+    @Test fun `MoneyPilot, budget publie et benefice d'Etal`() {
+        val published = CommandCenter.parse("""{"version":1,"principal":"18 €/j sûr · 420 € dispo","statut":"","ton":"normal"}""")
+        val line = CommandCenter.lines(null, Source(false), Source(true, published), Source(false), "Bénéfice 63,0 %" to Tone.GREEN)
+            .first { it.app == App.MONEYPILOT }
+        assertEquals("18 €/j sûr · 420 € dispo", line.main)
+        assertEquals("Bénéfice 63,0 %", line.status)
+        assertEquals(Tone.GREEN, line.tone)
+    }
+
+    @Test fun `MoneyPilot sans budget publie, gris, benefice garde sa couleur`() {
+        val line = CommandCenter.lines(null, Source(false), Source(true, null), Source(false), "Bénéfice 59,0 %" to Tone.RED)
+            .first { it.app == App.MONEYPILOT }
+        assertTrue(line.main.none { it.isDigit() })
+        assertEquals("Bénéfice 59,0 %", line.status)
+        assertEquals(Tone.RED, line.tone)
+        val none = CommandCenter.lines(null, Source(false), Source(true, null), Source(false)).first { it.app == App.MONEYPILOT }
+        assertEquals(Tone.DIM, none.tone)
+        assertEquals("", none.status)
     }
 }

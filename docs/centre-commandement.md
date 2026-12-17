@@ -1,29 +1,49 @@
 # Centre de commandement (Coffre#26)
 
-Widget d'Étal posé en page 1 : une ligne par application, quatre au plus, dans cet ordre : MesHeures, Étal, MoneyPilot, Coffre. Toucher une ligne ouvre son application. Code : `domain/CommandCenter.kt`, `widget/CommandCenterWidget.kt`.
+Widget d'Étal posé en page 1 : une ligne par application, quatre au plus, dans cet ordre : MesHeures, Étal, MoneyPilot, Coffre. Toucher une ligne ouvre son application. Code : `domain/CommandCenter.kt`, `exchange/CommandCenterSources.kt`, `widget/CommandCenterWidget.kt`.
+
+## Lignes
+
+| Ligne | Source | Contenu |
+|---|---|---|
+| MesHeures | MesHeures V39.7.0 (`ResumeProvider`) | service du jour ; prochain service ; barres fines semaine sur 48 h et quatorzaine sur 70 h |
+| Étal | Étal | ventes et net du mois ; colis à déposer en rouge s'il y en a, sinon « Aucun colis à déposer » en vert |
+| MoneyPilot | MoneyPilot (à publier) et Étal | budget sûr par jour et disponible jusqu'à fin de mois, publiés par MoneyPilot ; bénéfice net du mois calculé par Étal |
+| Coffre | Coffre 1.10.0 (`ResumeProvider`) | une seule alerte (échéance en retard, échéance sous 7 jours, courriers à traiter), sinon ligne masquée |
 
 ## Règles
 
 - Échange local uniquement : Étal lit les autres applications par un `ContentProvider` du téléphone, rien ne sort.
-- Aucun chiffre inventé. Application absente : pas de ligne. Application présente sans lecture reliée ou illisible : « lecture pas encore reliée », en gris.
-- Coffre : une seule alerte (échéance ou action due) ; sans alerte, ou si la lecture échoue, la ligne disparaît (page calme).
-- Couleurs : vert, orange, rouge, gris. Colis d'Étal en rouge seulement s'il y en a au moins un, sinon « Aucun colis à déposer » en vert.
-- Batterie : pas de réveil propre au widget ; mise à jour avec les données d'Étal et toutes les 30 minutes au plus par Android.
+- Aucun chiffre inventé. Application absente : pas de ligne. Application présente mais illisible (ancienne version, refus, erreur) : « lecture indisponible », en gris.
+- Coffre : sans alerte, ou si la lecture échoue, la ligne disparaît (page calme). Jamais de nom de dossier ni d'expéditeur : type et date seulement.
+- MoneyPilot : tant que MoneyPilot ne publie pas sa ligne, « budget pas encore publié » en gris ; le bénéfice net du mois reste affiché avec sa couleur : vert au-dessus de 62 %, orange de 60 à 62 % inclus, rouge sous 60 % (mêmes calcul et paramètres que l'écran Ventes, Coffre#25). Sans vente ce mois-ci : rien.
+- « Réponses en attente » : Étal ne connaît pas les messages ni les offres des plateformes ; rien n'est affiché plutôt qu'un chiffre inventé.
+- Couleurs : vert, orange, rouge, gris. Fond « Terre nuit » (#211A16 à 95 %), libellés sable, texte blanc.
+- Batterie : pas de réveil propre au widget ; mise à jour avec les données d'Étal et toutes les 30 minutes au plus par Android. Les lignes voisines ont donc jusqu'à 30 minutes de retard.
 
-## Contrat de lecture proposé pour les étapes suivantes
+## Contrat de lecture (version 1)
 
-Chaque application source expose, en lecture seule, `content://<paquet>.resume/ligne`, réservé à Étal (paquet `fr.vintedassistant.mobile` et certificat vérifiés, comme l'échange avec MoneyPilot). Le curseur a une colonne `json` :
+Chaque application source expose, en lecture seule, `content://<paquet>.resume/ligne`, réservé à Étal (paquet `fr.vintedassistant.mobile` et certificat `2D2CCBDE…17D2` vérifiés, comme l'échange avec MoneyPilot). Le curseur a une ligne et une colonne `json` ; curseur vide : source illisible.
 
 ```json
-{ "version": 1, "genere": "2026-12-17T07:00:00+01:00", "principal": "Service 7 h 00 à 19 h 00", "statut": "Sem. 36 h / 48", "ton": "normal" }
+{ "version": 1, "genere": "2026-12-17T07:00:00+01:00", "principal": "Service · 7h00 → 19h00",
+  "statut": "Demain · 7h00 → 19h00", "ton": "normal",
+  "barres": [ {"libelle": "Sem.", "valeur": "36h00 / 48h00", "pourcent": 75, "ton": "vert"} ] }
 ```
 
-`ton` vaut `normal`, `vert`, `orange` ou `rouge`. Pour Coffre, `principal` vide signifie « rien à signaler ». Le calcul reste dans l'application source : Étal n'affiche que ce qu'elle publie.
+- `ton` : `normal`, `vert`, `orange`, `rouge` ou `gris`. `barres` : facultatif, deux au plus.
+- Coffre : `principal` vide signifie « rien à signaler ».
+- MoneyPilot (`content://app.moneypilot.resume/ligne`) : `principal` du type « 18 €/j sûr · 420 € dispo » (exemple inventé). Le calcul reste dans MoneyPilot.
+- Le calcul reste dans l'application source : Étal n'affiche que ce qu'elle publie.
 
-## Étapes
+Côté Étal, avant de lire : le fournisseur doit appartenir au paquet attendu, et, pour Coffre (`2C43DE4B…2A9F`) et MoneyPilot (`C83F229D…0CC0`), l'application doit être signée par le certificat connu. La clé de MesHeures est privée : seul le paquet propriétaire est vérifié.
 
-1. Étal : widget, ligne Étal, lignes voisines honnêtes (cette étape).
-2. MesHeures : publication de la ligne (service du jour, prochain service, semaine sur 48 h, quatorzaine sur 70 h) et lecture dans Étal.
-3. Coffre : publication de l'alerte prioritaire, sans rien exposer du contenu chiffré au-delà de ce libellé.
-4. MoneyPilot : publication (budget sûr par jour, disponible jusqu'à fin de mois, bénéfice net) ; dépôt hors de portée de Claude.
-5. Formats compacts 4 × 1 (MesHeures, Étal, MoneyPilot).
+## Formats compacts 4 × 1 (pages 2 à 4)
+
+- Étal compact (Étal 1.68.0) : ventes, net, colis.
+- MesHeures · Compact (MesHeures V39.7.0) : service du jour, semaine sur 48 h et sa barre.
+- MoneyPilot : à faire dans le dépôt de MoneyPilot, hors de portée de la tâche programmée.
+
+## Reste à faire hors de ces dépôts
+
+MoneyPilot : publier `content://app.moneypilot.resume/ligne` (budget sûr par jour, disponible jusqu'à fin de mois), réservé à Étal, et son widget 4 × 1 aligné (fond Terre nuit).
