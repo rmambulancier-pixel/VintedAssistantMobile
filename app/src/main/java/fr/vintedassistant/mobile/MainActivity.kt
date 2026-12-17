@@ -22,6 +22,8 @@ class MainActivity : ComponentActivity() {
     /** Incrémenté à chaque demande d'ouverture d'onglet (notification reçue application ouverte). */
     private var tabRequest by mutableIntStateOf(0)
     private var shortcut by mutableStateOf<String?>(null)
+    /** Fiche à ouvrir (alerte de bénéfice net touchée), -1 : aucune. */
+    private var openArticle by mutableStateOf(-1L)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -30,7 +32,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs by (application as VintedBoostApp).container.settingsStore.settings.collectAsState()
             fr.vintedassistant.mobile.ui.VintedTheme(themeMode = prefs.themeMode, dynamicColor = prefs.dynamicColor) {
-                AppRoot(initialTab = initialTab, tabRequest = tabRequest, sharedLink = sharedLink, onSharedLinkHandled = { sharedLink = null }, shortcut = shortcut)
+                AppRoot(initialTab = initialTab, tabRequest = tabRequest, sharedLink = sharedLink, onSharedLinkHandled = { sharedLink = null }, shortcut = shortcut, openArticle = openArticle)
             }
         }
     }
@@ -52,6 +54,8 @@ class MainActivity : ComponentActivity() {
             initialTab = Tab.SALES
             tabRequest++
         }
+        // Alerte de bénéfice net sur une fiche : la fiche s'ouvre (par-dessus l'onglet Ventes).
+        openArticle = intent.getLongExtra(fr.vintedassistant.mobile.notifications.NetMarginNotifier.EXTRA_OPEN_ARTICLE, -1L)
         // Raccourcis de l'icône d'Étal (appui long sur l'icône).
         intent.getStringExtra(fr.vintedassistant.mobile.ui.EXTRA_SHORTCUT)?.let { key ->
             shortcut = key

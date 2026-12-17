@@ -190,6 +190,9 @@ fun SettingsScreen(
         SectionTitle("Fiscalité")
         FiscalSection(onMessage)
 
+        SectionTitle("Bénéfice net")
+        NetMarginSettingsSection(settings, onUpdate, onMessage)
+
         SectionTitle("Finances")
         Field("Taux de cotisations sociales (%)", rate, { rate = it }, decimal = true)
         Text(

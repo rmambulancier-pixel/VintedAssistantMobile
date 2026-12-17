@@ -88,7 +88,7 @@ private enum class Overlay(val title: String) {
  * Pas de bibliothèque de navigation : inutile à cette taille, et une dépendance de moins.
  */
 @Composable
-fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String? = null, onSharedLinkHandled: () -> Unit = {}, shortcut: String? = null) {
+fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String? = null, onSharedLinkHandled: () -> Unit = {}, shortcut: String? = null, openArticle: Long = -1L) {
     val vm: MainViewModel = viewModel(factory = MainViewModel.Factory)
     var tabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
     // Fiche ouverte : -1 aucune, 0 nouvelle, sinon identifiant. La session rend chaque ouverture unique.
@@ -147,6 +147,8 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 SHORTCUT_OPLA -> { oplaArticle = null; overlayIndex = Overlay.OPLA.ordinal }
                 SHORTCUT_CATALOG -> overlayIndex = Overlay.SETTINGS.ordinal
             }
+            // Alerte de bénéfice net touchée : la fiche concernée.
+            if (openArticle > 0) { editorSession++; editorId = openArticle }
         }
     }
     val resumeContext = androidx.compose.ui.platform.LocalContext.current
@@ -549,6 +551,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 Tab.SALES -> SalesScreen(
                     sales = sales,
                     contributionRateBp = settings.contributionRateBp,
+                    netParams = settings.netMargin,
                     modifier = modifier,
                     onAttachLabel = vm::attachLabel,
                     orders = orders,

@@ -195,6 +195,22 @@ fun ArticleEditorScreen(
                     color = if (price >= cost) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
             }
+            // Bénéfice net toutes charges (Coffre#25), au prix affiché et au prix plancher (offre la plus basse acceptée).
+            val netSettings by androidx.compose.runtime.remember { context.container().settingsStore.settings }.collectAsStateWithLifecycle()
+            if (cost != null && price != null && price > 0) {
+                val estimate = "Estimation : sans frais vendeur (Vinted, eBay particulier, Leboncoin) ni emballage ; " +
+                    "la vente enregistrée reprend les frais et l'emballage réels."
+                fr.vintedassistant.mobile.ui.screens.NetMarginLine(
+                    fr.vintedassistant.mobile.domain.NetMargin.compute(price, cost, 0, params = netSettings.netMargin), estimate,
+                )
+                val floor = Money.parseEuros(form.floorPrice)
+                if (floor != null && floor in 1 until price) {
+                    Text("Au prix plancher (${Money.formatEuros(floor)}) :", style = MaterialTheme.typography.labelMedium)
+                    fr.vintedassistant.mobile.ui.screens.NetMarginLine(
+                        fr.vintedassistant.mobile.domain.NetMargin.compute(floor, cost, 0, params = netSettings.netMargin), estimate,
+                    )
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Marque", form.brand, { v -> vm.edit { it.copy(brand = v) } }, Modifier.weight(1f))
                 Field("Taille", form.size, { v -> vm.edit { it.copy(size = v) } }, Modifier.weight(1f))
