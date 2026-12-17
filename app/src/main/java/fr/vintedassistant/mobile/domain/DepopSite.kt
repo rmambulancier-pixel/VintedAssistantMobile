@@ -45,6 +45,12 @@ object DepopSite {
         return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) $chrome Safari/537.36"
     }
 
+    /** Prix pour le champ de Depop : « 10 » ou « 9.90 » (point décimal, accepté aussi en français). */
+    fun fieldPrice(article: Article): String {
+        val c = article.priceCents
+        return if (c % 100 == 0L) (c / 100).toString() else "%d.%02d".format(c / 100, c % 100)
+    }
+
     /** Texte à coller dans la description Depop : titre court en première ligne, puis la description. */
     fun description(article: Article): String =
         (DepopAd.title(article) + "\n\n" + DepopAd.description(article.description)).trim()

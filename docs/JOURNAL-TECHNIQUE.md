@@ -1501,3 +1501,10 @@ Aucune migration, aucune donnée modifiée. Tests : 358 unitaires (`DepopTallyTe
 - Registre du stock : une vente sans fiche proposée sur un bijou que Mickaël a bien chez lui (bracelet trèfle doré onyx, 17 décembre) avait seulement « La pièce vendue est : … » ; ajout de « Pas ce bijou : il est chez moi », gardé dans les préférences (`RegisterChoices`), pris en compte par le registre, l'inventaire guidé et le compteur de Stock. La vente reste proposée sur les autres bijoux. Le cas « peut-être déjà vendue » gardait déjà « Je l'ai : créer la fiche ».
 
 Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTest`, registre). Capture de l'écran Depop intégré (cadre sans site).
+
+## 1.65.0 (17 déc 2026) · Depop intégré : bêta « Remplir », reprise des annonces, diagnostic
+
+- Bêta « Remplir » (désactivée par défaut, à activer dans Aide après l'avertissement sur les conditions de Depop) : dépose jusqu'à 4 photos de la fiche (réduites à 1600 px, réencodées sans métadonnées), remplit description et prix s'ils sont vides. Ne publie jamais. Champs reconnus par libellé, non vérifiés sur le vrai formulaire (connexion requise) : « Relevé » sert à ajuster.
+- « Reprendre des annonces » : liens Depop collés (ceux de Muse), fiche proposée par ressemblance des mots de l'adresse et du prix, pièces vendues et liens déjà notés exclus, aperçu modifiable, rien n'est noté avant « Relier ». Domaine pur `DepopLinks`, testé.
+- Diagnostic : journal des pages (adresse sans paramètres), codes HTTP, erreurs réseau et de script ; bandeau « Ça coince ? » après 20 s de chargement, page blanche ou écran de connexion Google ; verdict en clair (connexion Google refusée en vue intégrée → « Continue with email », refus 403/429 sans contournement, page blanche → recharger ou changer de mode) et rapport copiable. Domaine pur `DepopDiagnosis`, testé.
+- Tests : 369, 0 échec. Constaté : capture de l'écran Depop. Hypothèse non vérifiée : comportement réel du formulaire Depop et de la connexion Google.

@@ -62,6 +62,8 @@ import fr.vintedassistant.mobile.domain.DepopSite
 import fr.vintedassistant.mobile.domain.Money
 import fr.vintedassistant.mobile.domain.PhotoHandout
 import fr.vintedassistant.mobile.domain.SalePlatform
+import fr.vintedassistant.mobile.domain.DepopDiagnosis
+import fr.vintedassistant.mobile.ui.vinted.evalJs
 import fr.vintedassistant.mobile.ui.ArticlePickerDialog
 import fr.vintedassistant.mobile.ui.PieceOrigin
 import fr.vintedassistant.mobile.ui.container
@@ -97,6 +99,11 @@ fun DepopWebScreen(
     onPublished: (articleId: Long, url: String) -> Unit,
     onClose: () -> Unit,
     initialArticleId: Long? = null,
+    /** Bêta « Remplir » acceptée après l'avertissement (conditions de Depop). */
+    betaAccepted: Boolean = false,
+    onBeta: (Boolean) -> Unit = {},
+    /** Annonces reprises : (fiche, lien) confirmés par l'utilisateur. */
+    onImported: (List<Pair<Long, String>>) -> Unit = {},
     /** Captures d'écran sur la JVM : un cadre à la place du site. */
     preview: Boolean = false,
 ) {
@@ -111,8 +118,19 @@ fun DepopWebScreen(
     var picking by remember { mutableStateOf(false) }
     var askPhotos by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
+    var loadingSince by remember { mutableStateOf(0L) }
+    val events = remember { androidx.compose.runtime.mutableStateListOf<DepopDiagnosis.Event>() }
+    var diagnosis by remember { mutableStateOf<Pair<List<String>, String>?>(null) }
+    var stuck by remember { mutableStateOf(false) }
+    fun note(kind: String, text: String) {
+        events += DepopDiagnosis.Event(System.currentTimeMillis(), kind, text.take(160))
+        if (events.size > 60) events.removeAt(0)
+    }
     var currentUrl by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<String?>(null) }
+    var filling by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
+    var survey by remember { mutableStateOf<String?>(null) }
 
     // Fiches déjà en ligne sur Depop : à ne pas republier.
     val onDepop = remember(live) {
@@ -202,6 +220,79 @@ fun DepopWebScreen(
         }
     }
 
+    // Bêta « Remplir » : photos de la fiche déposées si le formulaire n'en a pas, puis description et prix s'ils sont
+    // vides. Rien n'est publié : l'utilisateur choisit catégorie et état, vérifie, puis publie dans Depop.
+    fun fill(a: Article) {
+        val web = session.webView ?: return
+        if (!DepopSite.isSellForm(currentUrl)) { status = "« Remplir » marche dans le formulaire de vente : touche « Vendre » d'abord."; return }
+        filling = true
+        scope.launch {
+            try {
+                var photos = ""
+                if (a.photos.isNotEmpty()) {
+                    val st = web.evalJs(DepopPageScripts.photoState)?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+                    if ((st?.optInt("inputs") ?: 0) > 0 && (st?.optInt("shown") ?: 0) == 0) {
+                        val store = context.container().photoStore
+                        // Réduites à 1600 px et réencodées : sans les métadonnées des fichiers d'origine.
+                        val staged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            a.photos.take(4).mapNotNull { n ->
+                                store.thumbnail(n, 1600)?.let { bmp ->
+                                    val out = java.io.ByteArrayOutputStream()
+                                    bmp.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                                    android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+                                }
+                            }
+                        }
+                        staged.forEachIndexed { i, b -> web.evalJs(DepopPageScripts.stagePhoto(b, first = i == 0)) }
+                        val dropped = web.evalJs(DepopPageScripts.dropPhotos)
+                        photos = if (dropped?.toIntOrNull() != null) "$dropped photo(s) déposée(s). " else "Photos non déposées ($dropped) : touche l'ajout de photos. "
+                    }
+                }
+                val raw = web.evalJs(DepopPageScripts.fill(DepopSite.description(a), DepopSite.fieldPrice(a)))
+                val res = raw?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+                fun word(k: String) = when (res?.optString(k)) { "filled" -> "remplie"; "kept" -> "déjà remplie"; else -> "non trouvée" }
+                status = if (res?.optBoolean("notSell") == true) "Pas sur le formulaire de vente : touche « Vendre »."
+                else photos + "Description ${word("description")}, prix ${word("price").replace("remplie", "rempli").replace("trouvée", "trouvé")}. " +
+                    "Choisis catégorie et état, vérifie, puis publie dans Depop."
+            } catch (e: Exception) {
+                status = "Remplissage interrompu : ${e.message ?: "erreur"}."
+            } finally { filling = false }
+        }
+    }
+
+    fun takeSurvey() {
+        val web = session.webView ?: return
+        scope.launch {
+            val page = web.evalJs(DepopPageScripts.survey)
+            survey = "Étal ${fr.vintedassistant.mobile.ui.screens.appVersion(context)} · Depop intégré\nPAGE ${page ?: "relevé impossible"}"
+        }
+    }
+
+    // Diagnostic : relevé de la page (taille du texte affiché seulement) et verdict en clair.
+    fun diagnose() {
+        scope.launch {
+            val chars = session.webView?.evalJs("(function(){return String(document.body?document.body.innerText.trim().length:0);})();")
+                ?.trim('"')?.toIntOrNull()
+            val f = DepopDiagnosis.Facts(currentUrl, loading, if (loading) System.currentTimeMillis() - loadingSince else 0, chars, desktop, events.toList())
+            val v = DepopDiagnosis.verdict(f)
+            diagnosis = v to DepopDiagnosis.report(fr.vintedassistant.mobile.ui.screens.appVersion(context), f, v)
+        }
+    }
+
+    // Ça coince : chargement de plus de 20 s, ou page blanche 6 s après la fin du chargement.
+    LaunchedEffect(loading, currentUrl) {
+        stuck = false
+        if (preview) return@LaunchedEffect
+        if (loading) { kotlinx.coroutines.delay(20_000); if (loading) stuck = true }
+        else {
+            kotlinx.coroutines.delay(6_000)
+            val chars = session.webView?.evalJs("(function(){return String(document.body?document.body.innerText.trim().length:0);})();")
+                ?.trim('"')?.toIntOrNull()
+            val h = currentUrl.substringAfter("://").substringBefore('/')
+            if (chars == 0 || h.endsWith("accounts.google.com")) stuck = true
+        }
+    }
+
     BackHandler {
         val web = session.webView
         if (web != null && web.canGoBack()) web.goBack() else onClose()
@@ -216,7 +307,41 @@ fun DepopWebScreen(
         }
     }
 
-    if (help) DepopHelpDialog { help = false }
+    diagnosis?.let { (verdict, report) ->
+        AlertDialog(
+            onDismissRequest = { diagnosis = null },
+            title = { Text("Diagnostic Depop") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    verdict.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    Text(report, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { session.webView?.reload(); diagnosis = null; note("action", "recharger") }) { Text("Recharger") }
+            },
+            dismissButton = {
+                TextButton(onClick = { copyToClipboard(context, "Diagnostic Depop", report); diagnosis = null; status = "Rapport copié : colle-le-moi dans Claude." }) { Text("Copier le rapport") }
+            },
+        )
+    }
+    if (help) DepopHelpDialog(betaAccepted, onBeta) { help = false }
+    if (importing && articles != null) {
+        DepopImportDialog(articles, live, origins, onDismiss = { importing = false }) { pairs ->
+            importing = false
+            onImported(pairs)
+            status = "${pairs.size} annonce(s) Depop reliée(s) à leur fiche."
+        }
+    }
+    survey?.let { text ->
+        AlertDialog(
+            onDismissRequest = { survey = null },
+            title = { Text("Relevé de la page Depop") },
+            text = { Text(text.take(4000), Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall) },
+            confirmButton = { TextButton(onClick = { copyToClipboard(context, "Relevé", text); survey = null; status = "Relevé copié : colle-le-moi dans Claude." }) { Text("Copier") } },
+            dismissButton = { TextButton(onClick = { survey = null }) { Text("Fermer") } },
+        )
+    }
     if (picking && articles != null) {
         ArticlePickerDialog(
             articles.filter { it.id !in onDepop },
@@ -244,6 +369,7 @@ fun DepopWebScreen(
             AssistChip(onClick = { session.webView?.loadUrl(DepopSite.SELL) }, label = { Text("Vendre") })
             AssistChip(onClick = { session.webView?.loadUrl(DepopSite.HUB) }, label = { Text("Selling Hub") })
             AssistChip(onClick = { session.webView?.loadUrl(DepopSite.HOME) }, label = { Text("Accueil") })
+            AssistChip(onClick = { diagnose() }, label = { Text("Diagnostic") })
             FilterChip(selected = desktop, onClick = {
                 desktop = !desktop
                 session.webView?.let { w ->
@@ -253,6 +379,8 @@ fun DepopWebScreen(
                     w.reload()
                 }
             }, label = { Text("Version ordinateur") })
+            AssistChip(onClick = { importing = true }, label = { Text("Reprendre des annonces") })
+            if (betaAccepted) AssistChip(onClick = { takeSurvey() }, label = { Text("Relevé") })
             AssistChip(onClick = { pasteLink() }, label = { Text("Coller un lien") })
             AssistChip(onClick = { help = true }, label = { Text("Aide") })
         }
@@ -273,6 +401,7 @@ fun DepopWebScreen(
                     TextButton(onClick = { picking = true }) { Text("Changer") }
                 }
                 if (article != null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (betaAccepted) Button(onClick = { fill(article) }, enabled = !filling) { Text(if (filling) "Remplissage…" else "Remplir") }
                     OutlinedButton(onClick = {
                         copy("Description", DepopSite.description(article), "Description copiée (titre en première ligne). Dans Depop, touche la description et colle.")
                     }) { Text("Description") }
@@ -288,6 +417,15 @@ fun DepopWebScreen(
             }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (stuck) {
+            Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Ça coince ?", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onErrorContainer)
+                    TextButton(onClick = { stuck = false; diagnose() }) { Text("Diagnostic") }
+                    TextButton(onClick = { stuck = false }) { Text("Ignorer") }
+                }
+            }
+        }
         if (preview) {
             Box(Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 Text("depop.com", Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -325,7 +463,9 @@ fun DepopWebScreen(
 
                             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                                 loading = true
+                                loadingSince = System.currentTimeMillis()
                                 currentUrl = url.orEmpty()
+                                note("page", DepopDiagnosis.clean(url))
                             }
 
                             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
@@ -335,16 +475,34 @@ fun DepopWebScreen(
                             override fun onPageFinished(view: WebView, url: String?) {
                                 loading = false
                                 currentUrl = url.orEmpty()
+                                note("chargée", DepopDiagnosis.clean(url))
+                            }
+
+                            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                                if (request.isForMainFrame) note("http", "${response.statusCode} ${DepopDiagnosis.clean(request.url.toString())}")
+                            }
+
+                            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                                note("moteur", "affichage arrêté")
+                                status = "L'affichage de Depop s'est arrêté. Ferme et rouvre Depop intégré."
+                                session.webView = null
+                                return true
                             }
 
                             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                                 if (request.isForMainFrame) {
+                                    note("réseau", "${error.errorCode} ${error.description}")
                                     loading = false
                                     status = "Page Depop non chargée (${error.description}). Vérifie la connexion, puis « Vendre » ou retour."
                                 }
                             }
                         }
                         webChromeClient = object : WebChromeClient() {
+                            override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) note("console", m.message().orEmpty())
+                                return true
+                            }
+
                             override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean = try {
                                 android.app.AlertDialog.Builder(ctx).setMessage(message.orEmpty())
                                     .setPositiveButton("OK") { _, _ -> result.confirm() }
@@ -389,7 +547,7 @@ fun DepopWebScreen(
 }
 
 @Composable
-private fun DepopHelpDialog(onDone: () -> Unit) {
+private fun DepopHelpDialog(betaActive: Boolean, onBeta: (Boolean) -> Unit, onDone: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text("Depop intégré") },
@@ -415,14 +573,82 @@ private fun DepopHelpDialog(onDone: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Text("Bêta « Remplir »", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "Étal ne remplit ni ne lit les pages Depop : les conditions de Depop interdisent les robots et l'accès " +
-                        "automatisé non autorisés. Tout se fait par tes appuis.",
+                    "Les conditions de Depop interdisent les robots et l'accès automatisé non autorisés. Activée, la bêta dépose " +
+                        "les photos de la fiche et remplit description et prix quand tu touches « Remplir ». Elle ne publie jamais : " +
+                        "tu choisis catégorie et état, tu vérifies et tu publies. Le risque pour le compte est le même qu'avec Muse ; " +
+                        "Opla a déjà refusé des annonces remplies ainsi. À tes risques, désactivable ici.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Activer « Remplir »", Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = betaActive, onCheckedChange = onBeta)
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDone) { Text("Compris") } },
+    )
+}
+
+
+/** Reprise d'annonces Depop créées hors d'Étal : liens collés, fiche proposée pour chacun, confirmation. */
+@Composable
+private fun DepopImportDialog(
+    articles: List<Article>,
+    live: List<fr.vintedassistant.mobile.domain.PlatformListing>,
+    origins: Map<Long, PieceOrigin>,
+    onDismiss: () -> Unit,
+    onConfirm: (List<Pair<Long, String>>) -> Unit,
+) {
+    val context = LocalContext.current
+    var text by remember { mutableStateOf("") }
+    var choice by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
+    var picking by remember { mutableStateOf<String?>(null) }
+    val rows = remember(text, articles, live) { fr.vintedassistant.mobile.domain.DepopLinks.plan(text, articles, live) }
+    fun chosen(r: fr.vintedassistant.mobile.domain.DepopLinks.Row) = if (choice.containsKey(r.url)) choice[r.url] else r.articleId
+    val ready = rows.mapNotNull { r -> chosen(r)?.let { it to r.url } }
+    picking?.let { url ->
+        ArticlePickerDialog(articles, origins, onDismiss = { picking = null }) { a -> choice = choice + (url to a.id); picking = null }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reprendre des annonces Depop") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Colle les liens des annonces Depop (ceux que Muse t'a donnés), un par ligne, avec le prix sur la ligne si tu l'as. " +
+                        "Étal propose la fiche de chacune ; rien n'est noté avant « Relier ».",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val clip = runCatching { context.getSystemService(ClipboardManager::class.java)?.primaryClip }.getOrNull()
+                        text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                    }) { Text("Coller") }
+                    if (text.isNotEmpty()) TextButton(onClick = { text = ""; choice = emptyMap() }) { Text("Effacer") }
+                }
+                androidx.compose.material3.OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Liens") }, minLines = 3, maxLines = 6)
+                if (text.isNotBlank() && rows.isEmpty()) Text("Aucun lien d'annonce Depop nouveau dans ce texte.", style = MaterialTheme.typography.bodySmall)
+                rows.forEach { r ->
+                    val id = chosen(r)
+                    val a = articles.firstOrNull { it.id == id }
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(r.words.ifBlank { r.url }, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                a?.let { "→ n° ${it.id} « ${it.title.take(40)} » ${Money.formatEuros(it.priceCents)}" } ?: "→ aucune fiche trouvée",
+                                Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                                color = if (a == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                            )
+                            TextButton(onClick = { picking = r.url }) { Text("Choisir") }
+                            if (a != null) TextButton(onClick = { choice = choice + (r.url to null) }) { Text("Ignorer") }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { Button(onClick = { onConfirm(ready) }, enabled = ready.isNotEmpty()) { Text("Relier (${ready.size})") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }

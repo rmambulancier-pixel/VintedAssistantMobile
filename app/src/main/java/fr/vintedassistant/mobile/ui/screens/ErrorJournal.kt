@@ -44,7 +44,7 @@ private suspend fun appState(context: android.content.Context): List<String> {
     runCatching {
         val c = context.container()
         val s = c.settingsStore.settings.value
-        out.add("Bêtas : Vinted intégré ${if (s.betaVintedAccepted) "active" else "inactive"}, Opla « Remplir » ${if (s.betaOplaAccepted) "active" else "inactive"}")
+        out.add("Bêtas : Vinted intégré ${if (s.betaVintedAccepted) "active" else "inactive"}, Opla « Remplir » ${if (s.betaOplaAccepted) "active" else "inactive"}, Depop « Remplir » ${if (s.betaDepopAccepted) "active" else "inactive"}")
         out.add("eBay connecté : ${c.ebay.vault.connected}")
         out.add("Fiches : ${c.articleRepository.articles.first().size}, ventes : ${c.articleRepository.sales.first().size}")
     }

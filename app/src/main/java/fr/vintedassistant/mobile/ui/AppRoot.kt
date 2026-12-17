@@ -434,6 +434,9 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 onOpenArticle = { close(); openEditor(it) },
                 onPublished = { id, url -> vm.publishedOn(id, fr.vintedassistant.mobile.domain.SalePlatform.DEPOP.label, url) },
                 onClose = { close() },
+                betaAccepted = settings.betaDepopAccepted,
+                onBeta = { on -> vm.updateSettings { it.copy(betaDepopAccepted = on) } },
+                onImported = { pairs -> pairs.forEach { (id, url) -> vm.publishedOn(id, fr.vintedassistant.mobile.domain.SalePlatform.DEPOP.label, url) } },
             )
             Overlay.OPLA -> fr.vintedassistant.mobile.ui.opla.OplaWebScreen(
                 articles = articles,

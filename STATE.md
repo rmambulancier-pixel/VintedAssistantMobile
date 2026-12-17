@@ -1,12 +1,13 @@
 # STATE
 
 ## État actuel
-- Version 1.64.0 (versionCode 145) sur la branche `feat/depop-visible` (pull request, non fusionnée) ; `dev/reprise` en 1.62.0.
+- Version 1.65.0 (versionCode 146) sur la branche `feat/depop-visible` (pull request, non fusionnée) ; `dev/reprise` en 1.62.0.
 - Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
 - 1.64.0 : Depop intégré (site dans Étal, photos et copie, aucun remplissage automatique) ; registre, « Pas ce bijou : il est chez moi ».
+- 1.65.0 : Depop intégré, bêta « Remplir » (opt-in), reprise des annonces Depop par liens collés, diagnostic « Ça coince ? ».
 - 1.63.0 : Depop au même niveau (raccourci, encadrés Accueil et Stock, comparaison) ; pièce vendue : pause sur Leboncoin, brouillon sur Opla.
 - Coffre#24, première partie (sans numéro de version : les sources des 1.60.0 et 1.61.0 ne sont pas encore dans le dépôt) : Depop ajouté comme plateforme de vente (vente, mode d'encaissement « Depop (PayPal) », annonces suivies par plateforme, lien `depop.com/products/…`, notifications de l'appli `com.depop` lues sans vente automatique, texte d'annonce limité à 5 hashtags, DAC7 compté à part). Frais proposés à l'enregistrement d'une vente Depop : 10 % plus PayPal 2,9 % + 0,35 €. Sans migration. Suivi des virements Depop vente par vente : à faire sur la base de la 1.61.0.
 - 1.59.0 (Coffre#21, étape 3) : Inventaire › « Inventaire guidé » : modèle par modèle (modèle validé, sinon nom fournisseur sans la variante), une ligne par finition (métaux et couleurs), modèles tout vendus ou tout manquants compris ; avancement gardé pour reprendre. Écarts en lecture seule : finition (pièces dans une finition, fiches dans l'autre), fiches sans pièce (deux fiches pour une pièce signalées), pièces sans fiche (pistes : manquante finalement reçue, retour, fiche retirée, jamais fichée), jumelles à vérifier ; chaque écart ouvre la fiche stock ou la fiche. Rien n'est modifié. Sans migration.
