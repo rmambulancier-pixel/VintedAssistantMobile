@@ -109,6 +109,9 @@ fun PayoutsHeader(sales: List<Sale>) {
                         "(${t.waitingCount} en attente, ${t.releasedCount} fonds libérés)",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                Payouts.stepsNote(t.platform)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             val banque = lecture?.banque
             when {

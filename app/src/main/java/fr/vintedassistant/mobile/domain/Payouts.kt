@@ -35,7 +35,21 @@ object Payouts {
         it.counted && SalePlatform.of(it.platform) in ONLINE_PLATFORMS
     }
 
-    private val ONLINE_PLATFORMS = setOf(SalePlatform.VINTED, SalePlatform.EBAY, SalePlatform.LEBONCOIN, SalePlatform.OPLA)
+    private val ONLINE_PLATFORMS = setOf(
+        SalePlatform.VINTED, SalePlatform.EBAY, SalePlatform.LEBONCOIN, SalePlatform.OPLA, SalePlatform.DEPOP,
+    )
+
+    /**
+     * Sens des étapes quand la plateforme ne vire pas elle-même (1.62.0). Depop paie sur PayPal :
+     * « Fonds libérés » quand l'argent est disponible sur PayPal, « Viré reçu » quand il est
+     * transféré de PayPal sur le compte. Null pour les plateformes qui virent elles-mêmes.
+     */
+    fun stepsNote(platform: String): String? = when (SalePlatform.of(platform)) {
+        SalePlatform.DEPOP -> "Depop paie sur PayPal : « Fonds libérés » quand l'argent est disponible sur PayPal, " +
+            "« Viré reçu » quand tu l'as transféré de PayPal sur ton compte. Les virements lus en banque " +
+            "apparaissent au nom de PayPal, pas de Depop : pas de proposition d'appariement pour Depop, coche vente par vente."
+        else -> null
+    }
 
     /**
      * Jours d'attente d'une vente non virée : depuis la livraison constatée, sinon depuis

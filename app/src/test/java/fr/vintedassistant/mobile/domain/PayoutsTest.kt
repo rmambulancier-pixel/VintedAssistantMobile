@@ -108,4 +108,26 @@ class PayoutsTest {
         // Autre plateforme : rien.
         assertTrue(Payouts.fifoProposal(sales, "eBay", 99999).isEmpty())
     }
+
+    @Test
+    fun depopSuiviCommeLesAutresPlateformes() {
+        // Vente Depop inventée : 10 € et 3 € d'envoi, frais Depop et PayPal estimés sur 13 €.
+        val fees = DepopFees.estimateCents(1000, 300)
+        val sales = listOf(
+            sale(1, platform = "Depop", price = 1000, fees = fees),
+            sale(2, platform = "Depop", price = 800, fees = 150, releasedAt = 96 * day),
+            sale(3, platform = "Depop", price = 700, fees = 130, releasedAt = 96 * day, paidAt = 98 * day),
+        )
+        val depop = Payouts.totalsByPlatform(sales).single()
+        assertEquals("Depop", depop.platform)
+        assertEquals(1000L - fees, depop.waitingCents)
+        assertEquals(650L, depop.releasedCents)
+        assertEquals(570L, depop.receivedCents)
+        assertEquals(listOf(1L, 2L), Payouts.pending(sales).map { it.id })
+        assertEquals(Payouts.Status.RELEASED, Payouts.status(sales[1]))
+        // Les virements Depop arrivent en banque au nom de PayPal : rien n'est apparié à Depop.
+        assertTrue(Payouts.fifoProposal(sales, "Depop", 0).isEmpty())
+        assertTrue(Payouts.stepsNote("Depop")!!.contains("PayPal"))
+        assertNull(Payouts.stepsNote("Vinted"))
+    }
 }
