@@ -139,6 +139,7 @@ class AppContainer(context: Context) {
     val dataExport = fr.vintedassistant.mobile.data.DataExport(context, database, articleRepository, purchaseRepository, incidents, supplies)
 
     val muse = fr.vintedassistant.mobile.data.muse.MuseLink(context)
+    val registerChoices = fr.vintedassistant.mobile.data.RegisterChoices(context)
 
     val backup = fr.vintedassistant.mobile.data.Backup(
         context = context,

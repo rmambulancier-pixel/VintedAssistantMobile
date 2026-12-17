@@ -208,6 +208,17 @@ class ScreensTest {
     }
 
     @Test
+    fun depop() {
+        val data = load()
+        shot("depop", data = data) {
+            fr.vintedassistant.mobile.ui.depop.DepopWebScreen(
+                articles = data.articles, origins = emptyMap(), modifier = androidx.compose.ui.Modifier,
+                onOpenArticle = {}, onPublished = { _, _ -> }, onClose = {}, preview = true,
+            )
+        }
+    }
+
+    @Test
     fun oplaList() {
         val data = load()
         val live = data.listings.filter { it.live }

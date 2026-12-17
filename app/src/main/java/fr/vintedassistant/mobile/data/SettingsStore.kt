@@ -23,6 +23,8 @@ data class AppSettings(
     val oplaIntroSeen: Boolean = false,
     /** Bêta « Remplir » d'Opla intégré acceptée, risque expliqué (conditions d'Opla, article 17). */
     val betaOplaAccepted: Boolean = false,
+    /** Bêta « Remplir » de Depop intégré, activée par l'utilisateur après l'avertissement sur les conditions de Depop. */
+    val betaDepopAccepted: Boolean = false,
     /** Objectif de chiffre d'affaires mensuel en euros, 0 : pas d'objectif. */
     val monthlyGoalEuros: Int = 0,
     /** Point du matin (vers 9 h) et bilan du dimanche. */
@@ -74,6 +76,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
             .putBoolean(K_BETA, next.betaVintedAccepted)
             .putBoolean(K_OPLA_INTRO, next.oplaIntroSeen)
             .putBoolean(K_BETA_OPLA, next.betaOplaAccepted)
+            .putBoolean(K_BETA_DEPOP, next.betaDepopAccepted)
             .putInt(K_GOAL, next.monthlyGoalEuros)
             .putBoolean(K_BRIEF, next.briefEnabled)
             .putInt(K_THEME, next.themeMode)
@@ -97,6 +100,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
             betaVintedAccepted = prefs.getBoolean(K_BETA, d.betaVintedAccepted),
             oplaIntroSeen = prefs.getBoolean(K_OPLA_INTRO, d.oplaIntroSeen),
             betaOplaAccepted = prefs.getBoolean(K_BETA_OPLA, d.betaOplaAccepted),
+            betaDepopAccepted = prefs.getBoolean(K_BETA_DEPOP, d.betaDepopAccepted),
             monthlyGoalEuros = prefs.getInt(K_GOAL, d.monthlyGoalEuros),
             briefEnabled = prefs.getBoolean(K_BRIEF, d.briefEnabled),
             themeMode = prefs.getInt(K_THEME, d.themeMode),
@@ -118,6 +122,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
         private const val K_BETA = "beta_vinted_accepted"
         private const val K_OPLA_INTRO = "opla_intro_seen_3"
         private const val K_BETA_OPLA = "beta_opla_accepted"
+        private const val K_BETA_DEPOP = "beta_depop_accepted"
         private const val K_GOAL = "monthly_goal_euros"
         private const val K_BRIEF = "brief_enabled"
         private const val K_THEME = "theme_mode"

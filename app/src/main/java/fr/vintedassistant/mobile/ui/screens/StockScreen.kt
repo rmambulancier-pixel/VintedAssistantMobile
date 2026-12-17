@@ -102,6 +102,8 @@ class StockActions(
     val openVinted: () -> Unit,
     /** « Opla intégré » : annonces préparées pour l'appli Opla, publiées par l'utilisateur. */
     val openOpla: () -> Unit = {},
+    /** Depop intégré : le site Depop dans Étal. */
+    val openDepop: () -> Unit = {},
     /** « Préparation en lot » : tableau des fiches, CSV, paquets de publication. */
     val openBatch: () -> Unit = {},
     /** « Optimiseur » : titres, prix, descriptions par plateforme, cohérence des photos. */
@@ -163,6 +165,9 @@ fun StockScreen(
     issues: List<fr.vintedassistant.mobile.domain.Coherence.Issue> = emptyList(),
     parents: List<fr.vintedassistant.mobile.domain.ParentModel> = emptyList(),
     markups: Map<fr.vintedassistant.mobile.domain.SalePlatform, Int> = emptyMap(),
+    /** Comparaison demandée depuis l'Accueil (encadré d'une plateforme) ; [onCompareShown] la consomme. */
+    compareRequest: fr.vintedassistant.mobile.domain.SalePlatform? = null,
+    onCompareShown: () -> Unit = {},
 ) {
     var validating by remember { mutableStateOf<fr.vintedassistant.mobile.domain.ModelStock.Model?>(null) }
     validating?.let { m ->
@@ -183,10 +188,14 @@ fun StockScreen(
     var copyFor by remember { mutableStateOf<StockProduct?>(null) }
     var blindRelaunch by remember { mutableStateOf<Article?>(null) }
     var comparePlatform by remember { mutableStateOf<fr.vintedassistant.mobile.domain.SalePlatform?>(null) }
+    androidx.compose.runtime.LaunchedEffect(compareRequest) {
+        if (compareRequest != null) { comparePlatform = compareRequest; onCompareShown() }
+    }
     val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE) }
 
     comparePlatform?.let { p ->
-        PlatformCompareDialog(p, articles.orEmpty(), actions, onDismiss = { comparePlatform = null })
+        val restocking = remember(stock) { stock?.products.orEmpty().filter { it.inTransit > 0 }.flatMap { pr -> pr.articles.map { it.id } }.toSet() }
+        PlatformCompareDialog(p, articles.orEmpty(), actions, onDismiss = { comparePlatform = null }, restocking = restocking)
     }
 
     linkProduct?.let { product ->
@@ -351,8 +360,9 @@ fun StockScreen(
             }
         }
         item {
-            val toFix = remember(stock, sales) {
-                stock?.let { st -> fr.vintedassistant.mobile.domain.StockRegister.build(st, sales).count { it.issues.isNotEmpty() || !it.balanced } } ?: 0
+            val notHere = rememberNotHere()
+            val toFix = remember(stock, sales, notHere) {
+                stock?.let { st -> fr.vintedassistant.mobile.domain.StockRegister.build(st, sales, notHere).count { it.issues.isNotEmpty() || !it.balanced } } ?: 0
             }
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LinkFixesCard()
@@ -575,7 +585,9 @@ private fun StockSummary(
                     hint = if (board.online > 0) "affiché ${Money.formatEuros(board.onSaleValueCents)}" else null,
                     onClick = { onPick(StockView.ONLINE) },
                 )
-                val tallies = remember(articles, live) { fr.vintedassistant.mobile.domain.PlatformTally.of(articles, live) }
+                val tallies = remember(articles, live) {
+                    fr.vintedassistant.mobile.domain.PlatformTally.of(articles, live, always = fr.vintedassistant.mobile.domain.MultiListing.PLATFORMS)
+                }
                 if (tallies.isNotEmpty()) {
                     PlatformTiles(tallies, Modifier.padding(start = 16.dp, top = 2.dp), onOpen = onCompare)
                     Text(
@@ -1331,19 +1343,29 @@ private fun StockTools(actions: StockActions, toFix: Int) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(Modifier.padding(vertical = 12.dp, horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            fun tint(p: fr.vintedassistant.mobile.domain.SalePlatform) = fr.vintedassistant.mobile.ui.EtalColors.platform(p)
+            // Les cinq plateformes, dans l'ordre des encadrés du bilan : intégrées (Vinted, Opla, Depop) ou appli (Leboncoin).
             Row(Modifier.fillMaxWidth()) {
-                ToolTile("Vinted", actions.openVinted, Modifier.weight(1f), letter = "V", tint = fr.vintedassistant.mobile.ui.EtalColors.platform(fr.vintedassistant.mobile.domain.SalePlatform.VINTED))
-                ToolTile("Opla", actions.openOpla, Modifier.weight(1f), letter = "O", tint = fr.vintedassistant.mobile.ui.EtalColors.platform(fr.vintedassistant.mobile.domain.SalePlatform.OPLA))
-                ToolTile("Tout sur eBay", actions.openEbayBulk, Modifier.weight(1f), letter = "e", tint = fr.vintedassistant.mobile.ui.EtalColors.platform(fr.vintedassistant.mobile.domain.SalePlatform.EBAY))
-                ToolTile("Achats", actions.openPurchases, Modifier.weight(1f), icon = I.ShoppingCart)
-                ToolTile("Inventaire", actions.inventory, Modifier.weight(1f), icon = I.Search)
+                ToolTile("Vinted", actions.openVinted, Modifier.weight(1f), letter = "V", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.VINTED))
+                ToolTile("Leboncoin", { openSellerApp(ctx, fr.vintedassistant.mobile.domain.SalePlatform.LEBONCOIN.label) }, Modifier.weight(1f), letter = "L",
+                    tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.LEBONCOIN))
+                ToolTile("Tout sur eBay", actions.openEbayBulk, Modifier.weight(1f), letter = "e", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.EBAY))
+                ToolTile("Opla", actions.openOpla, Modifier.weight(1f), letter = "O", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.OPLA))
+                ToolTile("Depop", actions.openDepop, Modifier.weight(1f), letter = "D",
+                    tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.DEPOP))
             }
             Row(Modifier.fillMaxWidth()) {
+                ToolTile("Achats", actions.openPurchases, Modifier.weight(1f), icon = I.ShoppingCart)
+                ToolTile("Inventaire", actions.inventory, Modifier.weight(1f), icon = I.Search)
                 ToolTile("Registre", actions.register, Modifier.weight(1f), icon = I.CheckCircle, badge = toFix)
                 ToolTile("En lot", actions.openBatch, Modifier.weight(1f), icon = I.List)
                 ToolTile("Optimiseur", actions.openOptimizer, Modifier.weight(1f), icon = I.Build)
+            }
+            Row(Modifier.fillMaxWidth()) {
                 ToolTile("Planning", actions.openPlanning, Modifier.weight(1f), icon = I.DateRange)
                 ToolTile("Photos", actions.openMacros, Modifier.weight(1f), icon = I.Edit)
+                repeat(3) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -1548,7 +1570,9 @@ private fun GroupCard(items: List<Article>, stock: StockOverview, dateFormat: Da
 @Composable
 private fun LinkFixesCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val auditor = ctx.container().linkAuditor
+    // Hors de l'appli (captures d'écran de test) : pas de conteneur, pas de carte.
+    val app = ctx.applicationContext as? fr.vintedassistant.mobile.VintedBoostApp ?: return
+    val auditor = app.container.linkAuditor
     val changes by auditor.changes.collectAsState()
     val fresh = changes.filter { !it.seen }
     if (fresh.isEmpty()) return

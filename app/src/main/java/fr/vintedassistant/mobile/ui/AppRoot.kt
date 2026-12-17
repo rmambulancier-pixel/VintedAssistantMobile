@@ -80,7 +80,7 @@ private enum class Overlay(val title: String) {
     REGISTER("Registre du stock"), SHEET("Fiche stock"), GROWTH("Gagner plus"),
     WISHLIST("À acheter plus tard"), OPLA("Opla intégré"), EBAY_BULK("Mise en vente sur eBay"),
     BATCH("Préparation en lot"), OPTIMIZER("Optimiseur"), PLANNING("Planification"), MACROS("Macros photo"),
-    GUIDED("Inventaire guidé"),
+    GUIDED("Inventaire guidé"), DEPOP("Depop intégré"),
 }
 
 /**
@@ -126,6 +126,8 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     val board by vm.board.collectAsStateWithLifecycle()
     // Fiche créée par « Remettre en vente » : que faire ensuite ?
     var created by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Encadré d'une plateforme touché sur l'Accueil : comparaison ouverte dans Stock.
+    var stockCompare by remember { mutableStateOf<fr.vintedassistant.mobile.domain.SalePlatform?>(null) }
 
     // Rattachements d'achat entre variantes : vérifiés une fois par jour, appli ouverte (l'IA du téléphone l'exige).
     val auditContext = androidx.compose.ui.platform.LocalContext.current
@@ -228,7 +230,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             else -> Overlay.NONE.ordinal
         }
     }
-    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.VINTED && overlay != Overlay.SUPPLIER && overlay != Overlay.OPLA) {
+    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.VINTED && overlay != Overlay.SUPPLIER && overlay != Overlay.OPLA && overlay != Overlay.DEPOP) {
         close()
     }
     val tab = Tab.entries.getOrElse(tabIndex) { Tab.HOME }
@@ -425,6 +427,17 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             Overlay.OPTIMIZER -> fr.vintedassistant.mobile.ui.optimizer.OptimizerScreen(
                 articles = articles, modifier = modifier, onOpenArticle = { close(); openEditor(it) },
             )
+            Overlay.DEPOP -> fr.vintedassistant.mobile.ui.depop.DepopWebScreen(
+                articles = articles,
+                origins = remember(stock) { fr.vintedassistant.mobile.ui.pieceOrigins(stock) },
+                modifier = modifier,
+                onOpenArticle = { close(); openEditor(it) },
+                onPublished = { id, url -> vm.publishedOn(id, fr.vintedassistant.mobile.domain.SalePlatform.DEPOP.label, url) },
+                onClose = { close() },
+                betaAccepted = settings.betaDepopAccepted,
+                onBeta = { on -> vm.updateSettings { it.copy(betaDepopAccepted = on) } },
+                onImported = { pairs -> pairs.forEach { (id, url) -> vm.publishedOn(id, fr.vintedassistant.mobile.domain.SalePlatform.DEPOP.label, url) } },
+            )
             Overlay.OPLA -> fr.vintedassistant.mobile.ui.opla.OplaWebScreen(
                 articles = articles,
                 modifier = modifier,
@@ -471,11 +484,14 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     stock = stock,
                     onOpenPurchases = { overlayIndex = Overlay.PURCHASES.ordinal },
                     onOpenStock = { tabIndex = Tab.STOCK.ordinal },
+                    onComparePlatform = { p -> stockCompare = p; tabIndex = Tab.STOCK.ordinal },
                     onOpenGrowth = { overlayIndex = Overlay.GROWTH.ordinal },
                     articles = articles.orEmpty(),
                     issues = issues.size,
                 )
                 Tab.STOCK -> StockScreen(
+                    compareRequest = stockCompare,
+                    onCompareShown = { stockCompare = null },
                     articles = articles,
                     stock = stock,
                     message = message,
@@ -490,6 +506,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         openPurchases = { overlayIndex = Overlay.PURCHASES.ordinal },
                         openVinted = { vintedQueue = ArrayList(); vintedArticle = null; overlayIndex = Overlay.VINTED.ordinal },
                         openOpla = { oplaArticle = null; overlayIndex = Overlay.OPLA.ordinal },
+                        openDepop = { overlayIndex = Overlay.DEPOP.ordinal },
                         openBatch = { overlayIndex = Overlay.BATCH.ordinal },
                         openOptimizer = { overlayIndex = Overlay.OPTIMIZER.ordinal },
                         openPlanning = { overlayIndex = Overlay.PLANNING.ordinal },

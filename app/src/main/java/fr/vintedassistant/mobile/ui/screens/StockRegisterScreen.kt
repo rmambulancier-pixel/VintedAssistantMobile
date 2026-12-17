@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,7 +99,8 @@ private fun BalanceLine(bought: Int, byGroup: Map<Group, Int>, accounted: Int) {
 fun StockRegisterScreen(stock: StockOverview?, sales: List<Sale>, modifier: Modifier, onOpenSheet: (String) -> Unit, onOpenArticle: (Long) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sheets = remember(stock, sales) { stock?.let { StockRegister.build(it, sales) }.orEmpty() }
+    val notHere = rememberNotHere()
+    val sheets = remember(stock, sales, notHere) { stock?.let { StockRegister.build(it, sales, notHere) }.orEmpty() }
     val totals = remember(sheets) { StockRegister.totals(sheets) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(0) }
@@ -233,7 +235,8 @@ fun StockSheetScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sheet = remember(stock, sales, key) { stock?.let { StockRegister.build(it, sales).firstOrNull { s -> s.product.key == key } } }
+    val notHere = rememberNotHere()
+    val sheet = remember(stock, sales, key, notHere) { stock?.let { StockRegister.build(it, sales, notHere).firstOrNull { s -> s.product.key == key } } }
     var confirm by remember { mutableStateOf<Pair<String, suspend () -> Unit>?>(null) }
     if (sheet == null) {
         Column(modifier.padding(16.dp)) { Text("Bijou introuvable (commande supprimée ?).") }
@@ -326,6 +329,11 @@ fun StockSheetScreen(
                         when (issue.kind) {
                             IssueKind.ORPHAN_SALE -> {
                                 val sale = sales.firstOrNull { it.id == issue.saleId }
+                                // Le bijou est chez moi : la vente vient d'ailleurs, on ne la propose plus ici.
+                                val app = context.applicationContext as? fr.vintedassistant.mobile.VintedBoostApp
+                                if (sale != null && app != null) TextButton(onClick = {
+                                    app.container.registerChoices.notHere(StockRegister.notHereKey(sale.id, sheet.product.key))
+                                }) { Text("Pas ce bijou : il est chez moi") }
                                 val candidates = sheet.pieces.filter { it.state in setOf(State.NO_LISTING, State.DRAFT, State.ONLINE, State.RESERVED) }
                                 if (sale != null && candidates.isNotEmpty()) {
                                     Text("La pièce vendue est :", style = MaterialTheme.typography.labelMedium)
@@ -427,4 +435,13 @@ fun StockSheetScreen(
         }
         item { HorizontalDivider(); Text(" ", Modifier.padding(bottom = 24.dp)) }
     }
+}
+
+
+/** Réponses « pas ce bijou » du registre ; vide hors de l'appli (captures de test). */
+@Composable
+fun rememberNotHere(): Set<String> {
+    val app = LocalContext.current.applicationContext as? fr.vintedassistant.mobile.VintedBoostApp ?: return emptySet()
+    val set by app.container.registerChoices.notHere.collectAsState()
+    return set
 }

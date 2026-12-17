@@ -1481,3 +1481,44 @@ Constaté : la fiche n° 2 (bracelet jonc grain de café) était rattachée à l
 - Chaque correction est notée (`rattachements.json`) et affichée en tête de Stock, avec « Annuler » (refusé si la fiche a changé depuis). Le coût de la fiche et de sa vente suit la nouvelle ligne (`PurchaseRepository.link`).
 
 Tests : 310 unitaires (`LinkAuditTest` reprend le cas du 13 octobre). Non vérifié : la qualité du jugement de Gemini Nano sur ces photos, à constater sur le téléphone.
+
+## 1.63.0 (17 décembre 2026) : Depop au même niveau que les autres plateformes
+
+Constaté sur le téléphone (1.62.0) : ni raccourci ni encadré Depop sur l'Accueil et dans Stock.
+
+- Encadrés du bilan (Accueil et Stock) : les cinq plateformes toujours affichées, même à zéro (`PlatformTally.of(…, always = MultiListing.PLATFORMS)`), en rangées de trois au-delà de quatre. Nombre d'annonces, pièces, annonces à retirer. Un encadré à zéro est plus pâle.
+- Encadré touché : comparaison des annonces de la plateforme (Stock comme avant ; Accueil ouvre maintenant Stock sur cette comparaison). Texte d'aide propre à Depop.
+- Raccourcis de Stock : les cinq plateformes sur la première rangée (Vinted, Leboncoin, eBay, Opla, Depop) ; Leboncoin et Depop ouvrent leur appli, ou leur site si elle n'est pas installée (Depop ouvrait vinted.fr par défaut). `<queries>` du manifeste : Opla et Depop ajoutés, sinon Android 11+ ne trouve pas leur appli.
+- Pièce vendue encore en ligne (demande de Mickaël) : Leboncoin, « à mettre en pause » (on la réactive au réassort, réassort prévu signalé) ; Opla, « à repasser en brouillon » ; ailleurs, « à retirer ». Même logique dans la comparaison, la fiche de vente, la carte « À retirer ailleurs » et les notifications de vente. Dans Étal, les trois sortent l'annonce des annonces en ligne ; la fiche reste.
+- Les encadrés comptent les annonces enregistrées dans Étal (table des annonces par plateforme). Une annonce Depop jamais enregistrée (publiée seulement dans l'appli Depop) n'est pas comptée : partager son lien vers Étal la relie à sa fiche.
+- Captures d'écran de test : la carte des rattachements ne plante plus hors de l'appli.
+
+Aucune migration, aucune donnée modifiée. Tests : 358 unitaires (`DepopTallyTest`). Signature inchangée (certificat SHA-256 2d2ccbde…517d2).
+
+## 1.64.0 (17 décembre 2026) : Depop intégré, registre « pas ce bijou »
+
+- Depop intégré (`ui/depop/DepopWebScreen.kt`, `DepopSite`) : le site depop.com dans Étal, sur le modèle d'Opla intégré. Choix du bijou (sans ceux déjà sur Depop), photos de la fiche proposées quand la page en demande (quatre au plus), « Description » (titre court en première ligne, Depop n'a pas de champ titre ; cinq hashtags au plus), « Prix », « C'est publié » (lien de l'annonce noté s'il est affiché). Aucun script de remplissage ni de lecture : les conditions de Depop interdisent robots et accès automatisé non autorisés. « Version ordinateur » activée d'office, l'aide de Depop présentant la publication sur son site comme faite sur ordinateur ; adresses de vente et du Selling Hub à confirmer sur le téléphone. Ouvert par le raccourci Depop de Stock et depuis la comparaison Depop (qui garde aussi l'appli).
+- Registre du stock : une vente sans fiche proposée sur un bijou que Mickaël a bien chez lui (bracelet trèfle doré onyx, 17 décembre) avait seulement « La pièce vendue est : … » ; ajout de « Pas ce bijou : il est chez moi », gardé dans les préférences (`RegisterChoices`), pris en compte par le registre, l'inventaire guidé et le compteur de Stock. La vente reste proposée sur les autres bijoux. Le cas « peut-être déjà vendue » gardait déjà « Je l'ai : créer la fiche ».
+
+Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTest`, registre). Capture de l'écran Depop intégré (cadre sans site).
+
+## 1.65.0 (17 déc 2026) · Depop intégré : bêta « Remplir », reprise des annonces, diagnostic
+
+- Bêta « Remplir » (désactivée par défaut, à activer dans Aide après l'avertissement sur les conditions de Depop) : dépose jusqu'à 4 photos de la fiche (réduites à 1600 px, réencodées sans métadonnées), remplit description et prix s'ils sont vides. Ne publie jamais. Champs reconnus par libellé, non vérifiés sur le vrai formulaire (connexion requise) : « Relevé » sert à ajuster.
+- « Reprendre des annonces » : liens Depop collés (ceux de Muse), fiche proposée par ressemblance des mots de l'adresse et du prix, pièces vendues et liens déjà notés exclus, aperçu modifiable, rien n'est noté avant « Relier ». Domaine pur `DepopLinks`, testé.
+- Diagnostic : journal des pages (adresse sans paramètres), codes HTTP, erreurs réseau et de script ; bandeau « Ça coince ? » après 20 s de chargement, page blanche ou écran de connexion Google ; verdict en clair (connexion Google refusée en vue intégrée → « Continue with email », refus 403/429 sans contournement, page blanche → recharger ou changer de mode) et rapport copiable. Domaine pur `DepopDiagnosis`, testé.
+- Tests : 369, 0 échec. Constaté : capture de l'écran Depop. Hypothèse non vérifiée : comportement réel du formulaire Depop et de la connexion Google.
+
+## 1.65.1 (17 déc 2026) · Depop intégré : connexion par lien e-mail
+
+- Constaté (rapport de diagnostic de Mickaël) : la connexion « Continue with email » mène à `/magic-link/`, Depop envoie un lien par e-mail ; touché depuis l'e-mail, ce lien s'ouvre hors d'Étal.
+- Sur cette page, Étal explique quoi faire : copier l'adresse du lien dans l'e-mail, puis « Coller un lien ». « Coller un lien » accepte aussi les liens de suivi des e-mails (premier lien https si aucun lien depop.com).
+- Le bruit de la console de Depop (`%c… font-size:0;color:transparent`) n'est plus compté comme erreur de script.
+- Tests : 370, 0 échec.
+
+## 1.65.2 (17 déc 2026) · Depop intégré : échec de la vérification de sécurité
+
+- Constaté (capture de Mickaël) : à la connexion par e-mail, la vérification Cloudflare de Depop échoue dans la vue intégrée (« Security verification failed »), en « Version ordinateur ».
+- Hypothèse : l'agent « ordinateur » annoncé ne correspond pas au reste du navigateur (Android), incohérence qui peut faire échouer la vérification. Étal ne contourne pas la vérification ; il cesse seulement de se présenter autrement qu'il n'est : la version mobile devient le mode par défaut, « Version ordinateur » reste au choix une fois connecté.
+- Le diagnostic repère l'échec (lecture du seul texte d'échec affiché), affiche « Ça coince ? » et explique : désactiver « Version ordinateur », recharger, recommencer ; si l'échec revient, publier depuis l'appli Depop et relier par « Reprendre des annonces ».
+- Tests : 371, 0 échec. Non vérifié : que la version mobile passe la vérification.

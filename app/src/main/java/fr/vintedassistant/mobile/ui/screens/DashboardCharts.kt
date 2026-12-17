@@ -400,7 +400,13 @@ fun TopProductsCard(top: List<Charts.Top>, totalNetCents: Long, restock: List<Re
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun HomeStockCard(board: StockBoard, potentialMarginCents: Long, tallies: List<fr.vintedassistant.mobile.domain.PlatformTally.Tally>, onOpenStock: () -> Unit) {
+fun HomeStockCard(
+    board: StockBoard,
+    potentialMarginCents: Long,
+    tallies: List<fr.vintedassistant.mobile.domain.PlatformTally.Tally>,
+    onOpenStock: () -> Unit,
+    onCompare: ((fr.vintedassistant.mobile.domain.SalePlatform) -> Unit)? = null,
+) {
     val parts = listOf(
         Triple("En vente", board.online + board.reserved, Viz.BLUE),
         Triple("Colis à préparer", board.toShip, Viz.ROSE),
@@ -438,7 +444,7 @@ fun HomeStockCard(board: StockBoard, potentialMarginCents: Long, tallies: List<f
                     }
                 }
             }
-            if (tallies.isNotEmpty()) PlatformTiles(tallies)
+            if (tallies.isNotEmpty()) PlatformTiles(tallies, onOpen = onCompare)
             Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
             Row(Modifier.fillMaxWidth()) {
                 Kpi("Valeur d'achat", Money.formatEuros(board.inHandCostCents), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
