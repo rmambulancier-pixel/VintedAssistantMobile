@@ -27,6 +27,7 @@ import fr.vintedassistant.mobile.domain.NewArticle
 import fr.vintedassistant.mobile.domain.Sale
 import fr.vintedassistant.mobile.domain.SaleValidation
 import fr.vintedassistant.mobile.domain.ShippingStatus
+import fr.vintedassistant.mobile.domain.ReturnFlow
 import fr.vintedassistant.mobile.domain.DAY_MS
 import fr.vintedassistant.mobile.domain.VintedEventKind
 import fr.vintedassistant.mobile.domain.VintedNotice
@@ -624,6 +625,8 @@ class ArticleRepository(
             sale.copy(
                 shippingStatus = status.label,
                 shippedAt = if (status == ShippingStatus.SHIPPED) now else sale.shippedAt,
+                // « Colis livré » est un constat : il date la livraison si elle n'est pas déjà datée.
+                deliveredAt = if (status == ShippingStatus.DELIVERED) sale.deliveredAt ?: now else sale.deliveredAt,
             )
         )
         if (articleId == null) return@withTransaction null
@@ -649,6 +652,100 @@ class ArticleRepository(
             )
         )
     }
+
+    private fun appendNote(sale: SaleEntity, note: String): String =
+        listOf(sale.notes, note).filter { it.isNotBlank() }.joinToString("\n")
+
+    /**
+     * Signale un retour : [ReturnFlow.DISPUTE] cliente mécontente (motif libre), ou
+     * [ReturnFlow.UNCLAIMED] colis non récupéré au point relais. La vente compte toujours,
+     * la pièce reste « Vendu » : rien ne revient en stock avant réception constatée.
+     */
+    suspend fun reportReturn(saleId: Long, kind: String, reason: String): Boolean = db.withTransaction {
+        val sale = saleDao.getById(saleId) ?: return@withTransaction false
+        val to = ReturnFlow.reported(kind, ShippingStatus.fromLabel(sale.shippingStatus))
+            ?: return@withTransaction false
+        val now = clock()
+        val note = "${ReturnFlow.kindLabel(kind)} signalé le ${dayText(now)}" +
+            (reason.trim().takeIf { it.isNotEmpty() }?.let { " : $it" } ?: "") + "."
+        saleDao.update(sale.copy(
+            shippingStatus = to.label, returnKind = kind,
+            returnReason = reason.trim().take(500), returnReportedAt = now,
+            notes = appendNote(sale, note),
+        ))
+        true
+    }
+
+    /** La cliente a expédié le retour : colis en transit vers Mickael. */
+    suspend fun markReturnTransit(saleId: Long): Boolean = db.withTransaction {
+        val sale = saleDao.getById(saleId) ?: return@withTransaction false
+        val to = ReturnFlow.transit(ShippingStatus.fromLabel(sale.shippingStatus)) ?: return@withTransaction false
+        val now = clock()
+        saleDao.update(sale.copy(
+            shippingStatus = to.label,
+            notes = appendNote(sale, "Retour expédié par la cliente, en transit (${dayText(now)})."),
+        ))
+        true
+    }
+
+    /** Litige rejeté par la plateforme : vente maintenue livrée, retour clos sans remboursement. */
+    suspend fun rejectReturn(saleId: Long): Boolean = db.withTransaction {
+        val sale = saleDao.getById(saleId) ?: return@withTransaction false
+        val to = ReturnFlow.disputeRejected(ShippingStatus.fromLabel(sale.shippingStatus)) ?: return@withTransaction false
+        val now = clock()
+        saleDao.update(sale.copy(
+            shippingStatus = to.label,
+            notes = appendNote(sale, "Litige rejeté le ${dayText(now)} : vente maintenue, pas de remboursement."),
+        ))
+        true
+    }
+
+    /**
+     * Retour reçu et constaté : la vente s'annule (elle ne compte plus, remboursement à faire
+     * sur la plateforme, « Bien reçu » pour un colis non récupéré), et la pièce suit [decision] :
+     * remise en stock, remise en stock en l'état avec mention dans la description de la fiche,
+     * ou perte (fiche « Retiré », annonce non rouverte). L'historique de la vente est conservé.
+     */
+    suspend fun receiveReturn(saleId: Long, condition: String, decision: ReturnFlow.Decision): PieceOutcome? =
+        db.withTransaction {
+            val sale = saleDao.getById(saleId) ?: return@withTransaction null
+            ReturnFlow.received(ShippingStatus.fromLabel(sale.shippingStatus)) ?: return@withTransaction null
+            val now = clock()
+            val note = "Retour reçu le ${dayText(now)}" +
+                (condition.trim().takeIf { it.isNotEmpty() }?.let { ", état constaté : $it" } ?: "") +
+                ". Vente annulée et remboursée, ${decision.label.lowercase()}."
+            saleDao.update(sale.copy(
+                shippingStatus = ShippingStatus.CANCELLED.label,
+                returnReceivedAt = now, returnCondition = condition.trim().take(500),
+                refundedAt = now, notes = appendNote(sale, note),
+            ))
+            val articleId = sale.articleId ?: return@withTransaction null
+            when (decision) {
+                ReturnFlow.Decision.RESTOCK ->
+                    releasePiece(articleId, sale.platform, reopen = true, now = now, saleId = saleId)
+                ReturnFlow.Decision.RESTOCK_AS_IS -> {
+                    val article = articleDao.getById(articleId)
+                    if (article != null) {
+                        val mention = "Retour cliente, état constaté le ${dayText(now)}" +
+                            (condition.trim().takeIf { it.isNotEmpty() }?.let { " : $it" } ?: "") + "."
+                        articleDao.update(article.copy(
+                            description = listOf(article.description, mention)
+                                .filter { it.isNotBlank() }.joinToString("\n"),
+                            updatedAt = now,
+                        ))
+                    }
+                    releasePiece(articleId, sale.platform, reopen = true, now = now, saleId = saleId)
+                }
+                ReturnFlow.Decision.LOSS -> {
+                    val article = articleDao.getById(articleId)
+                    if (article != null && article.status == ArticleStatus.SOLD.label) {
+                        listingDao.markRemoved(articleId, sale.platform, now)
+                        articleDao.update(article.copy(status = ArticleStatus.WITHDRAWN.label, updatedAt = now))
+                    }
+                    outcomeOf(articleId)
+                }
+            }
+        }
 
     /** Corrige le prix, les frais et l'acheteur d'une vente (offre acceptée, prix lu sur une notification…). */
     suspend fun updateSale(saleId: Long, priceCents: Long, feesCents: Long, buyer: String) {
@@ -757,6 +854,15 @@ class ArticleRepository(
         }
         sale.labelFile?.let { name -> runCatching { labelStore?.delete(name) } }
         return out
+    }
+
+    /**
+     * Suivi des virements (1.61.0) : ne touche que les trois dates constatées (livraison,
+     * libération des fonds, virement reçu). Prix, article, notes et historique inchangés.
+     */
+    suspend fun setSalePayoutDates(saleId: Long, deliveredAt: Long?, fundsReleasedAt: Long?, payoutReceivedAt: Long?) {
+        val sale = saleDao.getById(saleId) ?: return
+        saleDao.update(sale.copy(deliveredAt = deliveredAt, fundsReleasedAt = fundsReleasedAt, payoutReceivedAt = payoutReceivedAt))
     }
 
     suspend fun getSale(saleId: Long) = saleDao.getById(saleId)

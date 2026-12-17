@@ -31,6 +31,8 @@ import androidx.room.RoomDatabase
  * - v16 (1.49.0) : état du cadencement des actions (HumanScheduler).
  * - v17 (1.55.0) : modèles parents (table models, articles.model_id), copie de la base avant migration.
  * - v18 (1.57.0) : journal annulable des corrections de stock (table stock_actions).
+ * - v19 (1.60.0) : retours de ventes (litige cliente, colis non récupéré, réception, remboursement).
+ * - v20 (1.61.0) : suivi des virements (livraison, libération des fonds, virement reçu, dates constatées).
  */
 @Database(
     entities = [
@@ -67,6 +69,10 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 16, to = 17),
         // 18 : journal du stock (ajout d'une table seulement).
         AutoMigration(from = 17, to = 18),
+        // 19 : colonnes retour sur les ventes (ajouts avec valeurs par défaut seulement).
+        AutoMigration(from = 18, to = 19),
+        // 20 : colonnes suivi des virements sur les ventes (ajouts nullables seulement).
+        AutoMigration(from = 19, to = 20),
     ],
 )
 abstract class VintedBoostDatabase : RoomDatabase() {
@@ -85,7 +91,7 @@ abstract class VintedBoostDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "vinted_boost.db"
-        const val VERSION = 18
+        const val VERSION = 20
 
         fun create(context: Context, name: String? = FILE_NAME): VintedBoostDatabase {
             val builder = if (name == null) {

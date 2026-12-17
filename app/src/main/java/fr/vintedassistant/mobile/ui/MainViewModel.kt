@@ -324,6 +324,29 @@ class MainViewModel(
 
     fun cancelSale(saleId: Long) = setShippingStatus(saleId, ShippingStatus.CANCELLED)
 
+    fun reportReturn(saleId: Long, kind: String, reason: String) = launchReporting("Retour non enregistré.") {
+        if (repository.reportReturn(saleId, kind, reason)) {
+            _message.value = if (kind == fr.vintedassistant.mobile.domain.ReturnFlow.UNCLAIMED)
+                "Colis non récupéré enregistré : en retour vers toi, la vente compte toujours jusqu'à réception."
+            else "Litige retour enregistré : la vente compte toujours jusqu'à réception du retour."
+        }
+    }
+
+    fun markReturnTransit(saleId: Long) = launchReporting("Retour non mis à jour.") {
+        if (repository.markReturnTransit(saleId)) _message.value = "Retour en transit vers toi."
+    }
+
+    fun rejectReturn(saleId: Long) = launchReporting("Retour non mis à jour.") {
+        if (repository.rejectReturn(saleId)) _message.value = "Litige rejeté : vente maintenue livrée."
+    }
+
+    fun receiveReturn(saleId: Long, condition: String, decision: fr.vintedassistant.mobile.domain.ReturnFlow.Decision) =
+        launchReporting("Réception du retour impossible.") {
+            val o = repository.receiveReturn(saleId, condition, decision)
+            _message.value = "Retour reçu : vente annulée et remboursée, elle ne compte plus." + pieceText(o) +
+                " Pense au remboursement sur la plateforme."
+        }
+
     fun deleteSale(saleId: Long) = launchReporting("Suppression impossible.") {
         val o = repository.deleteSale(saleId)
         _message.value = "Vente supprimée." + pieceText(o)

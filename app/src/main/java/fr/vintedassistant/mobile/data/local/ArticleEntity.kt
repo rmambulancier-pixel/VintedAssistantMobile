@@ -104,6 +104,17 @@ data class SaleEntity(
     @ColumnInfo(defaultValue = "") val payment: String = "",
     // --- v14 ---
     @ColumnInfo(name = "packaging_cents", defaultValue = "0") val packagingCents: Long = 0,
+    // --- v19 : retours (cliente mécontente, colis non récupéré) ---
+    @ColumnInfo(name = "return_kind", defaultValue = "") val returnKind: String = "",
+    @ColumnInfo(name = "return_reason", defaultValue = "") val returnReason: String = "",
+    @ColumnInfo(name = "return_reported_at") val returnReportedAt: Long? = null,
+    @ColumnInfo(name = "return_received_at") val returnReceivedAt: Long? = null,
+    @ColumnInfo(name = "return_condition", defaultValue = "") val returnCondition: String = "",
+    @ColumnInfo(name = "refunded_at") val refundedAt: Long? = null,
+    // --- v20 : suivi des virements (dates constatées, nullables) ---
+    @ColumnInfo(name = "delivered_at") val deliveredAt: Long? = null,
+    @ColumnInfo(name = "funds_released_at") val fundsReleasedAt: Long? = null,
+    @ColumnInfo(name = "payout_received_at") val payoutReceivedAt: Long? = null,
 )
 
 /**
@@ -239,4 +250,13 @@ fun SaleEntity.toDomain() = Sale(
     payment = payment,
     packagingCents = packagingCents,
     shippedAt = shippedAt,
+    returnKind = returnKind,
+    returnReason = returnReason,
+    returnReportedAt = returnReportedAt,
+    returnReceivedAt = returnReceivedAt,
+    returnCondition = returnCondition,
+    refundedAt = refundedAt,
+    deliveredAt = deliveredAt,
+    fundsReleasedAt = fundsReleasedAt,
+    payoutReceivedAt = payoutReceivedAt,
 )
