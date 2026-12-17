@@ -30,12 +30,12 @@ class CommandCenterTest {
         assertEquals(listOf(App.MESHEURES, App.ETAL, App.MONEYPILOT, App.COFFRE), lines.map { it.app })
     }
 
-    @Test fun `application absente : pas de ligne, aucun chiffre invente`() {
+    @Test fun `application absente, pas de ligne, aucun chiffre invente`() {
         val lines = CommandCenter.lines(CommandCenter.etal(summary(0)), Source(false), Source(false), Source(false))
         assertEquals(listOf(App.ETAL), lines.map { it.app })
     }
 
-    @Test fun `lecture pas encore reliee : ligne grise sans chiffre`() {
+    @Test fun `lecture pas encore reliee, ligne grise sans chiffre`() {
         val lines = CommandCenter.lines(CommandCenter.etal(summary(0)), Source(true), Source(true), Source(true))
         assertEquals(listOf(App.MESHEURES, App.ETAL, App.MONEYPILOT), lines.map { it.app })
         val mh = lines.first()
@@ -43,7 +43,7 @@ class CommandCenterTest {
         assertTrue(mh.main.none { it.isDigit() } && mh.status.isEmpty())
     }
 
-    @Test fun `Coffre sans alerte : page calme`() {
+    @Test fun `Coffre sans alerte, page calme`() {
         val lines = CommandCenter.lines(null, Source(false), Source(false), Source(true, null))
         assertEquals(listOf(App.ETAL), lines.map { it.app })
         assertEquals(Tone.DIM, lines.single().tone)
