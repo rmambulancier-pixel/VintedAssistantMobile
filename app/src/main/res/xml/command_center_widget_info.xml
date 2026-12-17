@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Centre de commandement : pleine largeur, 2 rangées, quatre lignes sans défilement (130 dp : quatre lignes et une rangée de barres). Mis à jour par Étal à
+     chaque changement de ses données, et par Android toutes les 30 minutes au plus (pas de réveil plus fréquent). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/command_center_description"
+    android:initialLayout="@layout/widget_command_center"
+    android:minWidth="250dp"
+    android:minHeight="130dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="110dp"
+    android:previewLayout="@layout/widget_command_center"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="5"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

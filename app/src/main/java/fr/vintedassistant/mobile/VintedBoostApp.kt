@@ -112,7 +112,11 @@ class VintedBoostApp : Application() {
                 container.supplies.items,
             ) { _, _, _, _, _ -> Unit }
                 .debounce(2_000)
-                .collect { fr.vintedassistant.mobile.widget.SalesWidget.refresh(this@VintedBoostApp) }
+                .collect {
+                    fr.vintedassistant.mobile.widget.SalesWidget.refresh(this@VintedBoostApp)
+                    fr.vintedassistant.mobile.widget.CommandCenterWidget.refresh(this@VintedBoostApp)
+                    fr.vintedassistant.mobile.widget.EtalCompactWidget.refresh(this@VintedBoostApp)
+                }
         }
     }
 }

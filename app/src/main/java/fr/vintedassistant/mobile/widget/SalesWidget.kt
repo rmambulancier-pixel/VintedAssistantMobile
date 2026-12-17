@@ -55,7 +55,8 @@ class SalesWidget : AppWidgetProvider() {
             scope.launch { runCatching { render(context, manager, ids) } }
         }
 
-        private suspend fun summary(context: Context): WidgetSummary {
+        /** Résumé des données d'Étal, partagé avec le centre de commandement. */
+        internal suspend fun summary(context: Context): WidgetSummary {
             val c = (context.applicationContext as VintedBoostApp).container
             val settings = c.settingsStore.current()
             val articles = c.articleRepository.articles.first()
