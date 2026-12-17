@@ -35,10 +35,11 @@ object PlatformTally {
     }
 
     /**
-     * Une entrée par plateforme où au moins une annonce est en ligne, dans l'ordre Vinted, Leboncoin, eBay ; les
+     * Une entrée par plateforme où au moins une annonce est en ligne (et pour chacune de [always], même à zéro, pour
+     * que toutes les plateformes aient leur encadré), dans l'ordre Vinted, Leboncoin, eBay, Opla, Depop ; les
      * annonces de chacune de la plus récente à la plus ancienne. Les fiches retirées de la vente ne comptent pas.
      */
-    fun of(articles: List<Article>, listings: List<PlatformListing>): List<Tally> {
+    fun of(articles: List<Article>, listings: List<PlatformListing>, always: List<SalePlatform> = emptyList()): List<Tally> {
         val byId = articles.associateBy { it.id }
         // Lignes enregistrées seulement (comme le bilan et le rapport) : une ligne Vinted « déduite » de la fiche
         // compterait une annonce retirée dont la fiche garde son lien.
@@ -46,7 +47,7 @@ object PlatformTally {
         val platforms = (MultiListing.PLATFORMS + rows.map { SalePlatform.of(it.platform) }).distinct()
         return platforms.mapNotNull { p ->
             val mine = rows.filter { SalePlatform.of(it.platform) == p }
-            if (mine.isEmpty()) return@mapNotNull null
+            if (mine.isEmpty()) return@mapNotNull if (p in always) Tally(p, emptyList()) else null
             val entries = mine.groupBy { keyOf(it, byId.getValue(it.articleId)) }.map { (key, group) ->
                 val pieces = group.map { byId.getValue(it.articleId) }.distinctBy { it.id }
                 val lead = pieces.firstOrNull { it.status != ArticleStatus.SOLD } ?: pieces.first()
@@ -67,6 +68,58 @@ object PlatformTally {
             }.sortedWith(compareByDescending<Entry> { it.soldIds.isNotEmpty() }.thenByDescending { it.since })
             Tally(p, entries)
         }
+    }
+
+    /**
+     * Que faire d'une annonce dont la pièce est vendue, selon la plateforme. Leboncoin : la mettre en pause (on la
+     * réactive au réassort) plutôt que la supprimer. Opla : la repasser en brouillon, même déjà publiée. Ailleurs :
+     * la retirer. Dans Étal, les trois sortent l'annonce des annonces en ligne ; la fiche reste.
+     */
+    data class Withdraw(val tile: String, val line: String, val button: String, val confirm: String, val ok: String)
+
+    fun withdraw(platform: SalePlatform, restockPlanned: Boolean = false): Withdraw = when (platform) {
+        SalePlatform.LEBONCOIN -> Withdraw(
+            tile = "à mettre en pause",
+            line = if (restockPlanned) "Vendue : à mettre en pause sur Leboncoin (réassort prévu)" else "Vendue : à mettre en pause sur Leboncoin (ou supprimer, sans réassort)",
+            button = "En pause",
+            confirm = "Annonce mise en pause sur Leboncoin ? Elle sort des annonces en ligne d'Étal ; la fiche reste. Au réassort, réactive-la et partage son lien vers Étal.",
+            ok = "Oui, en pause",
+        )
+        SalePlatform.OPLA -> Withdraw(
+            tile = "à passer en brouillon",
+            line = "Vendue : à repasser en brouillon sur Opla",
+            button = "En brouillon",
+            confirm = "Annonce repassée en brouillon sur Opla ? Elle sort des annonces en ligne d'Étal ; la fiche reste.",
+            ok = "Oui, en brouillon",
+        )
+        else -> Withdraw(
+            tile = "à retirer",
+            line = "Vendue : à retirer de ${platform.label}",
+            button = "N'y est plus",
+            confirm = "Sortir cette annonce d'Étal ? La fiche reste en stock, en vente ailleurs ou en brouillon.",
+            ok = "Oui, elle n'y est plus",
+        )
+    }
+
+    /** « Retire-la de eBay et mets-la en pause sur Leboncoin. » : ce qu'il reste à faire après une vente. */
+    fun reminder(platforms: List<String>): String? {
+        val parts = platforms.map { SalePlatform.of(it).let { p -> p to it } }.distinctBy { it.first }.map { (p, label) ->
+            when (p) {
+                SalePlatform.LEBONCOIN -> "mets-la en pause sur Leboncoin"
+                SalePlatform.OPLA -> "repasse-la en brouillon sur Opla"
+                else -> "retire-la de $label"
+            }
+        }
+        if (parts.isEmpty()) return null
+        val text = if (parts.size == 1) parts[0] else parts.dropLast(1).joinToString(", ") + " et " + parts.last()
+        return text.replaceFirstChar { it.uppercase() } + "."
+    }
+
+    /** Bouton « c'est fait » d'une annonce encore en ligne après une vente. */
+    fun done(platform: SalePlatform): String = when (platform) {
+        SalePlatform.LEBONCOIN -> "En pause"
+        SalePlatform.OPLA -> "En brouillon"
+        else -> "C'est retiré"
     }
 
     /** « Vinted 7 · Leboncoin 9 · eBay 11 » : annonces par plateforme. */

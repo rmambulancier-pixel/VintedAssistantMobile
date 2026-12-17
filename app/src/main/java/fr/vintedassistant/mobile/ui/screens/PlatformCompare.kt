@@ -55,36 +55,47 @@ fun platformTint(p: SalePlatform): Color {
  */
 @Composable
 fun PlatformTiles(tallies: List<PlatformTally.Tally>, modifier: Modifier = Modifier, onOpen: ((SalePlatform) -> Unit)? = null) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        tallies.forEach { t ->
-            val tint = platformTint(t.platform)
-            val body: @Composable () -> Unit = {
-                Column(Modifier.padding(horizontal = if (tallies.size >= 4) 8.dp else 10.dp, vertical = 8.dp)) {
-                    Text(t.platform.label, style = MaterialTheme.typography.labelMedium, color = tint, fontWeight = FontWeight.Bold, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                    // Quatre plateformes : le mot passe sous le nombre, faute de largeur.
-                    val word = if (t.listings > 1) "annonces" else "annonce"
-                    if (tallies.size >= 4) {
-                        Text("${t.listings}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(word, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${t.listings}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text(word, Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    when {
-                        t.toRemove > 0 -> Text("${t.toRemove} à retirer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                        t.pieces != t.listings -> Text("${t.pieces} pièces", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            if (onOpen != null) {
-                Surface(onClick = { onOpen(t.platform) }, shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.12f), modifier = Modifier.weight(1f)) { body() }
-            } else {
-                Surface(shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.12f), modifier = Modifier.weight(1f)) { body() }
+    // Cinq plateformes (Depop compris) ne tiennent pas sur une ligne de téléphone : rangées de trois.
+    val perRow = if (tallies.size > 4) 3 else tallies.size.coerceAtLeast(1)
+    val compact = perRow >= 3
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tallies.chunked(perRow).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { t -> PlatformTile(t, compact, onOpen, Modifier.weight(1f)) }
+                repeat(perRow - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+}
+
+@Composable
+private fun PlatformTile(t: PlatformTally.Tally, compact: Boolean, onOpen: ((SalePlatform) -> Unit)?, modifier: Modifier) {
+    val tint = platformTint(t.platform)
+    val body: @Composable () -> Unit = {
+        Column(Modifier.padding(horizontal = if (compact) 8.dp else 10.dp, vertical = 8.dp)) {
+            Text(t.platform.label, style = MaterialTheme.typography.labelMedium, color = tint, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            val word = if (t.listings > 1) "annonces" else "annonce"
+            if (compact) {
+                Text("${t.listings}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(word, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${t.listings}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(word, Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            when {
+                t.toRemove > 0 -> Text("${t.toRemove} ${PlatformTally.withdraw(t.platform).tile}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, maxLines = 2)
+                t.pieces != t.listings -> Text("${t.pieces} pièce${if (t.pieces > 1) "s" else ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    val color = tint.copy(alpha = if (t.listings == 0) 0.06f else 0.12f)
+    if (onOpen != null) {
+        Surface(onClick = { onOpen(t.platform) }, shape = MaterialTheme.shapes.small, color = color, modifier = modifier) { body() }
+    } else {
+        Surface(shape = MaterialTheme.shapes.small, color = color, modifier = modifier) { body() }
     }
 }
 
@@ -103,6 +114,8 @@ fun PlatformCompareDialog(
     articles: List<Article>,
     actions: StockActions,
     onDismiss: () -> Unit,
+    /** Fiches dont le bijou a un réassort en route (Leboncoin : la pause suffit). */
+    restocking: Set<Long> = emptySet(),
 ) {
     val context = LocalContext.current
     val live = LocalLiveListings.current
@@ -134,6 +147,8 @@ fun PlatformCompareDialog(
                             when (platform) {
                                 SalePlatform.EBAY -> "Étal relit chaque annonce chez eBay toutes les deux heures : une annonce terminée sort d'Étal, " +
                                     "une quantité trop haute est baissée."
+                                SalePlatform.DEPOP -> "Compare avec les articles en vente de ta boutique Depop. Une annonce qui n'y est plus : « N'y est plus » " +
+                                    "la sort d'Étal (la fiche reste). Une annonce Depop absente ici : partage son lien vers Étal pour la relier à sa fiche."
                                 SalePlatform.VINTED -> "Compare avec les articles actifs de ton dressing. Vinted intégré sait aussi le faire : " +
                                     "ouvre ton dressing, puis « Contrôler mes annonces »."
                                 else -> "Compare avec « Mes annonces » de ${platform.label}. Une annonce qui n'y est plus : « N'y est plus »."
@@ -183,7 +198,8 @@ fun PlatformCompareDialog(
                                 )
                                 if (e.soldIds.isNotEmpty()) {
                                     Text(
-                                        if (e.pieces > 0) "${e.soldIds.size} vendue(s) : quantité à baisser" else "Vendue : à retirer de ${platform.label}",
+                                        if (e.pieces > 0) "${e.soldIds.size} vendue(s) : quantité à baisser"
+                                        else PlatformTally.withdraw(platform, e.articleIds.any { it in restocking }).line,
                                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold,
                                     )
                                 }
@@ -193,12 +209,11 @@ fun PlatformCompareDialog(
                         if (confirm == e.key) {
                             Text(
                                 modifier = Modifier.padding(start = 62.dp),
-                                text = "Sortir cette annonce d'Étal ? La fiche reste en stock" +
-                                    (if (e.articleIds.size > 1) " (${e.articleIds.size} pièces)" else "") + ", en vente ailleurs ou en brouillon.",
+                                text = PlatformTally.withdraw(platform).confirm + (if (e.articleIds.size > 1) " (${e.articleIds.size} pièces)" else ""),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Row(Modifier.padding(start = 62.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilledTonalButton(onClick = { confirm = null; actions.listingGone(e.articleIds, platform.label) }) { Text("Oui, elle n'y est plus") }
+                                FilledTonalButton(onClick = { confirm = null; actions.listingGone(e.articleIds, platform.label) }) { Text(PlatformTally.withdraw(platform).ok) }
                                 TextButton(onClick = { confirm = null }) { Text("Annuler") }
                             }
                         } else {
@@ -214,7 +229,7 @@ fun PlatformCompareDialog(
                                         actions.alignEbay(e.offerId) { text, r -> report = text; reviews = r; busy = false }
                                     }) { Text("Aligner (${e.pieces})") }
                                 }
-                                TextButton(onClick = { confirm = e.key }, contentPadding = pad) { Text("N'y est plus", color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false) }
+                                TextButton(onClick = { confirm = e.key }, contentPadding = pad) { Text(PlatformTally.withdraw(platform).button, color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false) }
                             }
                         }
                     }

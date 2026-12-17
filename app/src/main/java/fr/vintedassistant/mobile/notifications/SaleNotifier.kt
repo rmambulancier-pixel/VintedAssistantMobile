@@ -63,7 +63,7 @@ object SaleNotifier {
             context, 5000 + articleId.toInt(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val text = "${title.take(60)} : à expédier." +
-            (if (elsewhere.isNotEmpty()) " Encore en ligne sur ${elsewhere.joinToString(" et ")} : retire-la (Accueil, « À retirer ailleurs »)." else "")
+            (fr.vintedassistant.mobile.domain.PlatformTally.reminder(elsewhere)?.let { " Encore en ligne ailleurs : ${it.replaceFirstChar { c -> c.lowercase() }} (Accueil, « À retirer ailleurs »)" } ?: "")
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
             .setContentTitle("Vendu sur eBay")

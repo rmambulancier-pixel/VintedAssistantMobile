@@ -307,9 +307,10 @@ private fun SaleCard(
             if (sale.notes.isNotBlank()) Text(sale.notes, style = MaterialTheme.typography.bodySmall)
             stillOnline.forEach { p ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Encore en ligne sur $p : à retirer", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    val sp = fr.vintedassistant.mobile.domain.SalePlatform.of(p)
+                    Text("Encore en ligne sur $p : " + fr.vintedassistant.mobile.domain.PlatformTally.withdraw(sp).tile, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     TextButton(onClick = { openSellerApp(context, p) }) { Text("Ouvrir") }
-                    TextButton(onClick = { onRemoved(p) }) { Text("Retiré") }
+                    TextButton(onClick = { onRemoved(p) }) { Text(fr.vintedassistant.mobile.domain.PlatformTally.done(sp)) }
                 }
             }
             when (sale.shippingStatus) {

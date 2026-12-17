@@ -126,6 +126,8 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     val board by vm.board.collectAsStateWithLifecycle()
     // Fiche créée par « Remettre en vente » : que faire ensuite ?
     var created by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Encadré d'une plateforme touché sur l'Accueil : comparaison ouverte dans Stock.
+    var stockCompare by remember { mutableStateOf<fr.vintedassistant.mobile.domain.SalePlatform?>(null) }
 
     // Rattachements d'achat entre variantes : vérifiés une fois par jour, appli ouverte (l'IA du téléphone l'exige).
     val auditContext = androidx.compose.ui.platform.LocalContext.current
@@ -471,11 +473,14 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     stock = stock,
                     onOpenPurchases = { overlayIndex = Overlay.PURCHASES.ordinal },
                     onOpenStock = { tabIndex = Tab.STOCK.ordinal },
+                    onComparePlatform = { p -> stockCompare = p; tabIndex = Tab.STOCK.ordinal },
                     onOpenGrowth = { overlayIndex = Overlay.GROWTH.ordinal },
                     articles = articles.orEmpty(),
                     issues = issues.size,
                 )
                 Tab.STOCK -> StockScreen(
+                    compareRequest = stockCompare,
+                    onCompareShown = { stockCompare = null },
                     articles = articles,
                     stock = stock,
                     message = message,

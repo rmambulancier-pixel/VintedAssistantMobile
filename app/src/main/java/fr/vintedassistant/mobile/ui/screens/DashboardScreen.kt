@@ -118,6 +118,8 @@ fun DashboardScreen(
     board: StockBoard? = null,
     stock: StockOverview? = null,
     onOpenStock: () -> Unit = {},
+    /** Encadré d'une plateforme touché : comparaison de ses annonces (écran Stock). */
+    onComparePlatform: (fr.vintedassistant.mobile.domain.SalePlatform) -> Unit = {},
     onOpenGrowth: () -> Unit = {},
     articles: List<Article> = emptyList(),
     /** Points du contrôle de cohérence (onglet Stock). */
@@ -181,8 +183,8 @@ fun DashboardScreen(
         if (board != null) {
             item {
                 val live = LocalLiveListings.current
-                val tallies = remember(articles, live) { PlatformTally.of(articles, live) }
-                HomeStockCard(board, stats.potentialMarginCents, tallies, onOpenStock)
+                val tallies = remember(articles, live) { PlatformTally.of(articles, live, always = fr.vintedassistant.mobile.domain.MultiListing.PLATFORMS) }
+                HomeStockCard(board, stats.potentialMarginCents, tallies, onOpenStock, onComparePlatform)
             }
         }
         item {

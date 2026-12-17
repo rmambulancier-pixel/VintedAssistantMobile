@@ -48,7 +48,7 @@ fun RemovalsCard(onOpenArticle: (Long) -> Unit, framed: Boolean = true) {
         return
     }
     val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-            Text("Vendues, mais encore en ligne sur une autre plateforme : retire-les pour ne pas vendre deux fois la même pièce.",
+            Text("Vendues, mais encore en ligne sur une autre plateforme : à retirer, à mettre en pause (Leboncoin) ou à repasser en brouillon (Opla), pour ne pas vendre deux fois la même pièce.",
                 style = MaterialTheme.typography.bodySmall)
             items.take(12).forEach { r ->
                 HorizontalDivider()
@@ -66,7 +66,7 @@ fun RemovalsCard(onOpenArticle: (Long) -> Unit, framed: Boolean = true) {
                     OutlinedButton(
                         onClick = { scope.launch { runCatching { repo.removeFrom(r.article.id, r.listing.platform) } } },
                         modifier = Modifier.weight(1f),
-                    ) { Text("C'est retiré") }
+                    ) { Text(fr.vintedassistant.mobile.domain.PlatformTally.done(SalePlatform.of(r.listing.platform))) }
                 }
             }
             if (items.size > 12) Text("Et ${items.size - 12} autre(s) : ouvre leurs fiches depuis Stock.", style = MaterialTheme.typography.labelSmall)

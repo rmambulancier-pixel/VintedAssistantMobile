@@ -12,6 +12,8 @@
         <package android:name="fr.vinted" />
         <package android:name="fr.leboncoin" />
         <package android:name="com.ebay.mobile" />
+        <package android:name="co.opla.app" />
+        <package android:name="com.depop" />
         <!-- MoneyPilot (comptes du foyer) : échange local, voir docs/echange-moneypilot.md. -->
         <package android:name="app.moneypilot" />
         <provider android:authorities="app.moneypilot.echange" />
