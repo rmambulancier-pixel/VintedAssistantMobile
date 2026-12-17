@@ -33,6 +33,7 @@ object EtalColors {
         SalePlatform.LEBONCOIN -> Color(0xFFEC5A13)
         SalePlatform.EBAY -> Color(0xFF3665F3)
         SalePlatform.OPLA -> Color(0xFF8E4FD0)
+        SalePlatform.DEPOP -> Color(0xFFE5261F)
         SalePlatform.DIRECT -> Color(0xFF6E7F3C)
         SalePlatform.OTHER -> Color(0xFF7A7A7A)
     }

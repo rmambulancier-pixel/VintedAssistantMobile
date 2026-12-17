@@ -7,6 +7,12 @@ enum class ShippingStatus(val label: String) {
     TO_SHIP("À expédier"),
     SHIPPED("Expédiée"),
     DELIVERED("Livrée"),
+    /** Cliente mécontente : litige signalé, remboursement pas encore fait, pièce pas encore revenue. */
+    RETURN_DISPUTE("Litige retour"),
+    /** La cliente a renvoyé le colis, en transit vers le vendeur. */
+    RETURN_TRANSIT("Retour en transit"),
+    /** Colis non récupéré au point relais, en retour vers le vendeur. */
+    UNCLAIMED("Non récupéré, retour"),
     /** Vente annulée ou article retourné : ne compte plus, la pièce revient en stock. */
     CANCELLED("Annulée"),
     /** Colis perdu en route : la pièce ne revient pas ; la vente compte pour ce qui a été réellement touché. */
@@ -23,6 +29,7 @@ enum class SalePlatform(val label: String, val payment: String) {
     LEBONCOIN("Leboncoin", "Leboncoin (paiement sécurisé)"),
     EBAY("eBay", "eBay (paiements gérés)"),
     OPLA("Opla", "Opla (paiement sécurisé)"),
+    DEPOP("Depop", "Depop (PayPal)"),
     DIRECT("Vente directe", "Espèces"),
     OTHER("Autre", "Autre");
 
@@ -62,7 +69,25 @@ data class Sale(
     val packagingCents: Long = 0,
     /** Date du dépôt du colis (« Colis déposé : expédiée »), null si inconnue. */
     val shippedAt: Long? = null,
+    /** Retour : "DISPUTE" (cliente mécontente) ou "UNCLAIMED" (colis non récupéré), vide sinon. */
+    val returnKind: String = "",
+    val returnReason: String = "",
+    val returnReportedAt: Long? = null,
+    val returnReceivedAt: Long? = null,
+    /** État constaté à la réception du retour. */
+    val returnCondition: String = "",
+    /** Date d'annulation et de remboursement de la vente après retour reçu. */
+    val refundedAt: Long? = null,
+    // --- Suivi des virements (1.61.0) : dates constatées par Mickael, jamais prédites. ---
+    /** Date de livraison constatée, null si inconnue. */
+    val deliveredAt: Long? = null,
+    /** Date à laquelle la plateforme a libéré les fonds (porte-monnaie), null si pas encore ou inconnue. */
+    val fundsReleasedAt: Long? = null,
+    /** Date à laquelle le virement est arrivé sur le compte, null si pas encore reçu ou non marqué. */
+    val payoutReceivedAt: Long? = null,
 ) {
+    val inReturn: Boolean get() = shippingStatus == ShippingStatus.RETURN_DISPUTE ||
+        shippingStatus == ShippingStatus.RETURN_TRANSIT || shippingStatus == ShippingStatus.UNCLAIMED
     val counted: Boolean get() = shippingStatus != ShippingStatus.CANCELLED
     val paymentLabel: String get() = payment.ifBlank { SalePlatform.of(platform).payment }
     val onVinted: Boolean get() = SalePlatform.of(platform) == SalePlatform.VINTED

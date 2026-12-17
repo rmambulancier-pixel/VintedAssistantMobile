@@ -197,7 +197,7 @@ private fun Detail(
             HorizontalDivider()
             Text("Description par plateforme", style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(SalePlatform.VINTED, SalePlatform.OPLA, SalePlatform.EBAY, SalePlatform.LEBONCOIN).forEach { p ->
+                listOf(SalePlatform.VINTED, SalePlatform.OPLA, SalePlatform.EBAY, SalePlatform.LEBONCOIN, SalePlatform.DEPOP).forEach { p ->
                     FilterChip(selected = platform == p, onClick = { platform = p }, label = { Text(p.label.substringBefore(' ')) })
                 }
             }

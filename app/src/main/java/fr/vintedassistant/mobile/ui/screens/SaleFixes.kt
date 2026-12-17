@@ -34,6 +34,7 @@ import fr.vintedassistant.mobile.domain.Money
 import fr.vintedassistant.mobile.domain.Sale
 import fr.vintedassistant.mobile.domain.SalePlatform
 import fr.vintedassistant.mobile.domain.ShippingStatus
+import fr.vintedassistant.mobile.domain.ReturnFlow
 import fr.vintedassistant.mobile.domain.StockLedger
 import fr.vintedassistant.mobile.domain.StockLot
 import fr.vintedassistant.mobile.domain.StockOverview
@@ -51,6 +52,10 @@ data class SaleActions(
     val cancel: (saleId: Long) -> Unit = {},
     val delete: (saleId: Long) -> Unit = {},
     val lost: (saleId: Long, receivedCents: Long) -> Unit = { _, _ -> },
+    val reportReturn: (saleId: Long, kind: String, reason: String) -> Unit = { _, _, _ -> },
+    val returnTransit: (saleId: Long) -> Unit = {},
+    val rejectReturn: (saleId: Long) -> Unit = {},
+    val receiveReturn: (saleId: Long, condition: String, decision: ReturnFlow.Decision) -> Unit = { _, _, _ -> },
     val edit: (saleId: Long, priceCents: Long, feesCents: Long, buyer: String) -> Unit = { _, _, _, _ -> },
     /** « Ce n'est pas la bonne pièce » : la vente passe sur la fiche [articleId]. */
     val moveTo: (saleId: Long, articleId: Long) -> Unit = { _, _ -> },
@@ -95,6 +100,19 @@ fun SaleFixDialog(
         "piece" -> PiecePickerDialog(sale, article, stock, articles, onDismiss, onArticle = { id -> onDismiss(); actions.moveTo(sale.id, id) },
             onLot = { itemId -> onDismiss(); actions.moveToLot(sale.id, itemId) })
         "lost" -> LostDialog(sale, onDismiss) { cents -> onDismiss(); actions.lost(sale.id, cents) }
+        "dispute" -> ReturnReasonDialog(sale, onDismiss) { reason ->
+            onDismiss(); actions.reportReturn(sale.id, ReturnFlow.DISPUTE, reason)
+        }
+        "unclaimed" -> ConfirmFix(
+            "Colis non récupéré ?",
+            "La cliente n'a pas retiré le colis au point relais : il revient vers toi. La vente compte toujours " +
+                "jusqu'à réception constatée, puis elle s'annulera et la pièce reviendra en stock. " +
+                "À réception, clique « Bien reçu » sur la plateforme pour permettre son remboursement.",
+            "Enregistrer le retour", onDismiss,
+        ) { onDismiss(); actions.reportReturn(sale.id, ReturnFlow.UNCLAIMED, "") }
+        "receive" -> ReceiveReturnDialog(sale, onDismiss) { condition, decision ->
+            onDismiss(); actions.receiveReturn(sale.id, condition, decision)
+        }
         "cancel" -> ConfirmFix(
             "Vente annulée ou article retourné ?",
             "La vente ne comptera plus (chiffre d'affaires, bénéfice, livre des recettes). " + releaseText(sale, article, live),
@@ -131,6 +149,23 @@ fun SaleFixDialog(
                     if (sale.counted) {
                         FixOption("Ce n'est pas la bonne pièce", "Autre fiche, ou pièce d'un autre lot (doré au lieu d'argenté…). La pièce d'ici revient en stock.") { step = "piece" }
                         FixOption("Vente annulée ou article retourné", "Ne compte plus ; la pièce revient en stock.") { step = "cancel" }
+                        if (sale.shippingStatus == ShippingStatus.SHIPPED || sale.shippingStatus == ShippingStatus.DELIVERED) {
+                            FixOption("Cliente mécontente, retour", "Litige signalé, motif, renvoi, réception, remboursement.") { step = "dispute" }
+                        }
+                        if (sale.shippingStatus == ShippingStatus.SHIPPED) {
+                            FixOption("Colis non récupéré", "Non retiré au point relais, en retour vers toi.") { step = "unclaimed" }
+                        }
+                        if (sale.shippingStatus == ShippingStatus.RETURN_DISPUTE) {
+                            FixOption("Retour expédié par la cliente", "Le colis retour est en transit vers toi.") {
+                                onDismiss(); actions.returnTransit(sale.id)
+                            }
+                            FixOption("Litige rejeté, vente maintenue", "La plateforme donne raison au vendeur, pas de remboursement.") {
+                                onDismiss(); actions.rejectReturn(sale.id)
+                            }
+                        }
+                        if (sale.inReturn) {
+                            FixOption("Retour reçu", "Constater l'état, annuler et rembourser, décider pour la pièce.") { step = "receive" }
+                        }
                         if (sale.shippingStatus != ShippingStatus.TO_SHIP && sale.shippingStatus != ShippingStatus.LOST) {
                             FixOption("Colis perdu", "La pièce ne revient pas ; tu dis ce que tu as touché.") { step = "lost" }
                         }
@@ -403,4 +438,53 @@ fun saleStateText(sale: Sale, article: Article?): String? = when (sale.shippingS
     ShippingStatus.CANCELLED -> "Vente annulée : non comptée." + if (article != null && article.status.inStock) " La pièce est de nouveau en stock." else ""
     ShippingStatus.LOST -> "Colis perdu : la pièce ne revient pas, vente comptée pour ${Money.formatEuros(sale.salePriceCents)} touché(s)."
     else -> if (article != null && article.status != ArticleStatus.SOLD) "Attention : la fiche n° ${article.id} est « ${article.status.display} » alors que cette vente la tient." else null
+}
+
+
+@Composable
+private fun ReturnReasonDialog(sale: Sale, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var reason by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Cliente mécontente, retour") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "La vente compte toujours jusqu'à réception du retour. Note le motif signalé par la cliente.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedTextField(reason, { reason = it }, label = { Text("Motif du litige") }, singleLine = false)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(reason) }) { Text("Enregistrer le litige") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Retour") } },
+    )
+}
+
+@Composable
+private fun ReceiveReturnDialog(sale: Sale, onDismiss: () -> Unit, onConfirm: (String, ReturnFlow.Decision) -> Unit) {
+    var condition by remember { mutableStateOf("") }
+    var decision by remember { mutableStateOf(ReturnFlow.Decision.RESTOCK) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Retour reçu") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "La vente s'annule et ne compte plus, remboursement à faire sur la plateforme" +
+                        (if (sale.returnKind == ReturnFlow.UNCLAIMED) ", « Bien reçu » à cliquer pour rembourser la cliente." else "."),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedTextField(condition, { condition = it }, label = { Text("État constaté de la pièce") }, singleLine = false)
+                ReturnFlow.Decision.entries.forEach { d ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = decision == d, onClick = { decision = d })
+                        Text(d.label, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(condition, decision) }) { Text("Valider la réception") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Retour") } },
+    )
 }

@@ -145,6 +145,7 @@ fun SellingPanel(
     val title = when (platform) {
         SalePlatform.VINTED -> article.title.trim()
         SalePlatform.OPLA -> fr.vintedassistant.mobile.domain.OplaAd.title(article)
+        SalePlatform.DEPOP -> fr.vintedassistant.mobile.domain.DepopAd.title(article)
         else -> LeboncoinAd.from(article.copy(description = plainText)).title
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -154,6 +155,7 @@ fun SellingPanel(
                 copyToClipboard(context, "Description", when (platform) {
                     SalePlatform.VINTED -> vintedText
                     SalePlatform.OPLA -> fr.vintedassistant.mobile.domain.OplaAd.description(article.copy(description = vintedText))
+                    SalePlatform.DEPOP -> fr.vintedassistant.mobile.domain.DepopAd.description(vintedText)
                     else -> LeboncoinAd.from(article.copy(description = plainText), today = java.time.LocalDate.now(), platform = platform).description
                 })
             },

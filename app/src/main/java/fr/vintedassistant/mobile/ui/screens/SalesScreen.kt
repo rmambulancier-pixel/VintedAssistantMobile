@@ -55,7 +55,7 @@ import java.util.Locale
 
 /** Filtres de l'écran Ventes, un par état du colis, plus ce qui est à corriger. */
 enum class SalesFilter(val label: String) {
-    ALL("Toutes"), TO_SHIP("À expédier"), SHIPPED("En route"), DELIVERED("Livrées"), CANCELLED("Annulées"), LOST("Colis perdus"), FIX("À corriger"),
+    ALL("Toutes"), TO_SHIP("À expédier"), SHIPPED("En route"), DELIVERED("Livrées"), PAYOUTS("Virements"), RETURNS("Retours"), CANCELLED("Annulées"), LOST("Colis perdus"), FIX("À corriger"),
 }
 
 @Composable
@@ -132,6 +132,9 @@ fun SalesScreen(
                 .sortedBy { ShippingDeadline.due(it, now)?.lastDay?.toEpochDay() ?: Long.MAX_VALUE },
             SalesFilter.SHIPPED to sales.filter { it.shippingStatus == ShippingStatus.SHIPPED },
             SalesFilter.DELIVERED to sales.filter { it.shippingStatus == ShippingStatus.DELIVERED },
+            // Virements : ventes de plateforme non virées, plus anciennes d'abord (en-tête de totaux au-dessus).
+            SalesFilter.PAYOUTS to fr.vintedassistant.mobile.domain.Payouts.pending(sales),
+            SalesFilter.RETURNS to sales.filter { it.inReturn },
             SalesFilter.CANCELLED to sales.filter { it.shippingStatus == ShippingStatus.CANCELLED },
             SalesFilter.LOST to sales.filter { it.shippingStatus == ShippingStatus.LOST },
             SalesFilter.FIX to sales.filter { it in orphans || it.id in dupOf },
@@ -168,12 +171,17 @@ fun SalesScreen(
         val hint = when (filter) {
             SalesFilter.SHIPPED -> "Colis déposés, pas encore livrés. Sans nouvelle ${fr.vintedassistant.mobile.domain.SaleRules.PRESUMED_DELIVERED_DAYS} jours après le dépôt, " +
                 "la vente passe « Livrée » d'office ; un colis qui n'est jamais arrivé se signale avec « Corriger », « Colis perdu »."
+            SalesFilter.RETURNS -> "Retours en cours : litige cliente ou colis non récupéré. La vente compte toujours ; " +
+                "à réception constatée, « Corriger » puis « Retour reçu » l'annule, la rembourse et remet la pièce en stock."
             SalesFilter.CANCELLED -> "Ventes annulées ou articles retournés : elles ne comptent pas, leur pièce est revenue en stock."
             SalesFilter.LOST -> "Colis perdus : la pièce ne revient pas ; chaque vente compte pour ce que tu as touché."
+            SalesFilter.PAYOUTS -> "Ventes dont l'argent n'est pas encore marqué viré sur ton compte. " +
+                "Marque « Fonds libérés » puis « Viré reçu » au fil de l'eau, ou corrige les dates avec « Dates »."
             SalesFilter.FIX -> "Ventes sans fiche (coût inconnu) et ventes qui ressemblent à une même vente enregistrée deux fois."
             else -> null
         }
         hint?.let { item { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        if (filter == SalesFilter.PAYOUTS) item { PayoutsHeader(sales) }
         val shown = lists[filter].orEmpty()
         if (shown.isEmpty()) {
             item {
@@ -181,7 +189,11 @@ fun SalesScreen(
                     fr.vintedassistant.mobile.R.drawable.illu_parcel, "Pas encore de vente",
                     "Ouvre une fiche et appuie sur « Marquer comme vendu », ou laisse Étal lire les notifications des plateformes.",
                 ) else fr.vintedassistant.mobile.ui.EmptyState(fr.vintedassistant.mobile.R.drawable.illu_parcel, "Rien ici",
-                    if (filter == SalesFilter.TO_SHIP) "Tous les colis sont partis." else "Aucune vente dans cette liste.")
+                    when (filter) {
+                        SalesFilter.TO_SHIP -> "Tous les colis sont partis."
+                        SalesFilter.PAYOUTS -> "Tout est marqué viré reçu. Rien en attente."
+                        else -> "Aucune vente dans cette liste."
+                    })
             }
         }
         items(shown, key = { it.id }) { sale ->
@@ -253,9 +265,20 @@ private fun SaleCard(
                 color = if (!sale.counted) MaterialTheme.colorScheme.outline
                 else if (netCents >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
+            if (sale.counted) SalePayoutLine(sale)
             state?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall,
                     color = if (sale.counted && sale.shippingStatus != ShippingStatus.LOST) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (sale.inReturn || sale.returnReceivedAt != null) {
+                Text(
+                    listOfNotNull(
+                        fr.vintedassistant.mobile.domain.ReturnFlow.kindLabel(sale.returnKind).takeIf { it.isNotEmpty() },
+                        sale.returnReason.takeIf { it.isNotBlank() },
+                        sale.returnCondition.takeIf { it.isNotBlank() }?.let { "État constaté : $it" },
+                    ).joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                )
             }
             duplicate?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

@@ -299,12 +299,21 @@ private fun SaleDialog(defaultPrice: String, onDismiss: () -> Unit, onConfirm: (
         title = { Text("Enregistrer la vente") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                fr.vintedassistant.mobile.ui.screens.PlatformPicker(p, payment.ifBlank { p.payment }) { np, pay -> platform = np.name; payment = pay; packaging = null }
+                fr.vintedassistant.mobile.ui.screens.PlatformPicker(p, payment.ifBlank { p.payment }) { np, pay ->
+                    platform = np.name; payment = pay; packaging = null
+                    // Depop : frais proposés d'après le prix (commission et PayPal), seulement si aucun montant n'est saisi.
+                    if (np == fr.vintedassistant.mobile.domain.SalePlatform.DEPOP && fees.isBlank()) {
+                        Money.parseEuros(price)?.let { fees = Money.formatPlain(fr.vintedassistant.mobile.domain.DepopFees.estimateCents(it)) }
+                    }
+                }
                 // Emballage proposé : une pochette au prix de revient (rien en remise en main propre), modifiable.
                 val auto = fr.vintedassistant.mobile.domain.Supplies.packagingCents(supplies, allSales, p.label)
                 val shown = packaging ?: Money.formatPlain(auto)
                 Field("Prix de vente final (€)", price, { price = it }, decimal = true)
                 Field("Frais à ta charge (€) : boost, commission…", fees, { fees = it }, decimal = true)
+                if (p == fr.vintedassistant.mobile.domain.SalePlatform.DEPOP) {
+                    Text(fr.vintedassistant.mobile.domain.DepopFees.HINT, style = MaterialTheme.typography.labelSmall)
+                }
                 Field("Emballage (€) : pochette…", shown, { packaging = it }, decimal = true)
                 if (auto == 0L && packaging == null && p != fr.vintedassistant.mobile.domain.SalePlatform.DIRECT) {
                     Text("Aucune pochette en stock dans « Fournitures » : emballage à 0 €.", style = MaterialTheme.typography.labelSmall)
