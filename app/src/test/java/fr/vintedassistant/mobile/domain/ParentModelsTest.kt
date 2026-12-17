@@ -25,7 +25,7 @@ class ParentModelsTest {
     fun markupsRoundTripAndDefaultToZero() {
         val m = ParentModels.parseMarkups("Vinted=0;ebay=12;Inconnu=5;Opla=abc;Leboncoin=999")
         assertEquals(mapOf(SalePlatform.VINTED to 0, SalePlatform.EBAY to 12, SalePlatform.LEBONCOIN to ParentModels.MAX_MARKUP), m)
-        assertEquals("Vinted=0;Leboncoin=0;eBay=12;Opla=0", ParentModels.formatMarkups(mapOf(SalePlatform.EBAY to 12)))
+        assertEquals("Vinted=0;Leboncoin=0;eBay=12;Opla=0;Depop=0", ParentModels.formatMarkups(mapOf(SalePlatform.EBAY to 12)))
         assertTrue(ParentModels.parseMarkups("").isEmpty())
     }
 
