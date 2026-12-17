@@ -12,6 +12,7 @@ object PlatformLinks {
         SalePlatform.LEBONCOIN -> Regex("""leboncoin\.fr/(?:ad/)?[a-z0-9_\-]+/\d{6,}""")
         SalePlatform.EBAY -> Regex("""ebay\.[a-z.]{2,6}/itm/(?:[^/?]+/)?\d{9,}""")
         SalePlatform.OPLA -> Regex("""opla\.co/[^\s?#]+""")
+        SalePlatform.DEPOP -> Regex("""depop\.com/products/[a-z0-9_\-]+""")
         else -> null
     }
 
@@ -22,6 +23,7 @@ object PlatformLinks {
             host == "leboncoin.fr" || host.endsWith(".leboncoin.fr") -> SalePlatform.LEBONCOIN
             Regex("""(^|\.)ebay\.[a-z.]{2,6}$""").containsMatchIn(host) || host == "ebay.us" -> SalePlatform.EBAY
             host == "opla.co" || host.endsWith(".opla.co") -> SalePlatform.OPLA
+            host == "depop.com" || host.endsWith(".depop.com") -> SalePlatform.DEPOP
             else -> null
         }
     }

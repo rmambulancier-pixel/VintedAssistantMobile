@@ -6,7 +6,7 @@ package fr.vintedassistant.mobile.domain
  * 50 caractères) ou relevées (Opla 80 caractères, eBay 80).
  */
 object PlatformFormats {
-    val TITLE_MAX = mapOf(SalePlatform.VINTED to 50, SalePlatform.OPLA to 80, SalePlatform.EBAY to 80, SalePlatform.LEBONCOIN to 50)
+    val TITLE_MAX = mapOf(SalePlatform.VINTED to 50, SalePlatform.OPLA to 80, SalePlatform.EBAY to 80, SalePlatform.LEBONCOIN to 50, SalePlatform.DEPOP to DepopAd.TITLE_MAX)
 
     data class Check(val platform: SalePlatform, val title: String, val tooLong: Boolean, val category: String, val live: Int)
 
@@ -26,6 +26,7 @@ object PlatformFormats {
             SalePlatform.VINTED -> "$gender › Accessoires › Bijoux › $leaf"
             SalePlatform.EBAY -> "Bijoux, montres › Bijoux fantaisie › $leaf"
             SalePlatform.LEBONCOIN -> "Mode › Montres & Bijoux"
+            SalePlatform.DEPOP -> "$gender › Bijoux › $leaf"
             else -> leaf
         }
     }

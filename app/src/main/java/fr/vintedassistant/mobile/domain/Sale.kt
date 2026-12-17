@@ -29,6 +29,7 @@ enum class SalePlatform(val label: String, val payment: String) {
     LEBONCOIN("Leboncoin", "Leboncoin (paiement sécurisé)"),
     EBAY("eBay", "eBay (paiements gérés)"),
     OPLA("Opla", "Opla (paiement sécurisé)"),
+    DEPOP("Depop", "Depop (PayPal)"),
     DIRECT("Vente directe", "Espèces"),
     OTHER("Autre", "Autre");
 

@@ -35,7 +35,7 @@ object Fiscal {
 
     /** Plateformes en ligne (hors vente directe et « autre ») qui ont des ventes dans l'année, Vinted d'abord. */
     fun platformsOf(sales: List<Sale>, year: Int): List<String> {
-        val online = setOf(SalePlatform.VINTED, SalePlatform.LEBONCOIN, SalePlatform.EBAY, SalePlatform.OPLA)
+        val online = setOf(SalePlatform.VINTED, SalePlatform.LEBONCOIN, SalePlatform.EBAY, SalePlatform.OPLA, SalePlatform.DEPOP)
         val used = sales.filter { it.counted && yearOf(it.soldAt) == year }.map { SalePlatform.of(it.platform) }.toSet()
         return (listOf(SalePlatform.VINTED) + used.filter { it in online && it != SalePlatform.VINTED }).map { it.label }
     }
