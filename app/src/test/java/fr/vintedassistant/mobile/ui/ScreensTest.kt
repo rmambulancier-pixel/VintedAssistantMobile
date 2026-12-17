@@ -1,5 +1,12 @@
 package fr.vintedassistant.mobile.ui
 
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Info
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -215,6 +222,26 @@ class ScreensTest {
                 articles = data.articles, origins = emptyMap(), modifier = androidx.compose.ui.Modifier,
                 onOpenArticle = {}, onPublished = { _, _ -> }, onClose = {}, preview = true,
             )
+        }
+    }
+
+    @Test
+    fun settingsMenu() {
+        val data = load()
+        val I = androidx.compose.material.icons.Icons.Filled
+        shot("reglages", data = data) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                fr.vintedassistant.mobile.ui.screens.SettingsMenu(listOf(
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.ARGENT, "cotisations 10 % · alerte 50/60 % · DAC7 atteint : Vinted", null),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.PLATEFORMES, "Vinted, Leboncoin, eBay, Opla, Depop · lecture des notifications activée", I.Share),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.REPUBLICATION, "Dès 7 j, 10 par jour · rappel à 19 h · point du matin activé", I.Refresh),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.MUSE, "Import des modifications · accès direct activé", I.Person),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.SAUVEGARDE, "Sauvegarde, restauration, export de tes données", I.Lock),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.APPARENCE, "thème automatique · IA prête", I.Face),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.DIAGNOSTIC, "4 erreur(s) sur 7 jours · 4 incident(s) de Vinted intégré", I.Build),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.APROPOS, "Étal 1.67.0", I.Info),
+                )) {}
+            }
         }
     }
 

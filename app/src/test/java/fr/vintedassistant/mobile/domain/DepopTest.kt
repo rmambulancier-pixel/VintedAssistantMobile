@@ -46,6 +46,6 @@ class DepopTest {
     @Test fun `ventes Depop comptees a part pour DAC7`() {
         val s = Sale(1, 4, "Bracelet", "Bracelets", 900, 150, 190, java.time.LocalDate.of(2026, 12, 20).atStartOfDay(java.time.ZoneId.of("Europe/Paris")).toInstant().toEpochMilli(),
             null, platform = "Depop")
-        assertEquals(listOf("Vinted", "Depop"), Fiscal.platformsOf(listOf(s), 2026))
+        assertEquals(listOf("Vinted", "Leboncoin", "eBay", "Opla", "Depop"), Fiscal.platformsOf(listOf(s), 2026))
     }
 }

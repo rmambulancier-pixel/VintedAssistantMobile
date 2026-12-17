@@ -1530,3 +1530,13 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - Notification immédiate (canal « Alerte bénéfice net », priorité haute) quand une vente de moins de 30 jours, enregistrée ou corrigée, passe en orange ou en rouge, et quand le mois en cours passe sous un seuil. Une fois par niveau, de nouveau si ça s'aggrave. À la mise en route ou au changement de seuils, les ventes déjà là sont notées sans notification ; seul l'état du mois est signalé.
 - Taux du mois affiché en couleur sous les seuils. Domaine pur `ProfitAlert`, testé avec des valeurs d'exemple.
 - Tests : 374, 0 échec. Non vérifié sur le téléphone : réception de la notification.
+
+## 1.67.0 (17 déc 2026) · Réglages rangés par thème, DAC7 sur les cinq plateformes
+
+- Réglages : un sommaire de 8 thèmes (Argent et fiscalité, Plateformes, Republication et rappels, Muse, Sauvegarde et données, Apparence et IA, Diagnostic, À propos), chacun avec sa ligne d'état ; une page par thème, titre dans la barre du haut, retour vers le sommaire.
+- Plus de bouton « Enregistrer » : chaque champ s'enregistre dès qu'il est valide, l'erreur s'affiche sous le champ. Plancher et cible de l'alerte sont validés ensemble.
+- Plateformes : une carte par sujet (notifications, Vinted, eBay, Opla et Depop intégrés, majorations). Les bêtas « Remplir » se coupent ici ; elles ne s'activent que depuis Opla ou Depop intégré, après l'avertissement.
+- Diagnostic regroupe journal de Vinted intégré, suivi des erreurs et cadencement. Le catalogue PDF passe dans les outils du Stock.
+- Un message (export impossible…) ne ferme plus les réglages.
+- DAC7 : les cinq plateformes en ligne affichées même sans vente dans l'année (Opla et Depop manquaient).
+- Aucune donnée ni valeur de réglage modifiée. Tests : unitaires verts, capture du sommaire. Non vérifié en capture : les pages (elles lisent les données du téléphone).

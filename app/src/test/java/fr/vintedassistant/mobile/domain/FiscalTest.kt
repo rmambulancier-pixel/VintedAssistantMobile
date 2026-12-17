@@ -39,7 +39,7 @@ class FiscalTest {
         val l = Fiscal.year(sales, 2026, "Leboncoin")
         assertEquals(2, l.sales)
         assertFalse(l.reached)
-        assertEquals(listOf("Vinted", "Leboncoin"), Fiscal.platformsOf(sales, 2026))
+        assertEquals(listOf("Vinted", "Leboncoin", "eBay", "Opla", "Depop"), Fiscal.platformsOf(sales, 2026))
     }
 
     @Test fun `registre des achats`() {
