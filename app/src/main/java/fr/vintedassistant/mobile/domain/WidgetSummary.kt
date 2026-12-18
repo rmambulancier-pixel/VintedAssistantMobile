@@ -20,8 +20,21 @@ data class WidgetSummary(
     val parcelsUrgent: Boolean,
     val parcelsCount: Int,
     val stock: String,
+    /** Pièces à mettre en vente (à vendre et brouillons). */
+    val toListCount: Int = 0,
+    /** « Dernière vente : 42,00 € · il y a 2 j », vide sans vente. */
+    val lastSale: String = "",
 ) {
     companion object {
+        /** Dernière vente datée : prix et ancienneté (« aujourd'hui », « hier », « il y a 3 j »). */
+        fun lastSaleText(sale: Sale?, today: LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
+            if (sale == null) return ""
+            val day = java.time.Instant.ofEpochMilli(sale.soldAt).atZone(zone).toLocalDate()
+            val days = java.time.temporal.ChronoUnit.DAYS.between(day, today).coerceAtLeast(0)
+            val ago = when (days) { 0L -> "aujourd'hui"; 1L -> "hier"; else -> "il y a $days j" }
+            return "Dernière vente : ${Money.formatEuros(sale.salePriceCents)} · $ago"
+        }
+
         private val DAY = DateTimeFormatter.ofPattern("EEE d", Locale.FRANCE)
 
         fun build(
@@ -33,6 +46,7 @@ data class WidgetSummary(
             toShipUndated: Int,
             board: StockBoard,
             today: LocalDate,
+            lastSale: Sale? = null,
         ): WidgetSummary {
             val goalCents = goalEuros * 100L
             val pct = if (goalCents > 0) (monthRevenueCents * 100 / goalCents).toInt() else null
@@ -69,6 +83,8 @@ data class WidgetSummary(
                 parcelsUrgent = dues.any { it.urgent },
                 parcelsCount = count,
                 stock = stock,
+                toListCount = toList,
+                lastSale = lastSaleText(lastSale, today),
             )
         }
     }

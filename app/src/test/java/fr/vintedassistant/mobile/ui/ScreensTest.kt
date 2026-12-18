@@ -1,5 +1,16 @@
 package fr.vintedassistant.mobile.ui
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Info
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -215,6 +226,147 @@ class ScreensTest {
                 articles = data.articles, origins = emptyMap(), modifier = androidx.compose.ui.Modifier,
                 onOpenArticle = {}, onPublished = { _, _ -> }, onClose = {}, preview = true,
             )
+        }
+    }
+
+    /** Centre de commandement rempli comme sur le téléphone (valeurs d'exemple ; icônes voisines remplacées par un pictogramme). */
+    @Test
+    fun commandCenter() {
+        val data = load()
+        shot("centre-commandement", data = data, heightDp = 380) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().height(380.dp).background(androidx.compose.ui.graphics.Color(0xFF0A1424)).padding(16.dp),
+            ) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { ctx -> commandCenterPreview(ctx) },
+                    modifier = Modifier.fillMaxWidth().height(314.dp),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun etalCompact() {
+        val data = load()
+        shot("etal-compact", data = data, heightDp = 130) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().height(130.dp).background(androidx.compose.ui.graphics.Color(0xFF0A1424)).padding(16.dp),
+            ) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { ctx ->
+                        android.view.LayoutInflater.from(ctx).inflate(fr.vintedassistant.mobile.R.layout.widget_etal_compact, null).also { v ->
+                            val id = fr.vintedassistant.mobile.R.id::class.java
+                            fun <T : android.view.View> f(name: String): T = v.findViewById(id.getField(name).getInt(null))
+                            f<android.widget.ImageView>("ec_icon").setImageResource(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
+                            f<android.widget.TextView>("ec_main").text = "Net du mois : 112,09 €"
+                            f<android.widget.TextView>("ec_status").text = fr.vintedassistant.mobile.widget.CommandCenterWidget.detail(
+                                "Aucun colis à déposer · CA 145,65 €", fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN)
+                        }
+                    },
+                    modifier = Modifier.width(330.dp).height(96.dp),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun etalSuivi() {
+        val data = load()
+        shot("etal-suivi", data = data, heightDp = 220) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().height(220.dp).background(androidx.compose.ui.graphics.Color(0xFF0A1424)).padding(16.dp),
+            ) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { ctx ->
+                        android.view.LayoutInflater.from(ctx).inflate(fr.vintedassistant.mobile.R.layout.widget_etal_suivi, null).also { v ->
+                            val id = fr.vintedassistant.mobile.R.id::class.java
+                            fun <T : android.view.View> f(name: String): T = v.findViewById(id.getField(name).getInt(null))
+                            f<android.widget.ImageView>("es_icon").setImageResource(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
+                            val CCW = fr.vintedassistant.mobile.widget.EtalCompactWidget
+                            listOf(
+                                listOf("a", "0", "colis", "à déposer", "✓") to fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN,
+                                listOf("b", "5", "pièces", "à mettre en vente", "!") to fr.vintedassistant.mobile.domain.CommandCenter.Tone.ORANGE,
+                            ).forEach { (t, tone) ->
+                                f<android.widget.TextView>("es_${t[0]}_count").text = t[1]
+                                f<android.widget.TextView>("es_${t[0]}_unit").text = t[2]
+                                f<android.widget.TextView>("es_${t[0]}_label").text = t[3]
+                                f<android.widget.TextView>("es_${t[0]}_dot").apply { text = t[4]; setBackgroundResource(CCW.dotFor(tone)) }
+                            }
+                            f<android.widget.TextView>("es_footer").text = "Dernière vente : 12,00 € · il y a 2 j"
+                        }
+                    },
+                    modifier = Modifier.width(340.dp).height(180.dp),
+                )
+            }
+        }
+    }
+
+    private fun commandCenterPreview(ctx: Context): android.view.View {
+        val id = fr.vintedassistant.mobile.R.id::class.java
+        val v = android.view.LayoutInflater.from(ctx).inflate(fr.vintedassistant.mobile.R.layout.widget_command_center, null)
+        fun <T : android.view.View> f(name: String): T = v.findViewById(id.getField(name).getInt(null))
+        val W = fr.vintedassistant.mobile.widget.CommandCenterWidget
+        f<android.widget.TextView>("cc_date").text = "Ven. 18 déc. · 4 applis"
+        f<android.widget.TextView>("cc_count").text = "4 applis"
+        val lines = listOf(
+            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.MESHEURES, "En service depuis 9h00, fin prévue 19h00", "", fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL,
+                listOf(fr.vintedassistant.mobile.domain.CommandCenter.Bar("Semaine", "23h00 / 48h00", 48, fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL), fr.vintedassistant.mobile.domain.CommandCenter.Bar("Quatorzaine", "58h00 / 70h00", 83, fr.vintedassistant.mobile.domain.CommandCenter.Tone.ORANGE))),
+            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.ETAL, "Ventes du mois : 112,40 € net", "Aucun colis à déposer · CA 145,65 €", fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN),
+            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.MONEYPILOT, "18 €/j sûr · 295 € dispo", "Bénéfice net du mois 64,6 %", fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN),
+            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.COFFRE, "Délai dans 4 jours", "J-4", fr.vintedassistant.mobile.domain.CommandCenter.Tone.ORANGE),
+        )
+        lines.forEachIndexed { k, line ->
+            val n = k + 1
+            f<android.widget.TextView>("cc_label$n").apply { text = line.app.label; setTextColor(W.appColor(line.app)) }
+            f<android.widget.ImageView>("cc_icon$n").apply {
+                setImageResource(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
+                imageTintList = android.content.res.ColorStateList.valueOf(W.appColor(line.app))
+                setBackgroundResource(listOf(fr.vintedassistant.mobile.R.drawable.widget_tile_mesheures, fr.vintedassistant.mobile.R.drawable.widget_tile_etal,
+                    fr.vintedassistant.mobile.R.drawable.widget_tile_moneypilot, fr.vintedassistant.mobile.R.drawable.widget_tile_coffre)[line.app.ordinal])
+            }
+            f<android.widget.TextView>("cc_main$n").text = line.main
+            val pill = W.pill(line)
+            f<android.widget.TextView>("cc_pill$n").apply {
+                visibility = if (pill) android.view.View.VISIBLE else android.view.View.GONE
+                text = line.status; setTextColor(W.color(line.tone))
+            }
+            f<android.widget.TextView>("cc_status$n").apply {
+                text = W.detail(if (pill) "" else line.status, line.tone)
+                visibility = if (pill || line.status.isBlank()) android.view.View.GONE else android.view.View.VISIBLE
+            }
+            if (line.bars.isNotEmpty()) {
+                f<android.view.View>("cc_bars$n").visibility = android.view.View.VISIBLE
+                line.bars.forEachIndexed { b, bar ->
+                    val c = if (b == 0) "a" else "b"
+                    f<android.widget.TextView>("cc_bar$n${c}_text").text = fr.vintedassistant.mobile.domain.CommandCenter.barText(bar)
+                    f<android.widget.ProgressBar>("cc_bar$n$c").apply {
+                        progress = bar.percent
+                        progressTintList = android.content.res.ColorStateList.valueOf(if (bar.tone == fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL) 0xFF7FB2FF.toInt() else W.color(bar.tone))
+                        progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x26FFFFFF)
+                    }
+                }
+            }
+        }
+        return v
+    }
+
+    @Test
+    fun settingsMenu() {
+        val data = load()
+        val I = androidx.compose.material.icons.Icons.Filled
+        shot("reglages", data = data) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                fr.vintedassistant.mobile.ui.screens.SettingsMenu(listOf(
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.ARGENT, "cotisations 10 % · alerte 50/60 % · DAC7 atteint : Vinted", null),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.PLATEFORMES, "Vinted, Leboncoin, eBay, Opla, Depop · lecture des notifications activée", I.Share),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.REPUBLICATION, "Dès 7 j, 10 par jour · rappel à 19 h · point du matin activé", I.Refresh),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.MUSE, "Import des modifications · accès direct activé", I.Person),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.SAUVEGARDE, "Sauvegarde, restauration, export de tes données", I.Lock),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.APPARENCE, "thème automatique · IA prête", I.Face),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.DIAGNOSTIC, "4 erreur(s) sur 7 jours · 4 incident(s) de Vinted intégré", I.Build),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.APROPOS, "Étal 1.67.0", I.Info),
+                )) {}
+            }
         }
     }
 

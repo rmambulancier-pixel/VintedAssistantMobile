@@ -16,9 +16,9 @@ Widget d'Étal posé en page 1 : une ligne par application, quatre au plus, dans
 - Échange local uniquement : Étal lit les autres applications par un `ContentProvider` du téléphone, rien ne sort.
 - Aucun chiffre inventé. Application absente : pas de ligne. Application présente mais illisible (ancienne version, refus, erreur) : « lecture indisponible », en gris.
 - Coffre : sans alerte, ou si la lecture échoue, la ligne disparaît (page calme). Jamais de nom de dossier ni d'expéditeur : type et date seulement.
-- MoneyPilot : tant que MoneyPilot ne publie pas sa ligne, « budget pas encore publié » en gris ; le bénéfice net du mois reste affiché avec sa couleur : vert au-dessus de 62 %, orange de 60 à 62 % inclus, rouge sous 60 % (mêmes calcul et paramètres que l'écran Ventes, Coffre#25). Sans vente ce mois-ci : rien.
+- MoneyPilot : tant que MoneyPilot ne publie pas sa ligne, « budget pas encore publié » en gris ; le bénéfice net du mois reste affiché avec sa couleur : vert au-dessus de la cible, orange du plancher à la cible inclus, rouge sous le plancher, seuils réglés sur le téléphone (mêmes calcul et paramètres que l'écran Ventes, Coffre#25). Sans vente ce mois-ci : rien.
 - « Réponses en attente » : Étal ne connaît pas les messages ni les offres des plateformes ; rien n'est affiché plutôt qu'un chiffre inventé.
-- Couleurs : vert, orange, rouge, gris. Fond « Terre nuit » (#211A16 à 95 %), libellés sable, texte blanc.
+- Présentation (1.69.0) : en-tête « Centre de commandement » avec la date et le nombre d'applis ; une ligne par application avec son icône sur un carré à sa couleur, son nom en couleur, un titre et un détail ; filets entre les lignes ; alerte courte orange ou rouge en pastille ; barres à droite. Fond verre sombre translucide. Couleurs d'état : vert, orange, rouge, gris.
 - Batterie : pas de réveil propre au widget ; mise à jour avec les données d'Étal et toutes les 30 minutes au plus par Android. Les lignes voisines ont donc jusqu'à 30 minutes de retard.
 
 ## Contrat de lecture (version 1)
@@ -47,3 +47,15 @@ Côté Étal, avant de lire : le fournisseur doit appartenir au paquet attendu, 
 ## Reste à faire hors de ces dépôts
 
 MoneyPilot : publier `content://app.moneypilot.resume/ligne` (budget sûr par jour, disponible jusqu'à fin de mois), réservé à Étal, et son widget 4 × 1 aligné (fond Terre nuit).
+
+
+## Fraîcheur (1.73.0)
+
+Étal relit les lignes publiées :
+1. quand une application source le prévient, par une diffusion explicite adressée au paquet d'Étal :
+   `sendBroadcast(Intent("fr.vintedassistant.mobile.action.CENTRE_REFRESH").setPackage("fr.vintedassistant.mobile"))`,
+   à envoyer à chaque changement de la ligne publiée (début et fin de service, nouvelle saisie, délai qui change) ;
+2. à chaque déverrouillage et allumage de l'écran, tant qu'Étal tourne ;
+3. sinon toutes les 30 minutes au plus (rythme imposé par Android aux widgets).
+
+Constaté le 18 déc. 2026 (diagnostic MesHeures de 18 h 25) : MesHeures publiait la journée terminée (fin 18:30, quatorzaine 66h30), le widget affichait encore « En service depuis 9h30 » et ≈65h59, lus vers 18 h 00.

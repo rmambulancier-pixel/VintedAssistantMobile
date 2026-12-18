@@ -1,52 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Coffre#26 : Étal compact 4 × 1, pour les pages 2 à 4 : ventes et net du mois, colis à déposer.
-     Fond Terre nuit, comme le centre de commandement. -->
+<!-- Étal compact 4 × 1 : même présentation qu'une ligne du centre de commandement (icône sur carré vert, titre,
+     détail dessous, chevron), fond verre sombre. Deux lignes de texte seulement pour tenir sur une rangée. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/ec_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg_terre_nuit"
+    android:background="@drawable/widget_bg_centre"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="16dp"
+    android:paddingStart="14dp"
     android:paddingTop="6dp"
-    android:paddingEnd="16dp"
+    android:paddingEnd="10dp"
     android:paddingBottom="6dp">
+
+    <ImageView
+        android:id="@+id/ec_icon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/widget_tile_etal"
+        android:padding="5dp"
+        android:scaleType="fitCenter" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
         android:layout_weight="1"
         android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/ec_label"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:text="@string/widget_label"
-            android:textColor="#FFE8C9A0"
-            android:textSize="12sp"
-            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/ec_main"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="#FFFFFFFF"
-            android:textSize="15sp" />
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/ec_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingTop="4dp"
+            android:textColor="#BFFFFFFF"
+            android:textSize="12sp" />
     </LinearLayout>
 
     <TextView
-        android:id="@+id/ec_status"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:maxWidth="170dp"
-        android:paddingStart="10dp"
-        android:textSize="13sp"
-        android:textStyle="bold" />
+        android:paddingStart="8dp"
+        android:text="›"
+        android:textColor="#99FFFFFF"
+        android:textSize="22sp" />
 </LinearLayout>

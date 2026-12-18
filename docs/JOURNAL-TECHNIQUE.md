@@ -1522,3 +1522,51 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - Hypothèse : l'agent « ordinateur » annoncé ne correspond pas au reste du navigateur (Android), incohérence qui peut faire échouer la vérification. Étal ne contourne pas la vérification ; il cesse seulement de se présenter autrement qu'il n'est : la version mobile devient le mode par défaut, « Version ordinateur » reste au choix une fois connecté.
 - Le diagnostic repère l'échec (lecture du seul texte d'échec affiché), affiche « Ça coince ? » et explique : désactiver « Version ordinateur », recharger, recommencer ; si l'échec revient, publier depuis l'appli Depop et relier par « Reprendre des annonces ».
 - Tests : 371, 0 échec. Non vérifié : que la version mobile passe la vérification.
+
+## 1.69.0 (18 déc 2026) · Centre de commandement redessiné
+
+- Constaté (capture de Mickaël) : lignes étirées sur toute la hauteur, grands vides, textes coupés, chiffres sans étiquette.
+- Nouvelle présentation d'après la maquette de Mickaël : en-tête (titre, date, nombre d'applis), une ligne par application avec icône réelle de l'application sur un carré à sa couleur, nom en couleur, titre, détail, chevron ; filets ; pastille pour une alerte courte orange ou rouge (Coffre « J-4 ») ; barres semaine et quatorzaine à droite (« Semaine 23h / 48h »). Lignes de hauteur naturelle, groupées au centre ; fond verre sombre translucide.
+- Ligne Étal : « Ventes du mois : X net », détail « Aucun colis à déposer » en vert (ou les colis en rouge) puis « CA … » en gris. Bénéfice nommé « Bénéfice net du mois ».
+- Taille d'origine : 5 × 4. Contenu inchangé : aucun chiffre inventé, « réponses en attente » toujours absentes (Étal ne lit pas les messages).
+- Tests : unitaires verts, capture du widget rempli avec des valeurs d'exemple.
+
+## 1.69.1 (18 déc 2026) · Centre de commandement : « Impossible de charger le widget »
+
+- Constaté (capture de Mickaël) : la 1.69.0 affichait « Impossible de charger le widget ».
+- Cause : les filets entre les lignes étaient de simples `<View>`, vue refusée par les widgets Android (liste fermée de vues autorisées). Remplacés par des `ImageView`.
+- Par prudence, les fonds teintés à la volée (icônes, pastille) sont remplacés par des fonds fixes par application et par couleur d'alerte.
+- Corrigé aussi : la 1.69.0 avait écrasé `widget_pill.xml`, utilisé par le widget Étal large ; fichier d'origine rétabli.
+- Nouveau test `WidgetLayoutsTest` : toute vue hors de la liste autorisée dans un `widget_*.xml` fait échouer la compilation des tests.
+- Tests : 401, 0 échec. Non vérifiable d'ici : l'affichage réel sur l'écran d'accueil.
+
+## 1.70.0 (18 déc 2026) · Réglages rangés par thème ; centre de commandement resserré
+
+- Réglages : report sur `dev/reprise` du rangement fait en 1.67.0 sur une branche restée à côté. Sommaire de 8 thèmes avec ligne d'état, une page par thème, enregistrement automatique des champs. La section « Bénéfice net » de la 1.66.0 (Coffre#25) est rangée dans « Argent et fiscalité », sans changement. Le raccourci « Catalogue » ouvre le catalogue PDF, désormais dans les outils du Stock.
+- Centre de commandement : constaté (capture) qu'à 5 × 3 la ligne Coffre disparaissait et qu'à 5 × 4 un vide restait. Lignes resserrées (marges, tailles de texte, en-tête sur une ligne) : les quatre lignes tiennent à 5 × 3 (vérifié en capture à 314 dp de haut).
+- Tests unitaires verts.
+
+## 1.71.0 (18 déc 2026) · Seuils du bénéfice net hors du dépôt
+
+- Demande de Mickaël : les valeurs personnelles du bénéfice net ne doivent pas être sur GitHub. Plancher, cible et estimation du chiffre d'affaires sans impôt quittent le code (`NetMargin`) et deviennent des réglages du téléphone (Réglages › Argent et fiscalité › Bénéfice net, bouton « Enregistrer les seuils »).
+- Valeurs de départ : lues au moment de la compilation dans `local.properties` (`etal.net.floorBp`, `etal.net.targetBp`, `etal.net.taxFreeCents`), fichier non versionné ; enregistrées sur le téléphone au premier lancement. Une APK compilée sans ce fichier part de 0 : seuils non réglés, ni couleur ni alerte, jusqu'à saisie.
+- Les taux publics (cotisations 12,4 %, ACRE 9,3 %, abattement 71 %) restent dans le code : ce sont des taux légaux, pas des données personnelles.
+- Tests réécrits avec des seuils d'exemple (55 % et 57 %) et des pièces inventées. Limite : les anciennes valeurs restent dans l'historique Git des versions précédentes ; les retirer demanderait de réécrire l'historique (push forcé), non fait.
+
+## 1.72.0 (18 déc 2026) · Widget « Étal · À suivre »
+
+- Constaté (capture de Mickaël) : le widget Étal compact 4 × 1 coupait ses deux textes (« Ventes du mois : 112,09 … », « Aucun colis à dépose… »).
+- Nouveau widget d'après la maquette de Mickaël, 4 × 2 par défaut : en-tête « Étal · À suivre » avec l'icône, deux cases (colis à déposer ; pièces à mettre en vente) avec un grand nombre et une pastille (✓ vert, ! orange, ! rouge si un colis est urgent), dernière vente en bas (prix et ancienneté).
+- « En attente de réponse » de la maquette remplacé par les pièces à mettre en vente : Étal ne lit pas les messages des plateformes.
+- Sur une seule rangée (4 × 1), le widget prend la ligne Étal du centre de commandement : « Net du mois : X », puis colis et chiffre d'affaires. Android choisit selon la taille réelle (12 et plus).
+- Tests : unitaires verts, captures des deux tailles.
+
+## 1.72.1 (18 déc 2026) · Centre de commandement : titre MesHeures sur deux lignes
+
+- Constaté (capture de Mickaël) : « En service depuis 9… » coupé, les barres occupant la droite de la ligne. Le titre d'une ligne peut maintenant passer sur deux lignes ; la hauteur de la ligne MesHeures ne change pas (les deux barres sont déjà sur deux lignes).
+
+## 1.73.0 (18 déc 2026) · Centre de commandement : lignes relues à temps
+
+- Constaté (captures et diagnostic MesHeures de 18 h 25) : MesHeures publiait la journée terminée à 18 h 30, le widget montrait encore « En service depuis 9h30 » et des totaux estimés vers 18 h 00. Cause : Étal ne relisait les lignes des autres applications qu'à ses propres changements ou toutes les 30 minutes.
+- Étal relit maintenant à chaque déverrouillage et allumage de l'écran (récepteur enregistré dans l'application, actif tant qu'Étal tourne) et dès qu'une application source envoie `fr.vintedassistant.mobile.action.CENTRE_REFRESH` (récepteur ouvert : la seule action est une relecture). Relectures espacées d'au moins 5 s.
+- Reste à faire côté MesHeures, MoneyPilot et Coffre : envoyer cette diffusion à chaque changement de leur ligne (contrat dans docs/centre-commandement.md).

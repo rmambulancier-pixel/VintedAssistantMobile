@@ -11,7 +11,7 @@ import org.json.JSONObject
  * Application présente mais illisible (ancienne version, refus, erreur) : « lecture indisponible », en gris.
  * Coffre ne montre qu'une alerte : sans alerte, ou illisible, sa ligne disparaît (page calme).
  * MoneyPilot : budget et disponible publiés par MoneyPilot ; bénéfice net du mois calculé par Étal (mêmes règles
- * que MoneyPilot, Coffre#25), seuils du centre de commandement : vert au-dessus de 62 %, orange de 60 à 62 %, rouge sous 60 %.
+ * que MoneyPilot, Coffre#25), couleurs selon le plancher et la cible réglés sur le téléphone.
  */
 object CommandCenter {
     enum class App(val label: String, val pkg: String) {
@@ -61,12 +61,44 @@ object CommandCenter {
         Reading(o.optString("principal"), o.optString("statut"), tone(o.optString("ton")), bars)
     }.getOrNull()
 
-    /** Ligne Étal : ventes et net du mois ; colis en rouge seulement s'il y en a, sinon « Aucun colis » en vert. */
+    /**
+     * Ligne Étal : « Ventes du mois : X net » ; dessous, les colis (rouge s'il y en a, sinon « Aucun colis à déposer »
+     * en vert), puis le chiffre d'affaires. Le widget ne colore que le premier segment.
+     */
     fun etal(s: WidgetSummary): Reading {
-        val main = "${s.revenue} • ${s.monthDetail.substringAfter(" • ", s.monthDetail)}"
-        return if (s.parcelsCount > 0) Reading(main, "${s.parcelsCount} colis à déposer", Tone.RED)
-        else Reading(main, "Aucun colis à déposer", Tone.GREEN)
+        val parts = s.monthDetail.split(" • ")
+        val net = parts.getOrNull(1)?.removeSuffix(" net")
+        val main = "Ventes du mois : " + (net?.let { "$it net" } ?: s.revenue)
+        val detail = "CA ${s.revenue}"
+        return if (s.parcelsCount > 0) Reading(main, "${s.parcelsCount} colis à déposer · $detail", Tone.RED)
+        else Reading(main, "Aucun colis à déposer · $detail", Tone.GREEN)
     }
+
+    /** Une case du widget « Étal · À suivre » : nombre, unité, libellé, pastille (✓ vert, ! orange ou rouge). */
+    data class FollowTile(val count: String, val unit: String, val label: String, val tone: Tone, val glyph: String)
+
+    /** « Étal · À suivre » : colis à déposer et pièces à mettre en vente ; rien d'inventé (pas de messages). */
+    fun followUp(s: WidgetSummary): Pair<FollowTile, FollowTile> {
+        val parcels = when {
+            s.parcelsCount == 0 -> FollowTile("0", "colis", "à déposer", Tone.GREEN, "✓")
+            s.parcelsUrgent -> FollowTile("${s.parcelsCount}", "colis", "à déposer, urgent", Tone.RED, "!")
+            else -> FollowTile("${s.parcelsCount}", "colis", "à déposer", Tone.ORANGE, "!")
+        }
+        val unit = if (s.toListCount > 1) "pièces" else "pièce"
+        val pieces = if (s.toListCount == 0) FollowTile("0", unit, "à mettre en vente", Tone.GREEN, "✓")
+            else FollowTile("${s.toListCount}", unit, "à mettre en vente", Tone.ORANGE, "!")
+        return parcels to pieces
+    }
+
+    /** Étal compact (4 × 1) : titre court « Net du mois : X » pour tenir sur une ligne ; même détail que le centre. */
+    fun etalCompact(s: WidgetSummary): Reading {
+        val r = etal(s)
+        val net = s.monthDetail.split(" • ").getOrNull(1)?.removeSuffix(" net")
+        return r.copy(main = net?.let { "Net du mois : $it" } ?: "Ventes du mois : ${s.revenue}")
+    }
+
+        /** Barre en clair et court : « Semaine 23h / 48h » (les « h00 » deviennent « h »). */
+    fun barText(b: Bar): String = "${b.label} ${b.value.replace(Regex("(\\d)h00"), "$1h")}".trim()
 
     /** Bénéfice net du mois (Coffre#25), avec la couleur de ses seuils ; null sans vente ce mois-ci. */
     fun netProfit(b: NetMargin.Breakdown): Pair<String, Tone>? {
@@ -77,7 +109,7 @@ object CommandCenter {
             NetMargin.Level.RED -> Tone.RED
             NetMargin.Level.NONE -> return null
         }
-        return "Bénéfice ${NetMargin.formatPercent(bp)}" to tone
+        return "Bénéfice net du mois ${NetMargin.formatPercent(bp)}" to tone
     }
 
     /**

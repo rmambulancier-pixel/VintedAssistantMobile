@@ -18,11 +18,11 @@ class CommandCenterTest {
 
     @Test fun `colis en rouge seulement s'il y en a`() {
         val some = CommandCenter.etal(summary(2))
-        assertEquals("120,00 € • 95,00 € net", some.main)
-        assertEquals("2 colis à déposer", some.status)
+        assertEquals("Ventes du mois : 95,00 € net", some.main)
+        assertEquals("2 colis à déposer · CA 120,00 €", some.status)
         assertEquals(Tone.RED, some.tone)
         val none = CommandCenter.etal(summary(0))
-        assertEquals("Aucun colis à déposer", none.status)
+        assertEquals("Aucun colis à déposer · CA 120,00 €", none.status)
         assertEquals(Tone.GREEN, none.tone)
     }
 
@@ -83,14 +83,16 @@ class CommandCenterTest {
         assertNull(CommandCenter.parse(null))
     }
 
-    @Test fun `benefice net, vert au-dessus de 62, orange de 60 a 62, rouge sous 60`() {
-        fun at(net: Long) = CommandCenter.netProfit(NetMargin.compute(10_000, 10_000 - net - 1240, 0))
+    @Test fun `benefice net, couleurs selon les seuils regles (exemple 55 et 57)`() {
+        fun at(net: Long) = CommandCenter.netProfit(NetMargin.compute(10_000, 10_000 - net - 1240, 0, params = NetMargin.Params(floorBp = 5_500, targetBp = 5_700)))
         // Chiffre d'affaires 100 € ; cotisations 12,40 € au taux normal ; coût ajusté pour viser le bénéfice voulu.
-        assertEquals(Tone.GREEN, at(6_250)!!.second)
-        assertEquals("Bénéfice 62,5 %", at(6_250)!!.first)
-        assertEquals(Tone.ORANGE, at(6_200)!!.second)
-        assertEquals(Tone.ORANGE, at(6_000)!!.second)
-        assertEquals(Tone.RED, at(5_999)!!.second)
+        assertEquals(Tone.GREEN, at(5_750)!!.second)
+        assertEquals("Bénéfice net du mois 57,5 %", at(5_750)!!.first)
+        assertEquals(Tone.ORANGE, at(5_700)!!.second)
+        assertEquals(Tone.ORANGE, at(5_500)!!.second)
+        assertEquals(Tone.RED, at(5_499)!!.second)
+        // Seuils non réglés : rien d'affiché.
+        assertNull(CommandCenter.netProfit(NetMargin.compute(10_000, 1_000, 0)))
         assertNull(CommandCenter.netProfit(NetMargin.ofPeriod(emptyList())))
     }
 
@@ -112,5 +114,39 @@ class CommandCenterTest {
         val none = CommandCenter.lines(null, Source(false), Source(true, null), Source(false)).first { it.app == App.MONEYPILOT }
         assertEquals(Tone.DIM, none.tone)
         assertEquals("", none.status)
+    }
+
+    @Test fun `barre courte`() {
+        assertEquals("Semaine 23h / 48h", CommandCenter.barText(CommandCenter.Bar("Semaine", "23h00 / 48h00", 48, Tone.NORMAL)))
+        assertEquals("Quat. 58h30 / 70h", CommandCenter.barText(CommandCenter.Bar("Quat.", "58h30 / 70h00", 83, Tone.NORMAL)))
+    }
+
+    @Test fun `etal compact, titre court`() {
+        val some = CommandCenter.etalCompact(summary(0))
+        assertEquals("Net du mois : 95,00 €", some.main)
+        assertEquals("Aucun colis à déposer · CA 120,00 €", some.status)
+    }
+
+    @Test fun `a suivre, colis et pieces, pastilles`() {
+        val (a0, b0) = CommandCenter.followUp(summary(0))
+        assertEquals("0" to Tone.GREEN, a0.count to a0.tone)
+        assertEquals("✓", a0.glyph)
+        assertEquals("0" to Tone.GREEN, b0.count to b0.tone)
+        val (a2, b2) = CommandCenter.followUp(summary(2).copy(toListCount = 5))
+        assertEquals("2", a2.count)
+        assertTrue(a2.tone == Tone.ORANGE || a2.tone == Tone.RED)
+        assertEquals("!", a2.glyph)
+        assertEquals("5" to "pièces", b2.count to b2.unit)
+        assertEquals(Tone.ORANGE, b2.tone)
+    }
+
+    @Test fun `derniere vente, anciennete`() {
+        val zone = java.time.ZoneId.of("Europe/Paris")
+        val today = java.time.LocalDate.of(2026, 12, 18)
+        fun at(day: java.time.LocalDate) = Sale(1, 1, "Bague", "", 4_200, 0, 0, day.atTime(15, 0).atZone(zone).toInstant().toEpochMilli(), null)
+        assertTrue(WidgetSummary.lastSaleText(at(today), today, zone).endsWith("· aujourd'hui"))
+        assertTrue(WidgetSummary.lastSaleText(at(today.minusDays(1)), today, zone).endsWith("· hier"))
+        assertTrue(WidgetSummary.lastSaleText(at(today.minusDays(2)), today, zone).let { it.startsWith("Dernière vente : 42") && it.endsWith("· il y a 2 j") })
+        assertEquals("", WidgetSummary.lastSaleText(null, today, zone))
     }
 }

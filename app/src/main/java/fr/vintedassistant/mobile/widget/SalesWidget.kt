@@ -70,6 +70,7 @@ class SalesWidget : AppWidgetProvider() {
             return WidgetSummary.build(
                 dash.monthRevenueCents, dash.monthNetCents, dash.monthSalesCount, settings.monthlyGoalEuros,
                 dues, undated, board, LocalDate.now(),
+                lastSale = sales.filter { it.counted && it.dateKnown }.maxByOrNull { it.soldAt },
             )
         }
 

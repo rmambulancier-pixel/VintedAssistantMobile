@@ -44,6 +44,7 @@ class VintedBoostApp : Application() {
         runCatching { fr.vintedassistant.mobile.reminders.ShippingReminder.schedule(this) }
         runCatching { fr.vintedassistant.mobile.reminders.AutoBackup.schedule(this) }
         runCatching { watchWidget() }
+        runCatching { fr.vintedassistant.mobile.widget.CentreRefresh.watchScreen(this) }
         runCatching { watchNetMargin() }
         runCatching { watchMuse() }
         // eBay : synchronisation régulière, et immédiate après une vente enregistrée ailleurs.

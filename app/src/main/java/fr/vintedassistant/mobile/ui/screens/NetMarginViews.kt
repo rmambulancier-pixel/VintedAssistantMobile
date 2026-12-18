@@ -118,11 +118,31 @@ fun NetMarginSettingsSection(settings: AppSettings, onUpdate: ((AppSettings) -> 
         allowed = RepublishReminder.canNotify(context)
         onMessage(if (granted) "Alertes de bénéfice net autorisées." else "Sans autorisation des notifications, les alertes orange et rouge restent visibles dans Ventes et sur les fiches, mais aucune notification ne s'affiche.")
     }
+    var floor by rememberSaveable { mutableStateOf(if (settings.netFloorBp == 0) "" else Finance.formatRate(settings.netFloorBp).removeSuffix(" %")) }
+    var target by rememberSaveable { mutableStateOf(if (settings.netTargetBp == 0) "" else Finance.formatRate(settings.netTargetBp).removeSuffix(" %")) }
+    var taxFree by rememberSaveable { mutableStateOf(if (settings.netTaxFreeCents == 0L) "" else (settings.netTaxFreeCents / 100).toString()) }
     Text(
-        "Plancher ${NetMargin.formatPercent(params.floorBp)}, cible ${NetMargin.formatPercent(params.targetBp)} du prix, toutes charges comprises. " +
+        if (params.floorBp <= 0 && params.targetBp <= 0) "Seuils non réglés : pas de couleur ni d'alerte. Saisis plancher et cible."
+        else "Plancher ${NetMargin.formatPercent(params.floorBp)}, cible ${NetMargin.formatPercent(params.targetBp)} du prix, toutes charges comprises. " +
             "Notification immédiate si une vente ou une fiche passe orange ou rouge.",
         style = MaterialTheme.typography.bodyMedium,
     )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Field("Plancher (%)", floor, { floor = it }, Modifier.weight(1f), decimal = true)
+        Field("Cible (%)", target, { target = it }, Modifier.weight(1f), decimal = true)
+    }
+    Field("Chiffre d'affaires annuel sans impôt, estimation (€)", taxFree, { taxFree = it.filter(Char::isDigit).take(7) }, number = true)
+    OutlinedButton(onClick = {
+        val f = if (floor.isBlank()) 0 else Finance.parseRatePercent(floor)
+        val t = if (target.isBlank()) 0 else Finance.parseRatePercent(target)
+        val e = taxFree.toLongOrNull() ?: 0L
+        if (f == null || t == null || f > t) onMessage("Plancher et cible entre 0 et 100, le plancher au plus égal à la cible.")
+        else {
+            onUpdate { it.copy(netFloorBp = f, netTargetBp = t, netTaxFreeCents = e * 100) }
+            onMessage("Seuils enregistrés sur le téléphone.")
+        }
+    }, modifier = Modifier.fillMaxWidth()) { Text("Enregistrer les seuils") }
+    Text("Ces valeurs restent sur le téléphone : elles ne sont ni dans le code ni sur GitHub.", style = MaterialTheme.typography.bodySmall)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             "ACRE, première année : cotisations ${Finance.formatRate(NetMargin.ACRE_RATE_BP)} au lieu de ${Finance.formatRate(NetMargin.NORMAL_RATE_BP)}",

@@ -2,6 +2,8 @@
 
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.compose.material.icons.filled.Share
+
 import fr.vintedassistant.mobile.ui.container
 import androidx.compose.material3.HorizontalDivider
 import fr.vintedassistant.mobile.domain.Sale
@@ -109,6 +111,7 @@ class StockActions(
     /** « Optimiseur » : titres, prix, descriptions par plateforme, cohérence des photos. */
     val openOptimizer: () -> Unit = {},
     val openPlanning: () -> Unit = {},
+    val openCatalog: () -> Unit = {},
     val openMacros: () -> Unit = {},
     /** Tout le stock publiable sur eBay, en une fois. */
     val openEbayBulk: () -> Unit = {},
@@ -1365,7 +1368,8 @@ private fun StockTools(actions: StockActions, toFix: Int) {
             Row(Modifier.fillMaxWidth()) {
                 ToolTile("Planning", actions.openPlanning, Modifier.weight(1f), icon = I.DateRange)
                 ToolTile("Photos", actions.openMacros, Modifier.weight(1f), icon = I.Edit)
-                repeat(3) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+                ToolTile("Catalogue", actions.openCatalog, Modifier.weight(1f), icon = I.Share)
+                repeat(2) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
             }
         }
     }
