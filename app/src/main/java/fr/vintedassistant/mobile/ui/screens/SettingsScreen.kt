@@ -507,6 +507,16 @@ private fun DiagnosticPage() {
     var pacingOpen by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { pacingOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Cadencement des tâches automatiques") }
     if (pacingOpen) SchedulerDialog(onDismiss = { pacingOpen = false })
+    SectionTitle("Centre de commandement")
+    val failures = listOf(fr.vintedassistant.mobile.domain.CommandCenter.App.MESHEURES, fr.vintedassistant.mobile.domain.CommandCenter.App.MONEYPILOT,
+        fr.vintedassistant.mobile.domain.CommandCenter.App.COFFRE)
+        .map { it.label to fr.vintedassistant.mobile.exchange.CommandCenterSources.lastFailure(context, it) }
+        .filter { it.second.isNotBlank() }
+    Text(
+        if (failures.isEmpty()) "Dernières lectures de MesHeures, MoneyPilot et Coffre réussies."
+        else failures.joinToString("\n") { (app, why) -> "$app : dernière lecture ratée à $why (ligne précédente du jour affichée)." },
+        style = MaterialTheme.typography.bodyMedium,
+    )
     Hint("Depop intégré a son propre « Diagnostic » dans sa barre du haut.")
 }
 

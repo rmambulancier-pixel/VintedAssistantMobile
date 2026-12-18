@@ -15,7 +15,7 @@ Widget d'Étal posé en page 1 : une ligne par application, quatre au plus, dans
 
 - Échange local uniquement : Étal lit les autres applications par un `ContentProvider` du téléphone, rien ne sort.
 - Aucun chiffre inventé. Application absente : pas de ligne. Application présente mais illisible (ancienne version, refus, erreur) : « lecture indisponible », en gris.
-- Coffre : sans alerte, ou si la lecture échoue, la ligne disparaît (page calme). Jamais de nom de dossier ni d'expéditeur : type et date seulement.
+- Coffre : sans alerte, la ligne disparaît (page calme). Si une lecture échoue, la dernière ligne lue avec succès le même jour reste affichée (1.73.1) ; la raison de l'échec est notée dans Réglages › Diagnostic. Jamais de nom de dossier ni d'expéditeur : type et date seulement.
 - MoneyPilot : tant que MoneyPilot ne publie pas sa ligne, « budget pas encore publié » en gris ; le bénéfice net du mois reste affiché avec sa couleur : vert au-dessus de la cible, orange du plancher à la cible inclus, rouge sous le plancher, seuils réglés sur le téléphone (mêmes calcul et paramètres que l'écran Ventes, Coffre#25). Sans vente ce mois-ci : rien.
 - « Réponses en attente » : Étal ne connaît pas les messages ni les offres des plateformes ; rien n'est affiché plutôt qu'un chiffre inventé.
 - Présentation (1.69.0) : en-tête « Centre de commandement » avec la date et le nombre d'applis ; une ligne par application avec son icône sur un carré à sa couleur, son nom en couleur, un titre et un détail ; filets entre les lignes ; alerte courte orange ou rouge en pastille ; barres à droite. Fond verre sombre translucide. Couleurs d'état : vert, orange, rouge, gris.
