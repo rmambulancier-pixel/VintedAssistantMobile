@@ -19,9 +19,9 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="18dp"
-        android:paddingTop="10dp"
+        android:paddingTop="6dp"
         android:paddingEnd="18dp"
-        android:paddingBottom="6dp">
+        android:paddingBottom="2dp">
 
         <TextView
             android:layout_width="0dp"
@@ -51,6 +51,7 @@
                 android:id="@+id/cc_count"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:visibility="gone"
                 android:maxLines="1"
                 android:textColor="#A6FFFFFF"
                 android:textSize="12sp" />
@@ -64,16 +65,16 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="16dp"
-        android:paddingTop="14dp"
+        android:paddingTop="7dp"
         android:paddingEnd="12dp"
-        android:paddingBottom="14dp">
+        android:paddingBottom="7dp">
 
         <ImageView
             android:id="@+id/cc_icon1"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:background="@drawable/widget_tile_etal"
-            android:padding="6dp"
+            android:padding="5dp"
             android:scaleType="fitCenter" />
 
         <LinearLayout
@@ -88,7 +89,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:textSize="13sp" />
+                android:includeFontPadding="false"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/cc_main1"
@@ -98,7 +100,9 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="#FFFFFFFF"
-                android:textSize="17sp" />
+                android:includeFontPadding="false"
+                android:paddingTop="2dp"
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/cc_status1"
@@ -106,9 +110,10 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:paddingTop="1dp"
+                android:includeFontPadding="false"
+                android:paddingTop="3dp"
                 android:textColor="#BFFFFFFF"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -133,7 +138,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="5dp"
                 android:layout_marginTop="3dp"
-                android:layout_marginBottom="5dp"
+                android:layout_marginBottom="3dp"
                 android:max="100" />
 
             <TextView
@@ -150,7 +155,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="5dp"
                 android:layout_marginTop="3dp"
-                android:layout_marginBottom="5dp"
+                android:layout_marginBottom="3dp"
                 android:max="100" />
 
         </LinearLayout>
@@ -191,16 +196,16 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="16dp"
-        android:paddingTop="14dp"
+        android:paddingTop="7dp"
         android:paddingEnd="12dp"
-        android:paddingBottom="14dp">
+        android:paddingBottom="7dp">
 
         <ImageView
             android:id="@+id/cc_icon2"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:background="@drawable/widget_tile_etal"
-            android:padding="6dp"
+            android:padding="5dp"
             android:scaleType="fitCenter" />
 
         <LinearLayout
@@ -215,7 +220,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:textSize="13sp" />
+                android:includeFontPadding="false"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/cc_main2"
@@ -225,7 +231,9 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="#FFFFFFFF"
-                android:textSize="17sp" />
+                android:includeFontPadding="false"
+                android:paddingTop="2dp"
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/cc_status2"
@@ -233,9 +241,10 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:paddingTop="1dp"
+                android:includeFontPadding="false"
+                android:paddingTop="3dp"
                 android:textColor="#BFFFFFFF"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -260,7 +269,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="5dp"
                 android:layout_marginTop="3dp"
-                android:layout_marginBottom="5dp"
+                android:layout_marginBottom="3dp"
                 android:max="100" />
 
             <TextView
@@ -277,7 +286,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="5dp"
                 android:layout_marginTop="3dp"
-                android:layout_marginBottom="5dp"
+                android:layout_marginBottom="3dp"
                 android:max="100" />
 
         </LinearLayout>
@@ -318,16 +327,16 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="16dp"
-        android:paddingTop="14dp"
+        android:paddingTop="7dp"
         android:paddingEnd="12dp"
-        android:paddingBottom="14dp">
+        android:paddingBottom="7dp">
 
         <ImageView
             android:id="@+id/cc_icon3"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:background="@drawable/widget_tile_etal"
-            android:padding="6dp"
+            android:padding="5dp"
             android:scaleType="fitCenter" />
 
         <LinearLayout
@@ -342,7 +351,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:textSize="13sp" />
+                android:includeFontPadding="false"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/cc_main3"
@@ -352,7 +362,9 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="#FFFFFFFF"
-                android:textSize="17sp" />
+                android:includeFontPadding="false"
+                android:paddingTop="2dp"
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/cc_status3"
@@ -360,9 +372,10 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:paddingTop="1dp"
+                android:includeFontPadding="false"
+                android:paddingTop="3dp"
                 android:textColor="#BFFFFFFF"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -387,7 +400,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="5dp"
                 android:layout_marginTop="3dp"
-                android:layout_marginBottom="5dp"
+                android:layout_marginBottom="3dp"
                 android:max="100" />
 
             <TextView
@@ -404,7 +417,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="5dp"
                 android:layout_marginTop="3dp"
-                android:layout_marginBottom="5dp"
+                android:layout_marginBottom="3dp"
                 android:max="100" />
 
         </LinearLayout>
@@ -445,16 +458,16 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="16dp"
-        android:paddingTop="14dp"
+        android:paddingTop="7dp"
         android:paddingEnd="12dp"
-        android:paddingBottom="14dp">
+        android:paddingBottom="7dp">
 
         <ImageView
             android:id="@+id/cc_icon4"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:background="@drawable/widget_tile_etal"
-            android:padding="6dp"
+            android:padding="5dp"
             android:scaleType="fitCenter" />
 
         <LinearLayout
@@ -469,7 +482,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:textSize="13sp" />
+                android:includeFontPadding="false"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/cc_main4"
@@ -479,7 +493,9 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="#FFFFFFFF"
-                android:textSize="17sp" />
+                android:includeFontPadding="false"
+                android:paddingTop="2dp"
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/cc_status4"
@@ -487,9 +503,10 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:paddingTop="1dp"
+                android:includeFontPadding="false"
+                android:paddingTop="3dp"
                 android:textColor="#BFFFFFFF"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -514,7 +531,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="5dp"
                 android:layout_marginTop="3dp"
-                android:layout_marginBottom="5dp"
+                android:layout_marginBottom="3dp"
                 android:max="100" />
 
             <TextView
@@ -531,7 +548,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="5dp"
                 android:layout_marginTop="3dp"
-                android:layout_marginBottom="5dp"
+                android:layout_marginBottom="3dp"
                 android:max="100" />
 
         </LinearLayout>

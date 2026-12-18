@@ -80,7 +80,7 @@ private enum class Overlay(val title: String) {
     REGISTER("Registre du stock"), SHEET("Fiche stock"), GROWTH("Gagner plus"),
     WISHLIST("À acheter plus tard"), OPLA("Opla intégré"), EBAY_BULK("Mise en vente sur eBay"),
     BATCH("Préparation en lot"), OPTIMIZER("Optimiseur"), PLANNING("Planification"), MACROS("Macros photo"),
-    GUIDED("Inventaire guidé"), DEPOP("Depop intégré"),
+    GUIDED("Inventaire guidé"), DEPOP("Depop intégré"), CATALOG("Catalogue PDF"),
 }
 
 /**
@@ -145,7 +145,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             when (shortcut) {
                 SHORTCUT_NEW -> { editorSession++; editorId = 0L }
                 SHORTCUT_OPLA -> { oplaArticle = null; overlayIndex = Overlay.OPLA.ordinal }
-                SHORTCUT_CATALOG -> overlayIndex = Overlay.SETTINGS.ordinal
+                SHORTCUT_CATALOG -> overlayIndex = Overlay.CATALOG.ordinal
             }
             // Alerte de bénéfice net touchée : la fiche concernée.
             if (openArticle > 0) { editorSession++; editorId = openArticle }
@@ -223,7 +223,9 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     }
 
     val overlay = Overlay.entries[overlayIndex]
+    var settingsPage by rememberSaveable { mutableStateOf<String?>(null) }
     fun close() {
+        if (overlay == Overlay.SETTINGS && settingsPage != null) { settingsPage = null; return }
         overlayIndex = when {
             overlay == Overlay.SUPPLIER -> Overlay.PURCHASES.ordinal
             overlay == Overlay.SHEET && sheetFromGuided -> Overlay.GUIDED.ordinal
@@ -275,7 +277,13 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (overlay != Overlay.NONE) overlay.title else tab.label) },
+                title = {
+                    Text(when {
+                        overlay == Overlay.SETTINGS -> fr.vintedassistant.mobile.ui.screens.settingsPageTitle(settingsPage) ?: overlay.title
+                        overlay != Overlay.NONE -> overlay.title
+                        else -> tab.label
+                    })
+                },
                 navigationIcon = {
                     if (overlay != Overlay.NONE) {
                         IconButton(onClick = { close() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") }
@@ -288,7 +296,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                                 Icon(Icons.Filled.Notifications, "Activité des plateformes")
                             }
                         }
-                        IconButton(onClick = { overlayIndex = Overlay.SETTINGS.ordinal }) { Icon(Icons.Filled.Settings, "Réglages") }
+                        IconButton(onClick = { settingsPage = null; overlayIndex = Overlay.SETTINGS.ordinal }) { Icon(Icons.Filled.Settings, "Réglages") }
                     }
                 },
             )
@@ -329,13 +337,19 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 onUpdate = vm::updateSettings,
                 onCheckAi = vm::checkAi,
                 onDownloadAi = vm::downloadAi,
-                onMessage = { vm.show(it); close() },
+                onMessage = { vm.show(it) },
                 exportReport = exportReport,
                 onPickExport = vm::readExport,
                 onConfirmExport = { vm.confirmExportImport(); close() },
                 onDismissExport = vm::dismissExport,
                 onOpenActivity = { overlayIndex = Overlay.ACTIVITY.ordinal },
+                page = settingsPage,
+                onPage = { settingsPage = it },
             )
+            Overlay.CATALOG -> androidx.compose.foundation.layout.Column(
+                modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) { fr.vintedassistant.mobile.ui.catalog.CatalogSection { vm.show(it) } }
             Overlay.ACTIVITY -> ActivityScreen(
                 notices = notices,
                 articles = articles,
@@ -512,6 +526,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                         openBatch = { overlayIndex = Overlay.BATCH.ordinal },
                         openOptimizer = { overlayIndex = Overlay.OPTIMIZER.ordinal },
                         openPlanning = { overlayIndex = Overlay.PLANNING.ordinal },
+                        openCatalog = { overlayIndex = Overlay.CATALOG.ordinal },
                         openMacros = { overlayIndex = Overlay.MACROS.ordinal },
                         openEbayBulk = { ebayOnly = ArrayList(); overlayIndex = Overlay.EBAY_BULK.ordinal },
                         relaunch = { templateId, itemId -> vm.relaunch(templateId, itemId) { created = it } },

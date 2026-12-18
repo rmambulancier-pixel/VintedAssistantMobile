@@ -3,6 +3,13 @@ package fr.vintedassistant.mobile.ui
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Info
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -225,13 +232,13 @@ class ScreensTest {
     @Test
     fun commandCenter() {
         val data = load()
-        shot("centre-commandement", data = data, heightDp = 560) {
+        shot("centre-commandement", data = data, heightDp = 380) {
             androidx.compose.foundation.layout.Box(
-                Modifier.fillMaxWidth().height(560.dp).background(androidx.compose.ui.graphics.Color(0xFF0A1424)).padding(16.dp),
+                Modifier.fillMaxWidth().height(380.dp).background(androidx.compose.ui.graphics.Color(0xFF0A1424)).padding(16.dp),
             ) {
                 androidx.compose.ui.viewinterop.AndroidView(
                     factory = { ctx -> commandCenterPreview(ctx) },
-                    modifier = Modifier.fillMaxWidth().height(520.dp),
+                    modifier = Modifier.fillMaxWidth().height(314.dp),
                 )
             }
         }
@@ -242,7 +249,7 @@ class ScreensTest {
         val v = android.view.LayoutInflater.from(ctx).inflate(fr.vintedassistant.mobile.R.layout.widget_command_center, null)
         fun <T : android.view.View> f(name: String): T = v.findViewById(id.getField(name).getInt(null))
         val W = fr.vintedassistant.mobile.widget.CommandCenterWidget
-        f<android.widget.TextView>("cc_date").text = "Ven. 18 déc."
+        f<android.widget.TextView>("cc_date").text = "Ven. 18 déc. · 4 applis"
         f<android.widget.TextView>("cc_count").text = "4 applis"
         val lines = listOf(
             fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.MESHEURES, "Service du jour : 7h00 – 19h00", "Prochain service : sam. 20 déc. · 7h00 – 19h00", fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL,
@@ -284,6 +291,26 @@ class ScreensTest {
             }
         }
         return v
+    }
+
+    @Test
+    fun settingsMenu() {
+        val data = load()
+        val I = androidx.compose.material.icons.Icons.Filled
+        shot("reglages", data = data) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                fr.vintedassistant.mobile.ui.screens.SettingsMenu(listOf(
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.ARGENT, "cotisations 10 % · alerte 50/60 % · DAC7 atteint : Vinted", null),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.PLATEFORMES, "Vinted, Leboncoin, eBay, Opla, Depop · lecture des notifications activée", I.Share),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.REPUBLICATION, "Dès 7 j, 10 par jour · rappel à 19 h · point du matin activé", I.Refresh),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.MUSE, "Import des modifications · accès direct activé", I.Person),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.SAUVEGARDE, "Sauvegarde, restauration, export de tes données", I.Lock),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.APPARENCE, "thème automatique · IA prête", I.Face),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.DIAGNOSTIC, "4 erreur(s) sur 7 jours · 4 incident(s) de Vinted intégré", I.Build),
+                    Triple(fr.vintedassistant.mobile.ui.screens.SettingsPage.APROPOS, "Étal 1.67.0", I.Info),
+                )) {}
+            }
+        }
     }
 
     @Test

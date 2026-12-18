@@ -3,6 +3,14 @@
 package fr.vintedassistant.mobile.ui.screens
 
 import android.Manifest
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +21,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -65,6 +75,8 @@ fun SettingsScreen(
     onConfirmExport: () -> Unit,
     onDismissExport: () -> Unit,
     onOpenActivity: () -> Unit,
+    page: String? = null,
+    onPage: (String?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val pickExport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -119,16 +131,6 @@ fun SettingsScreen(
     }
     LaunchedEffect(Unit) { onCheckAi() }
 
-    var rate by rememberSaveable { mutableStateOf(Finance.formatRate(settings.contributionRateBp).removeSuffix(" %")) }
-    var minAge by rememberSaveable { mutableStateOf(settings.republishMinAgeDays.toString()) }
-    var maxDay by rememberSaveable { mutableStateOf(settings.republishMaxPerDay.toString()) }
-    var hour by rememberSaveable { mutableStateOf(settings.reminderHour.toString()) }
-    var stagnant by rememberSaveable { mutableStateOf(settings.stagnantDays.toString()) }
-    var drop by rememberSaveable { mutableStateOf(settings.priceDropPercent.toString()) }
-    val platforms = fr.vintedassistant.mobile.domain.MultiListing.PLATFORMS
-    var markups by rememberSaveable { mutableStateOf(platforms.map { (settings.markups[it] ?: 0).toString() }) }
-    var error by rememberSaveable { mutableStateOf<String?>(null) }
-
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             onUpdate { it.copy(reminderEnabled = true) }
@@ -137,19 +139,233 @@ fun SettingsScreen(
             onMessage("Sans autorisation des notifications, le rappel ne peut pas s'afficher.")
         }
     }
-
+    val theme = SettingsPage.entries.firstOrNull { it.name == page }
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionTitle("Apparence")
-        AppearanceSection(settings, onUpdate)
-        SectionTitle("Catalogue")
-        fr.vintedassistant.mobile.ui.catalog.CatalogSection(onMessage)
+        when (theme) {
+            null -> SettingsHome(settings, aiStatus, notificationsOn, onPage)
+            SettingsPage.ARGENT -> MoneyPage(settings, onUpdate, onMessage)
+            SettingsPage.PLATEFORMES -> PlatformsPage(settings, onUpdate, onMessage, notificationsOn, onOpenActivity) {
+                pickExport.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+            }
+            SettingsPage.REPUBLICATION -> RepublishPage(settings, onUpdate) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !RepublishReminder.canNotify(context)) {
+                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else onUpdate { it.copy(reminderEnabled = true) }
+            }
+            SettingsPage.MUSE -> fr.vintedassistant.mobile.ui.muse.MuseSection(onMessage)
+            SettingsPage.SAUVEGARDE -> DataPage(onMessage)
+            SettingsPage.APPARENCE -> {
+                SectionTitle("Apparence")
+                AppearanceSection(settings, onUpdate)
+                SectionTitle("Intelligence artificielle")
+                fr.vintedassistant.mobile.ui.SwitchRow("Utiliser l'IA sur le téléphone", settings.aiEnabled, { v -> onUpdate { it.copy(aiEnabled = v) } })
+                Text(aiStatus?.label ?: "Vérification…", style = MaterialTheme.typography.bodyMedium)
+                Hint(
+                    "Gemini Nano tourne sur le téléphone : gratuit, hors ligne, rien n'est envoyé sur Internet. " +
+                        "API encore en bêta chez Google, validée officiellement en anglais : la qualité en français est à juger. " +
+                        "Sans IA, les modèles de texte prennent le relais.",
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onCheckAi, modifier = Modifier.weight(1f)) { Text("Revérifier") }
+                    Button(onClick = onDownloadAi, enabled = aiStatus == AiAvailability.DOWNLOADABLE, modifier = Modifier.weight(1f)) {
+                        Text("Télécharger le modèle")
+                    }
+                }
+            }
+            SettingsPage.DIAGNOSTIC -> DiagnosticPage()
+            SettingsPage.APROPOS -> Text(
+                "Étal ${appVersion(context)}. Toutes les données restent sur ce téléphone. " +
+                    "Vinted et Leboncoin : l'application ne se connecte pas à tes comptes ; elle prépare, tu publies. " +
+                    "Opla et Depop intégrés : le site dans Étal, la publication reste ton geste. " +
+                    "eBay : connexion par l'API officielle, avec ton accord ; une annonce part quand tu appuies sur « Publier », " +
+                    "et la synchronisation ne fait que lire tes ventes et retirer ou réduire une annonce dont la pièce est vendue.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Spacer(Modifier.height(32.dp))
+    }
+}
 
-        SectionTitle("eBay")
-        fr.vintedassistant.mobile.ui.ebay.EbaySettingsSection(onMessage)
-        SectionTitle("Plateformes de vente")
+/** Les thèmes des réglages : un sommaire, puis une page par thème. */
+enum class SettingsPage(val title: String) {
+    ARGENT("Argent et fiscalité"),
+    PLATEFORMES("Plateformes"),
+    REPUBLICATION("Republication et rappels"),
+    MUSE("Muse"),
+    SAUVEGARDE("Sauvegarde et données"),
+    APPARENCE("Apparence et IA"),
+    DIAGNOSTIC("Diagnostic"),
+    APROPOS("À propos"),
+}
+
+fun settingsPageTitle(page: String?): String? = SettingsPage.entries.firstOrNull { it.name == page }?.title
+
+@Composable
+private fun Hint(text: String) =
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** Champ enregistré dès que sa valeur est valide ; sinon l'erreur s'affiche sous le champ. */
+@Composable
+private fun AutoField(
+    label: String,
+    initial: String,
+    error: String,
+    modifier: Modifier = Modifier,
+    decimal: Boolean = false,
+    save: (String) -> Boolean,
+) {
+    var text by rememberSaveable(label) { mutableStateOf(initial) }
+    var bad by rememberSaveable(label) { mutableStateOf(false) }
+    Column(modifier) {
+        Field(label, text, { text = it; bad = !save(it) }, decimal = decimal, number = !decimal)
+        if (bad) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+private fun intIn(text: String, range: IntRange): Int? = text.trim().toIntOrNull()?.takeIf { it in range }
+
+@Composable
+private fun SettingsHome(settings: AppSettings, aiStatus: AiAvailability?, notificationsOn: Boolean, onPage: (String?) -> Unit) {
+    val context = LocalContext.current
+    val c = context.container()
+    val sales by c.articleRepository.sales.collectAsState(initial = emptyList())
+    val errors by fr.vintedassistant.mobile.data.ErrorStore.get(context).entries.collectAsState()
+    val log by c.incidents.entries.collectAsState()
+    val now = System.currentTimeMillis()
+    val year = java.time.LocalDate.now().year
+    val reached = remember(sales) {
+        fr.vintedassistant.mobile.domain.Fiscal.platformsOf(sales, year)
+            .map { fr.vintedassistant.mobile.domain.Fiscal.year(sales, year, it) }.filter { it.reached }.map { it.platform }
+    }
+    val nm = settings.netMargin
+    val money = listOf(
+        "cotisations ${Finance.formatRate(nm.effectiveContributionBp)}" + if (nm.acre) " (ACRE)" else "",
+        "bénéfice ${fr.vintedassistant.mobile.domain.NetMargin.formatPercent(nm.floorBp).removeSuffix(" %")}/${fr.vintedassistant.mobile.domain.NetMargin.formatPercent(nm.targetBp)}",
+        if (reached.isEmpty()) "DAC7 : aucun seuil atteint" else "DAC7 atteint : " + reached.joinToString(", "),
+    ).joinToString(" · ")
+    val muse = c.muse
+    val week = errors.count { now - it.at < 7L * 24 * 3600 * 1000 }
+    val incidents = fr.vintedassistant.mobile.domain.IncidentLog.readiness(log, now).incidents7d
+    val I = androidx.compose.material.icons.Icons.Filled
+    val rows: List<Triple<SettingsPage, String, androidx.compose.ui.graphics.vector.ImageVector?>> = listOf(
+        Triple(SettingsPage.ARGENT, money, null),
+        Triple(SettingsPage.PLATEFORMES, "Vinted, Leboncoin, eBay, Opla, Depop · lecture des notifications " + if (notificationsOn) "activée" else "désactivée", I.Share),
+        Triple(SettingsPage.REPUBLICATION, "Dès ${settings.republishMinAgeDays} j, ${settings.republishMaxPerDay} par jour · " +
+            (if (settings.reminderEnabled) "rappel à ${settings.reminderHour} h" else "rappel éteint") +
+            " · point du matin " + if (settings.briefEnabled) "activé" else "éteint", I.Refresh),
+        Triple(SettingsPage.MUSE, "Import des modifications · accès direct " + if (muse.serverEnabled) "activé" else "désactivé", I.Person),
+        Triple(SettingsPage.SAUVEGARDE, "Sauvegarde, restauration, export de tes données", I.Lock),
+        Triple(SettingsPage.APPARENCE, listOf("thème automatique", "thème clair", "thème sombre")[settings.themeMode.coerceIn(0, 2)] +
+            " · IA " + if (settings.aiEnabled) (aiStatus?.label?.lowercase() ?: "activée") else "désactivée", I.Face),
+        Triple(SettingsPage.DIAGNOSTIC, "$week erreur(s) sur 7 jours · $incidents incident(s) de Vinted intégré", I.Build),
+        Triple(SettingsPage.APROPOS, "Étal ${appVersion(context)}", I.Info),
+    )
+    SettingsMenu(rows, onPage)
+}
+
+/** Sommaire des réglages : une carte par thème, avec sa ligne d'état. */
+@Composable
+internal fun SettingsMenu(rows: List<Triple<SettingsPage, String, androidx.compose.ui.graphics.vector.ImageVector?>>, onPage: (String?) -> Unit) {
+    rows.forEach { (page, summary, icon) ->
+        androidx.compose.material3.Card(
+            onClick = { onPage(page.name) },
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier.size(40.dp).androidx_clip(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (icon != null) androidx.compose.material3.Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    else Text("€", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text(page.title, style = MaterialTheme.typography.titleMedium)
+                    Text(summary.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.androidx_clip(): Modifier =
+    this.then(Modifier.background(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.CircleShape))
+
+@Composable
+private fun MoneyPage(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit, onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    SectionTitle("Cotisations")
+    AutoField("Taux de cotisations sociales (%)", Finance.formatRate(settings.contributionRateBp).removeSuffix(" %"),
+        "Taux entre 0 et 100 (exemple : 12,3).", decimal = true) { t ->
+        Finance.parseRatePercent(t)?.let { bp -> onUpdate { it.copy(contributionRateBp = bp) }; true } ?: false
+    }
+    Hint("0 pour un particulier. Micro-entrepreneur : saisis le taux applicable à ton activité (vérifie-le sur le site de l'Urssaf).")
+
+    SectionTitle("Bénéfice net")
+    NetMarginSettingsSection(settings, onUpdate, onMessage)
+
+    SectionTitle("Objectif")
+    AutoField("Chiffre d'affaires par mois (€), 0 pour aucun", settings.monthlyGoalEuros.toString(), "Nombre entier entre 0 et 100 000.") { t ->
+        intIn(t.ifBlank { "0" }, 0..100_000)?.let { v -> onUpdate { it.copy(monthlyGoalEuros = v) }; true } ?: false
+    }
+
+    SectionTitle("DAC7 et registres")
+    FiscalSection(onMessage)
+    OutlinedButton(
+        onClick = {
+            scope.launch {
+                try {
+                    val c = context.container()
+                    val csv = fr.vintedassistant.mobile.domain.Reports.monthCsv(c.articleRepository.sales.first(), settings.contributionRateBp, System.currentTimeMillis())
+                    val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+                    val file = java.io.File(dir, "ventes-" + java.time.YearMonth.now() + ".csv")
+                    // BOM : Excel lit ainsi les accents correctement.
+                    file.writeText("\uFEFF" + csv, Charsets.UTF_8)
+                    context.startActivity(c.dataExport.shareIntent(file, "text/csv"))
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    onMessage("Export impossible.")
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("Ventes du mois (CSV)") }
+    Hint("Tableau des ventes du mois en cours (date, prix, coût, frais, cotisations, bénéfice), pour tes déclarations.")
+}
+
+@Composable
+private fun PlatformCard(title: String, content: @Composable () -> Unit) {
+    androidx.compose.material3.Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun PlatformsPage(
+    settings: AppSettings,
+    onUpdate: ((AppSettings) -> AppSettings) -> Unit,
+    onMessage: (String) -> Unit,
+    notificationsOn: Boolean,
+    onOpenActivity: () -> Unit,
+    onPickExport: () -> Unit,
+) {
+    val context = LocalContext.current
+    PlatformCard("Notifications des plateformes") {
         Text(
             if (notificationsOn) "Lecture des notifications (Vinted, Leboncoin, eBay) : activée." else "Lecture des notifications des plateformes : désactivée.",
             style = MaterialTheme.typography.bodyMedium,
@@ -158,215 +374,140 @@ fun SettingsScreen(
             OutlinedButton(onClick = { openNotificationAccess(context) }, modifier = Modifier.weight(1f)) {
                 Text(if (notificationsOn) "Gérer l'accès" else "Autoriser")
             }
-            OutlinedButton(onClick = onOpenActivity, modifier = Modifier.weight(1f)) { Text("Activité des plateformes") }
+            OutlinedButton(onClick = onOpenActivity, modifier = Modifier.weight(1f)) { Text("Activité") }
         }
-        OutlinedButton(onClick = { pickExport.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Importer mon export de données Vinted (ZIP)")
-        }
-        Text(
-            "Demande l'export sur vinted.fr : Mes paramètres, Paramètres de confidentialité, Gérer les données du compte. " +
-                "Vinted l'envoie par e-mail, parfois après plusieurs jours.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Text("Vinted intégré (bêta) : désormais en haut de l'onglet Stock.", style = MaterialTheme.typography.bodySmall)
-        var journal by remember { mutableStateOf(false) }
-        val log by context.container().incidents.entries.collectAsState()
-        OutlinedButton(onClick = { journal = true }, modifier = Modifier.fillMaxWidth()) {
-            val r = fr.vintedassistant.mobile.domain.IncidentLog.readiness(log, System.currentTimeMillis())
-            Text("Journal de Vinted intégré" + if (r.fills > 0) " • série ${r.streak.coerceAtMost(20)}/20 • ${r.incidents7d} incident(s) en 7 j" else "")
-        }
-        if (journal) fr.vintedassistant.mobile.ui.vinted.IncidentJournalDialog(onDismiss = { journal = false })
-        var errorsOpen by remember { mutableStateOf(false) }
-        val errorEntries by fr.vintedassistant.mobile.data.ErrorStore.get(context).entries.collectAsState()
-        OutlinedButton(onClick = { errorsOpen = true }, modifier = Modifier.fillMaxWidth()) {
-            val week = errorEntries.count { System.currentTimeMillis() - it.at < 7L * 24 * 3600 * 1000 }
-            Text("Suivi des erreurs" + if (errorEntries.isNotEmpty()) " • $week sur 7 jours" else "")
-        }
-        if (errorsOpen) ErrorJournalDialog(onDismiss = { errorsOpen = false })
-        var pacingOpen by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { pacingOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Cadencement des tâches automatiques") }
-        if (pacingOpen) SchedulerDialog(onDismiss = { pacingOpen = false })
-
-        SectionTitle("Fiscalité")
-        FiscalSection(onMessage)
-
-        SectionTitle("Bénéfice net")
-        NetMarginSettingsSection(settings, onUpdate, onMessage)
-
-        SectionTitle("Finances")
-        Field("Taux de cotisations sociales (%)", rate, { rate = it }, decimal = true)
-        Text(
-            "0 pour un particulier. Micro-entrepreneur : saisis le taux applicable à ton activité (vérifie-le sur le site de l'Urssaf).",
-            style = MaterialTheme.typography.bodySmall,
-        )
-
-        SectionTitle("Republication")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field("Âge minimal (jours)", minAge, { minAge = it }, Modifier.weight(1f), number = true)
-            Field("Maximum par jour", maxDay, { maxDay = it }, Modifier.weight(1f), number = true)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field("Stagnant après (jours)", stagnant, { stagnant = it }, Modifier.weight(1f), number = true)
-            Field("Baisse suggérée (%)", drop, { drop = it }, Modifier.weight(1f), number = true)
-        }
-
-        SectionTitle("Majoration par plateforme (%)")
-        Text(
-            "Prix d'annonce d'un modèle validé = prix de référence + majoration, arrondi à l'euro supérieur. 0 % par défaut.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            platforms.forEachIndexed { i, p ->
-                Field(p.label, markups[i], { v -> markups = markups.toMutableList().also { it[i] = v } }, Modifier.weight(1f), number = true)
-            }
-        }
-
-        SectionTitle("Rappel quotidien")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Me rappeler les annonces à republier", Modifier.weight(1f))
-            Switch(
-                checked = settings.reminderEnabled,
-                onCheckedChange = { enabled ->
-                    if (!enabled) {
-                        onUpdate { it.copy(reminderEnabled = false) }
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !RepublishReminder.canNotify(context)) {
-                        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        onUpdate { it.copy(reminderEnabled = true) }
-                    }
-                },
-            )
-        }
-        Field("Heure du rappel (0 à 23)", hour, { hour = it }, number = true)
-        Text(
-            "Android peut décaler un peu la notification pour économiser la batterie. Le rappel ne republie rien lui-même.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Button(
-            onClick = {
-                val parsedRate = Finance.parseRatePercent(rate)
-                val values = listOf(minAge, maxDay, hour, stagnant, drop).map { it.trim().toIntOrNull() }
-                val parsedMarkups = markups.map { it.trim().ifEmpty { "0" }.toIntOrNull()?.takeIf { v -> v in 0..fr.vintedassistant.mobile.domain.ParentModels.MAX_MARKUP } }
-                if (parsedRate == null || values.any { it == null } || parsedMarkups.any { it == null }) {
-                    error = "Vérifie les valeurs : nombres entiers, taux entre 0 et 100, majorations entre 0 et ${fr.vintedassistant.mobile.domain.ParentModels.MAX_MARKUP}."
-                } else {
-                    error = null
-                    onUpdate {
-                        it.copy(
-                            contributionRateBp = parsedRate,
-                            republishMinAgeDays = values[0]!!,
-                            republishMaxPerDay = values[1]!!,
-                            reminderHour = values[2]!!,
-                            stagnantDays = values[3]!!,
-                            priceDropPercent = values[4]!!,
-                            platformMarkups = fr.vintedassistant.mobile.domain.ParentModels.formatMarkups(platforms.zip(parsedMarkups.map { m -> m!! }).toMap()),
-                        )
-                    }
-                    onMessage("Réglages enregistrés.")
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Enregistrer les réglages") }
-
-        SectionTitle("Intelligence artificielle")
-        fr.vintedassistant.mobile.ui.SwitchRow("Utiliser l'IA sur le téléphone", settings.aiEnabled, { v -> onUpdate { it.copy(aiEnabled = v) } })
-        Text(aiStatus?.label ?: "Vérification…", style = MaterialTheme.typography.bodyMedium)
-        Text(
-            "Gemini Nano tourne sur le téléphone : gratuit, hors ligne, rien n'est envoyé sur Internet. " +
-                "API encore en bêta chez Google, validée officiellement en anglais : la qualité en français est à juger. " +
-                "Sans IA, les modèles de texte prennent le relais.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onCheckAi, modifier = Modifier.weight(1f)) { Text("Revérifier") }
-            Button(onClick = onDownloadAi, enabled = aiStatus == AiAvailability.DOWNLOADABLE, modifier = Modifier.weight(1f)) {
-                Text("Télécharger le modèle")
-            }
-        }
-
-        SectionTitle("Mes données")
-        val exportScope = androidx.compose.runtime.rememberCoroutineScope()
-        var exporting by remember { mutableStateOf(false) }
-        OutlinedButton(
-            enabled = !exporting,
-            onClick = {
-                exporting = true
-                exportScope.launch {
-                    try {
-                        val export = context.container().dataExport
-                        val file = export.build(appVersion(context))
-                        context.startActivity(export.shareIntent(file))
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        onMessage("Export impossible.")
-                    } finally {
-                        exporting = false
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (exporting) "Préparation…" else "Exporter mes données (ZIP)") }
-        Text(
-            "Crée un fichier ZIP avec un rapport lisible (ventes par mois, stock, points à vérifier) et toutes tes " +
-                "fiches, ventes et achats, sans photos, sans pseudos d'acheteurs ni messages. Choisis ensuite où l'envoyer.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-
-        OutlinedButton(
-            onClick = {
-                exportScope.launch {
-                    try {
-                        val c = context.container()
-                        val csv = fr.vintedassistant.mobile.domain.Reports.monthCsv(c.articleRepository.sales.first(), settings.contributionRateBp, System.currentTimeMillis())
-                        val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
-                        val file = java.io.File(dir, "ventes-" + java.time.YearMonth.now() + ".csv")
-                        // BOM : Excel lit ainsi les accents correctement.
-                        file.writeText("\uFEFF" + csv, Charsets.UTF_8)
-                        context.startActivity(c.dataExport.shareIntent(file, "text/csv"))
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        onMessage("Export impossible.")
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Exporter les ventes du mois (CSV)") }
-        Text("Tableau des ventes du mois en cours (date, prix, coût, frais, cotisations, bénéfice), pour tes déclarations.", style = MaterialTheme.typography.bodySmall)
-
-        SectionTitle("Muse")
-        fr.vintedassistant.mobile.ui.muse.MuseSection(onMessage)
-
-        SectionTitle("Objectif et point du matin")
-        Field(
-            "Objectif de chiffre d'affaires par mois (€), 0 pour aucun",
-            settings.monthlyGoalEuros.toString(),
-            { v -> onUpdate { it.copy(monthlyGoalEuros = v.filter(Char::isDigit).take(6).toIntOrNull() ?: 0) } },
-            number = true,
-        )
-        fr.vintedassistant.mobile.ui.SwitchRow("Point du matin vers 9 h et bilan le dimanche", settings.briefEnabled, { on -> onUpdate { it.copy(briefEnabled = on) } },
-            hint = "Avec, si besoin, les notifications à boutons : annonces qui stagnent et réassort.")
-        Text(
-            "Une seule notification le matin : colis à déposer, annonces à republier, stock à mettre en vente, favoris à relancer, bijoux à racheter. " +
-                "Désactivé, seul le rappel des colis urgents reste.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-
-        BackupSection(onMessage)
-
-        SectionTitle("À propos")
-        Text(
-            "Étal ${appVersion(context)}. Toutes les données restent sur ce téléphone. " +
-                "Vinted et Leboncoin : l'application ne se connecte pas à tes comptes ; elle prépare, tu publies. " +
-                "eBay : connexion par l'API officielle, avec ton accord ; une annonce part quand tu appuies sur « Publier », " +
-                "et la synchronisation ne fait que lire tes ventes et retirer ou réduire une annonce dont la pièce est vendue.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Spacer(Modifier.height(32.dp))
     }
+    PlatformCard("Vinted") {
+        OutlinedButton(onClick = onPickExport, modifier = Modifier.fillMaxWidth()) { Text("Importer mon export de données (ZIP)") }
+        Hint(
+            "Demande l'export sur vinted.fr : Mes paramètres, Paramètres de confidentialité, Gérer les données du compte. " +
+                "Vinted l'envoie par e-mail, parfois après plusieurs jours. Vinted intégré (bêta) est en haut de l'onglet Stock.",
+        )
+    }
+    PlatformCard("eBay") { fr.vintedassistant.mobile.ui.ebay.EbaySettingsSection(onMessage) }
+    PlatformCard("Opla et Depop intégrés") {
+        fun beta(on: Boolean, where: String, off: () -> Unit) {
+            if (on) off() else onMessage("Active « Remplir » depuis $where, après l'avertissement.")
+        }
+        fr.vintedassistant.mobile.ui.SwitchRow("« Remplir » d'Opla intégré (bêta)", settings.betaOplaAccepted,
+            { v -> beta(!v, "Opla intégré") { onUpdate { it.copy(betaOplaAccepted = false) } } },
+            hint = "S'active dans Opla intégré, après l'avertissement ; se coupe ici.")
+        fr.vintedassistant.mobile.ui.SwitchRow("« Remplir » de Depop intégré (bêta)", settings.betaDepopAccepted,
+            { v -> beta(!v, "Depop intégré > Aide") { onUpdate { it.copy(betaDepopAccepted = false) } } },
+            hint = "S'active dans Depop intégré > Aide, après l'avertissement ; se coupe ici.")
+    }
+    PlatformCard("Majoration du prix par plateforme (%)") {
+        Hint("Prix d'annonce d'un modèle validé = prix de référence + majoration, arrondi à l'euro supérieur. 0 % par défaut.")
+        val platforms = fr.vintedassistant.mobile.domain.MultiListing.PLATFORMS
+        val max = fr.vintedassistant.mobile.domain.ParentModels.MAX_MARKUP
+        var values by rememberSaveable { mutableStateOf(platforms.map { (settings.markups[it] ?: 0).toString() }) }
+        var bad by rememberSaveable { mutableStateOf(false) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            platforms.forEachIndexed { i, p ->
+                Field(p.label, values[i], { v ->
+                    values = values.toMutableList().also { it[i] = v }
+                    val parsed = values.map { intIn(it.ifBlank { "0" }, 0..max) }
+                    bad = parsed.any { it == null }
+                    if (!bad) onUpdate { s -> s.copy(platformMarkups = fr.vintedassistant.mobile.domain.ParentModels.formatMarkups(platforms.zip(parsed.map { it!! }).toMap())) }
+                }, Modifier.weight(1f), number = true)
+            }
+        }
+        if (bad) Text("Majorations : nombres entiers entre 0 et $max.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
+private fun RepublishPage(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit, onEnableReminder: () -> Unit) {
+    SectionTitle("Republication")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AutoField("Âge minimal (jours)", settings.republishMinAgeDays.toString(), "Entre 1 et 90.", Modifier.weight(1f)) { t ->
+            intIn(t, 1..90)?.let { v -> onUpdate { it.copy(republishMinAgeDays = v) }; true } ?: false
+        }
+        AutoField("Maximum par jour", settings.republishMaxPerDay.toString(), "Entre 1 et 100.", Modifier.weight(1f)) { t ->
+            intIn(t, 1..100)?.let { v -> onUpdate { it.copy(republishMaxPerDay = v) }; true } ?: false
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AutoField("Stagnant après (jours)", settings.stagnantDays.toString(), "Entre 1 et 365.", Modifier.weight(1f)) { t ->
+            intIn(t, 1..365)?.let { v -> onUpdate { it.copy(stagnantDays = v) }; true } ?: false
+        }
+        AutoField("Baisse suggérée (%)", settings.priceDropPercent.toString(), "Entre 0 et 50.", Modifier.weight(1f)) { t ->
+            intIn(t, 0..50)?.let { v -> onUpdate { it.copy(priceDropPercent = v) }; true } ?: false
+        }
+    }
+
+    SectionTitle("Rappel quotidien")
+    fr.vintedassistant.mobile.ui.SwitchRow("Me rappeler les annonces à republier", settings.reminderEnabled, { enabled ->
+        if (!enabled) onUpdate { it.copy(reminderEnabled = false) } else onEnableReminder()
+    })
+    AutoField("Heure du rappel (0 à 23)", settings.reminderHour.toString(), "Heure entre 0 et 23.") { t ->
+        intIn(t, 0..23)?.let { v -> onUpdate { it.copy(reminderHour = v) }; true } ?: false
+    }
+    Hint("Android peut décaler un peu la notification pour économiser la batterie. Le rappel ne republie rien lui-même.")
+
+    SectionTitle("Point du matin")
+    fr.vintedassistant.mobile.ui.SwitchRow("Point du matin vers 9 h et bilan le dimanche", settings.briefEnabled, { on -> onUpdate { it.copy(briefEnabled = on) } },
+        hint = "Avec, si besoin, les notifications à boutons : annonces qui stagnent et réassort.")
+    Hint(
+        "Une seule notification le matin : colis à déposer, annonces à republier, stock à mettre en vente, favoris à relancer, bijoux à racheter. " +
+            "Désactivé, seul le rappel des colis urgents reste.",
+    )
+}
+
+@Composable
+private fun DataPage(onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    BackupSection(onMessage)
+    SectionTitle("Export")
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+    OutlinedButton(
+        enabled = !exporting,
+        onClick = {
+            exporting = true
+            scope.launch {
+                try {
+                    val export = context.container().dataExport
+                    val file = export.build(appVersion(context))
+                    context.startActivity(export.shareIntent(file))
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    onMessage("Export impossible.")
+                } finally {
+                    exporting = false
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(if (exporting) "Préparation…" else "Exporter mes données (ZIP)") }
+    Hint(
+        "Crée un fichier ZIP avec un rapport lisible (ventes par mois, stock, points à vérifier) et toutes tes " +
+            "fiches, ventes et achats, sans photos, sans pseudos d'acheteurs ni messages. Choisis ensuite où l'envoyer.",
+    )
+}
+
+@Composable
+private fun DiagnosticPage() {
+    val context = LocalContext.current
+    var journal by remember { mutableStateOf(false) }
+    val log by context.container().incidents.entries.collectAsState()
+    OutlinedButton(onClick = { journal = true }, modifier = Modifier.fillMaxWidth()) {
+        val r = fr.vintedassistant.mobile.domain.IncidentLog.readiness(log, System.currentTimeMillis())
+        Text("Journal de Vinted intégré" + if (r.fills > 0) " • série ${r.streak.coerceAtMost(20)}/20 • ${r.incidents7d} incident(s) en 7 j" else "")
+    }
+    if (journal) fr.vintedassistant.mobile.ui.vinted.IncidentJournalDialog(onDismiss = { journal = false })
+    var errorsOpen by remember { mutableStateOf(false) }
+    val errorEntries by fr.vintedassistant.mobile.data.ErrorStore.get(context).entries.collectAsState()
+    OutlinedButton(onClick = { errorsOpen = true }, modifier = Modifier.fillMaxWidth()) {
+        val week = errorEntries.count { System.currentTimeMillis() - it.at < 7L * 24 * 3600 * 1000 }
+        Text("Suivi des erreurs" + if (errorEntries.isNotEmpty()) " • $week sur 7 jours" else "")
+    }
+    if (errorsOpen) ErrorJournalDialog(onDismiss = { errorsOpen = false })
+    var pacingOpen by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { pacingOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Cadencement des tâches automatiques") }
+    if (pacingOpen) SchedulerDialog(onDismiss = { pacingOpen = false })
+    Hint("Depop intégré a son propre « Diagnostic » dans sa barre du haut.")
 }
 
 /** Version installée, lue dans le paquet : permet de vérifier quelle APK tourne sur le téléphone. */

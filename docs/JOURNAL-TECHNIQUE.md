@@ -1539,3 +1539,9 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - Corrigé aussi : la 1.69.0 avait écrasé `widget_pill.xml`, utilisé par le widget Étal large ; fichier d'origine rétabli.
 - Nouveau test `WidgetLayoutsTest` : toute vue hors de la liste autorisée dans un `widget_*.xml` fait échouer la compilation des tests.
 - Tests : 401, 0 échec. Non vérifiable d'ici : l'affichage réel sur l'écran d'accueil.
+
+## 1.70.0 (18 déc 2026) · Réglages rangés par thème ; centre de commandement resserré
+
+- Réglages : report sur `dev/reprise` du rangement fait en 1.67.0 sur une branche restée à côté. Sommaire de 8 thèmes avec ligne d'état, une page par thème, enregistrement automatique des champs. La section « Bénéfice net » de la 1.66.0 (Coffre#25) est rangée dans « Argent et fiscalité », sans changement. Le raccourci « Catalogue » ouvre le catalogue PDF, désormais dans les outils du Stock.
+- Centre de commandement : constaté (capture) qu'à 5 × 3 la ligne Coffre disparaissait et qu'à 5 × 4 un vide restait. Lignes resserrées (marges, tailles de texte, en-tête sur une ligne) : les quatre lignes tiennent à 5 × 3 (vérifié en capture à 314 dp de haut).
+- Tests unitaires verts.

@@ -143,8 +143,8 @@ class CommandCenterWidget : AppWidgetProvider() {
             )
             val rv = RemoteViews(context.packageName, R.layout.widget_command_center)
             val today = java.time.LocalDate.now()
-            rv.setTextViewText(R.id.cc_date, DATE.format(today).replaceFirstChar { it.uppercase() })
-            rv.setTextViewText(R.id.cc_count, "${lines.size} applis")
+            // En-tête sur une ligne : date et nombre d'applis, pour laisser la hauteur aux lignes.
+            rv.setTextViewText(R.id.cc_date, DATE.format(today).replaceFirstChar { it.uppercase() } + " · ${lines.size} applis")
             launchIntent(context, App.ETAL)?.let { intent ->
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                 rv.setOnClickPendingIntent(R.id.cc_header, PendingIntent.getActivity(context, 7299, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
