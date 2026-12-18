@@ -1522,3 +1522,11 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - Hypothèse : l'agent « ordinateur » annoncé ne correspond pas au reste du navigateur (Android), incohérence qui peut faire échouer la vérification. Étal ne contourne pas la vérification ; il cesse seulement de se présenter autrement qu'il n'est : la version mobile devient le mode par défaut, « Version ordinateur » reste au choix une fois connecté.
 - Le diagnostic repère l'échec (lecture du seul texte d'échec affiché), affiche « Ça coince ? » et explique : désactiver « Version ordinateur », recharger, recommencer ; si l'échec revient, publier depuis l'appli Depop et relier par « Reprendre des annonces ».
 - Tests : 371, 0 échec. Non vérifié : que la version mobile passe la vérification.
+
+## 1.69.0 (18 déc 2026) · Centre de commandement redessiné
+
+- Constaté (capture de Mickaël) : lignes étirées sur toute la hauteur, grands vides, textes coupés, chiffres sans étiquette.
+- Nouvelle présentation d'après la maquette de Mickaël : en-tête (titre, date, nombre d'applis), une ligne par application avec icône réelle de l'application sur un carré à sa couleur, nom en couleur, titre, détail, chevron ; filets ; pastille pour une alerte courte orange ou rouge (Coffre « J-4 ») ; barres semaine et quatorzaine à droite (« Semaine 23h / 48h »). Lignes de hauteur naturelle, groupées au centre ; fond verre sombre translucide.
+- Ligne Étal : « Ventes du mois : X net », détail « Aucun colis à déposer » en vert (ou les colis en rouge) puis « CA … » en gris. Bénéfice nommé « Bénéfice net du mois ».
+- Taille d'origine : 5 × 4. Contenu inchangé : aucun chiffre inventé, « réponses en attente » toujours absentes (Étal ne lit pas les messages).
+- Tests : unitaires verts, capture du widget rempli avec des valeurs d'exemple.

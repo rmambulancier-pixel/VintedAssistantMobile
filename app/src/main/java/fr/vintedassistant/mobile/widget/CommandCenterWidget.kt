@@ -46,9 +46,13 @@ class CommandCenterWidget : AppWidgetProvider() {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         private val ROWS = intArrayOf(R.id.cc_row1, R.id.cc_row2, R.id.cc_row3, R.id.cc_row4)
+        private val ICONS = intArrayOf(R.id.cc_icon1, R.id.cc_icon2, R.id.cc_icon3, R.id.cc_icon4)
         private val LABELS = intArrayOf(R.id.cc_label1, R.id.cc_label2, R.id.cc_label3, R.id.cc_label4)
         private val MAINS = intArrayOf(R.id.cc_main1, R.id.cc_main2, R.id.cc_main3, R.id.cc_main4)
         private val STATUSES = intArrayOf(R.id.cc_status1, R.id.cc_status2, R.id.cc_status3, R.id.cc_status4)
+        private val PILLS = intArrayOf(R.id.cc_pill1, R.id.cc_pill2, R.id.cc_pill3, R.id.cc_pill4)
+        /** Filet au-dessus des lignes 2 à 4. */
+        private val DIVS = intArrayOf(0, R.id.cc_div2, R.id.cc_div3, R.id.cc_div4)
         private val BARS = intArrayOf(R.id.cc_bars1, R.id.cc_bars2, R.id.cc_bars3, R.id.cc_bars4)
         /** Par ligne : texte et barre de la première, puis de la seconde. */
         private val BAR_VIEWS = arrayOf(
@@ -57,6 +61,37 @@ class CommandCenterWidget : AppWidgetProvider() {
             intArrayOf(R.id.cc_bar3a_text, R.id.cc_bar3a, R.id.cc_bar3b_text, R.id.cc_bar3b),
             intArrayOf(R.id.cc_bar4a_text, R.id.cc_bar4a, R.id.cc_bar4b_text, R.id.cc_bar4b),
         )
+        private val DATE = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.FRANCE)
+
+        /** Couleur propre à chaque application : nom et carré de l'icône. */
+        internal fun appColor(app: App): Int = when (app) {
+            App.MESHEURES -> 0xFF7FB2FF.toInt()
+            App.ETAL -> 0xFF7DD69B.toInt()
+            App.MONEYPILOT -> 0xFFB9A2FF.toInt()
+            App.COFFRE -> 0xFFE8C9A0.toInt()
+        }
+
+        /** Une pastille plutôt qu'une ligne de détail : alerte courte, orange ou rouge, sans barres. */
+        internal fun pill(line: CommandCenter.Line): Boolean =
+            line.bars.isEmpty() && (line.tone == Tone.ORANGE || line.tone == Tone.RED) && line.status.isNotBlank() && line.status.length <= 14
+
+        /** Détail : premier segment (avant « · ») à la couleur du statut, la suite en gris clair. */
+        internal fun detail(status: String, tone: Tone): CharSequence {
+            val cut = status.indexOf(" · ").takeIf { it > 0 } ?: status.length
+            val out = android.text.SpannableString(status)
+            if (tone != Tone.NORMAL) out.setSpan(android.text.style.ForegroundColorSpan(color(tone)), 0, cut, 0)
+            return out
+        }
+
+        /** Icône de l'application, dessinée en image (une icône adaptative passe mal dans un widget). */
+        private fun icon(context: Context, app: App): android.graphics.Bitmap? = runCatching {
+            val pkg = if (app == App.ETAL) context.packageName else app.pkg
+            val d = context.packageManager.getApplicationIcon(pkg)
+            val size = (36 * context.resources.displayMetrics.density).toInt().coerceAtLeast(48)
+            android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                d.setBounds(0, 0, size, size); d.draw(android.graphics.Canvas(b))
+            }
+        }.getOrNull()
 
         /** Rafraîchit les centres de commandement posés (sans effet s'il n'y en a aucun). */
         fun refresh(context: Context) {
@@ -100,15 +135,39 @@ class CommandCenterWidget : AppWidgetProvider() {
                 profit = profit,
             )
             val rv = RemoteViews(context.packageName, R.layout.widget_command_center)
+            val today = java.time.LocalDate.now()
+            rv.setTextViewText(R.id.cc_date, DATE.format(today).replaceFirstChar { it.uppercase() })
+            rv.setTextViewText(R.id.cc_count, "${lines.size} applis")
+            launchIntent(context, App.ETAL)?.let { intent ->
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                rv.setOnClickPendingIntent(R.id.cc_header, PendingIntent.getActivity(context, 7299, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            }
             ROWS.indices.forEach { i ->
                 val line = lines.getOrNull(i)
                 rv.setViewVisibility(ROWS[i], if (line == null) View.GONE else View.VISIBLE)
+                if (i > 0) rv.setViewVisibility(DIVS[i], if (line == null) View.GONE else View.VISIBLE)
                 if (line == null) return@forEach
+                val tint = appColor(line.app)
                 rv.setTextViewText(LABELS[i], line.app.label)
+                rv.setTextColor(LABELS[i], tint)
+                icon(context, line.app)?.let { rv.setImageViewBitmap(ICONS[i], it) }
+                if (Build.VERSION.SDK_INT >= 31) {
+                    rv.setColorStateList(ICONS[i], "setBackgroundTintList", ColorStateList.valueOf((tint and 0x00FFFFFF) or 0x33000000))
+                }
                 rv.setTextViewText(MAINS[i], line.main)
                 rv.setTextColor(MAINS[i], if (line.tone == Tone.DIM) 0x99FFFFFF.toInt() else 0xFFFFFFFF.toInt())
-                rv.setTextViewText(STATUSES[i], line.status)
-                rv.setTextColor(STATUSES[i], color(line.tone))
+                val asPill = pill(line)
+                rv.setViewVisibility(PILLS[i], if (asPill) View.VISIBLE else View.GONE)
+                if (asPill) {
+                    rv.setTextViewText(PILLS[i], line.status)
+                    rv.setTextColor(PILLS[i], color(line.tone))
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        rv.setColorStateList(PILLS[i], "setBackgroundTintList", ColorStateList.valueOf((color(line.tone) and 0x00FFFFFF) or 0x2E000000))
+                    }
+                }
+                val status = if (asPill) "" else line.status
+                rv.setTextViewText(STATUSES[i], detail(status, line.tone))
+                rv.setViewVisibility(STATUSES[i], if (status.isBlank()) View.GONE else View.VISIBLE)
                 bars(rv, i, line.bars)
                 launchIntent(context, line.app)?.let { intent ->
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
@@ -130,11 +189,11 @@ class CommandCenterWidget : AppWidgetProvider() {
                 rv.setViewVisibility(text, if (bar == null) View.GONE else View.VISIBLE)
                 rv.setViewVisibility(progress, if (bar == null) View.GONE else View.VISIBLE)
                 if (bar == null) return@forEach
-                rv.setTextViewText(text, "${bar.label} ${bar.value}")
+                rv.setTextViewText(text, CommandCenter.barText(bar))
                 rv.setProgressBar(progress, 100, bar.percent, false)
                 if (Build.VERSION.SDK_INT >= 31) {
-                    rv.setColorStateList(progress, "setProgressTintList", ColorStateList.valueOf(color(if (bar.tone == Tone.NORMAL) Tone.GREEN else bar.tone)))
-                    rv.setColorStateList(progress, "setProgressBackgroundTintList", ColorStateList.valueOf(0x33FFFFFF))
+                    rv.setColorStateList(progress, "setProgressTintList", ColorStateList.valueOf(if (bar.tone == Tone.NORMAL) 0xFF7FB2FF.toInt() else color(bar.tone)))
+                    rv.setColorStateList(progress, "setProgressBackgroundTintList", ColorStateList.valueOf(0x26FFFFFF))
                 }
             }
         }

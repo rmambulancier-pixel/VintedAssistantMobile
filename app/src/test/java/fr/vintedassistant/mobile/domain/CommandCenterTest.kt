@@ -18,11 +18,11 @@ class CommandCenterTest {
 
     @Test fun `colis en rouge seulement s'il y en a`() {
         val some = CommandCenter.etal(summary(2))
-        assertEquals("120,00 € • 95,00 € net", some.main)
-        assertEquals("2 colis à déposer", some.status)
+        assertEquals("Ventes du mois : 95,00 € net", some.main)
+        assertEquals("2 colis à déposer · CA 120,00 €", some.status)
         assertEquals(Tone.RED, some.tone)
         val none = CommandCenter.etal(summary(0))
-        assertEquals("Aucun colis à déposer", none.status)
+        assertEquals("Aucun colis à déposer · CA 120,00 €", none.status)
         assertEquals(Tone.GREEN, none.tone)
     }
 
@@ -87,7 +87,7 @@ class CommandCenterTest {
         fun at(net: Long) = CommandCenter.netProfit(NetMargin.compute(10_000, 10_000 - net - 1240, 0))
         // Chiffre d'affaires 100 € ; cotisations 12,40 € au taux normal ; coût ajusté pour viser le bénéfice voulu.
         assertEquals(Tone.GREEN, at(6_250)!!.second)
-        assertEquals("Bénéfice 62,5 %", at(6_250)!!.first)
+        assertEquals("Bénéfice net du mois 62,5 %", at(6_250)!!.first)
         assertEquals(Tone.ORANGE, at(6_200)!!.second)
         assertEquals(Tone.ORANGE, at(6_000)!!.second)
         assertEquals(Tone.RED, at(5_999)!!.second)
@@ -112,5 +112,10 @@ class CommandCenterTest {
         val none = CommandCenter.lines(null, Source(false), Source(true, null), Source(false)).first { it.app == App.MONEYPILOT }
         assertEquals(Tone.DIM, none.tone)
         assertEquals("", none.status)
+    }
+
+    @Test fun `barre courte`() {
+        assertEquals("Semaine 23h / 48h", CommandCenter.barText(CommandCenter.Bar("Semaine", "23h00 / 48h00", 48, Tone.NORMAL)))
+        assertEquals("Quat. 58h30 / 70h", CommandCenter.barText(CommandCenter.Bar("Quat.", "58h30 / 70h00", 83, Tone.NORMAL)))
     }
 }

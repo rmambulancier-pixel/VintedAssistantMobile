@@ -61,12 +61,21 @@ object CommandCenter {
         Reading(o.optString("principal"), o.optString("statut"), tone(o.optString("ton")), bars)
     }.getOrNull()
 
-    /** Ligne Étal : ventes et net du mois ; colis en rouge seulement s'il y en a, sinon « Aucun colis » en vert. */
+    /**
+     * Ligne Étal : « Ventes du mois : X net » ; dessous, les colis (rouge s'il y en a, sinon « Aucun colis à déposer »
+     * en vert), puis le chiffre d'affaires. Le widget ne colore que le premier segment.
+     */
     fun etal(s: WidgetSummary): Reading {
-        val main = "${s.revenue} • ${s.monthDetail.substringAfter(" • ", s.monthDetail)}"
-        return if (s.parcelsCount > 0) Reading(main, "${s.parcelsCount} colis à déposer", Tone.RED)
-        else Reading(main, "Aucun colis à déposer", Tone.GREEN)
+        val parts = s.monthDetail.split(" • ")
+        val net = parts.getOrNull(1)?.removeSuffix(" net")
+        val main = "Ventes du mois : " + (net?.let { "$it net" } ?: s.revenue)
+        val detail = "CA ${s.revenue}"
+        return if (s.parcelsCount > 0) Reading(main, "${s.parcelsCount} colis à déposer · $detail", Tone.RED)
+        else Reading(main, "Aucun colis à déposer · $detail", Tone.GREEN)
     }
+
+    /** Barre en clair et court : « Semaine 23h / 48h » (les « h00 » deviennent « h »). */
+    fun barText(b: Bar): String = "${b.label} ${b.value.replace(Regex("(\\d)h00"), "$1h")}".trim()
 
     /** Bénéfice net du mois (Coffre#25), avec la couleur de ses seuils ; null sans vente ce mois-ci. */
     fun netProfit(b: NetMargin.Breakdown): Pair<String, Tone>? {
@@ -77,7 +86,7 @@ object CommandCenter {
             NetMargin.Level.RED -> Tone.RED
             NetMargin.Level.NONE -> return null
         }
-        return "Bénéfice ${NetMargin.formatPercent(bp)}" to tone
+        return "Bénéfice net du mois ${NetMargin.formatPercent(bp)}" to tone
     }
 
     /**

@@ -1,71 +1,122 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Centre de commandement (Coffre#26) : quatre lignes au plus, une par application, sans défilement.
-     Fond Terre nuit, texte clair et contrasté pour rester lisible en plein jour. Barres fines sous une ligne si
-     l'application en publie (MesHeures). -->
+<!-- Centre de commandement : les applications essentielles du téléphone, une ligne chacune (icône, nom, titre,
+     détail), filets entre les lignes, pastille pour une alerte, barres à droite quand l'application en publie.
+     Le bloc reste groupé au centre si le widget est plus haut que nécessaire. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/cc_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg_terre_nuit"
+    android:background="@drawable/widget_bg_centre"
+    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:paddingStart="18dp"
-    android:paddingTop="10dp"
-    android:paddingEnd="18dp"
-    android:paddingBottom="10dp">
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
+
+    <LinearLayout
+        android:id="@+id/cc_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="18dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="Centre de commandement"
+            android:textColor="#FFFFFFFF"
+            android:textSize="15sp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/cc_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:textColor="#FFFFFFFF"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/cc_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:textColor="#A6FFFFFF"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/cc_row1"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="vertical">
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="14dp">
+
+        <ImageView
+            android:id="@+id/cc_icon1"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/widget_icon_tile"
+            android:padding="6dp"
+            android:scaleType="fitCenter" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
             <TextView
                 android:id="@+id/cc_label1"
-                android:layout_width="88dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:textColor="#FFE8C9A0"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/cc_main1"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="#FFFFFFFF"
-                android:textSize="14sp" />
+                android:textSize="17sp" />
 
             <TextView
                 android:id="@+id/cc_status1"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:maxWidth="170dp"
-                android:paddingStart="8dp"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:paddingTop="1dp"
+                android:textColor="#BFFFFFFF"
+                android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Barres fines (MesHeures : semaine sur 48 h, quatorzaine sur 70 h), masquées sans donnée. -->
         <LinearLayout
             android:id="@+id/cc_bars1"
-            android:layout_width="match_parent"
+            android:layout_width="118dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="88dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:layout_marginStart="10dp"
+            android:orientation="vertical"
             android:visibility="gone">
 
             <TextView
@@ -73,16 +124,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:paddingEnd="4dp"
-                android:textColor="#CCFFFFFF"
+                android:textColor="#D9FFFFFF"
                 android:textSize="11sp" />
 
             <ProgressBar
                 android:id="@+id/cc_bar1a"
                 style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="0dp"
-                android:layout_height="3dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginTop="3dp"
+                android:layout_marginBottom="5dp"
                 android:max="100" />
 
             <TextView
@@ -90,74 +141,109 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:paddingStart="10dp"
-                android:paddingEnd="4dp"
-                android:textColor="#CCFFFFFF"
+                android:textColor="#D9FFFFFF"
                 android:textSize="11sp" />
 
             <ProgressBar
                 android:id="@+id/cc_bar1b"
                 style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="0dp"
-                android:layout_height="3dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginTop="3dp"
+                android:layout_marginBottom="5dp"
                 android:max="100" />
+
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/cc_pill1"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/widget_pill"
+            android:maxLines="1"
+            android:paddingStart="14dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="10dp"
+            android:text="›"
+            android:textColor="#99FFFFFF"
+            android:textSize="24sp" />
     </LinearLayout>
+
+    <View
+        android:id="@+id/cc_div2"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#1AFFFFFF" />
 
     <LinearLayout
         android:id="@+id/cc_row2"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="vertical">
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="14dp">
+
+        <ImageView
+            android:id="@+id/cc_icon2"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/widget_icon_tile"
+            android:padding="6dp"
+            android:scaleType="fitCenter" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
             <TextView
                 android:id="@+id/cc_label2"
-                android:layout_width="88dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:textColor="#FFE8C9A0"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/cc_main2"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="#FFFFFFFF"
-                android:textSize="14sp" />
+                android:textSize="17sp" />
 
             <TextView
                 android:id="@+id/cc_status2"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:maxWidth="170dp"
-                android:paddingStart="8dp"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:paddingTop="1dp"
+                android:textColor="#BFFFFFFF"
+                android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Barres fines (MesHeures : semaine sur 48 h, quatorzaine sur 70 h), masquées sans donnée. -->
         <LinearLayout
             android:id="@+id/cc_bars2"
-            android:layout_width="match_parent"
+            android:layout_width="118dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="88dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:layout_marginStart="10dp"
+            android:orientation="vertical"
             android:visibility="gone">
 
             <TextView
@@ -165,16 +251,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:paddingEnd="4dp"
-                android:textColor="#CCFFFFFF"
+                android:textColor="#D9FFFFFF"
                 android:textSize="11sp" />
 
             <ProgressBar
                 android:id="@+id/cc_bar2a"
                 style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="0dp"
-                android:layout_height="3dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginTop="3dp"
+                android:layout_marginBottom="5dp"
                 android:max="100" />
 
             <TextView
@@ -182,74 +268,109 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:paddingStart="10dp"
-                android:paddingEnd="4dp"
-                android:textColor="#CCFFFFFF"
+                android:textColor="#D9FFFFFF"
                 android:textSize="11sp" />
 
             <ProgressBar
                 android:id="@+id/cc_bar2b"
                 style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="0dp"
-                android:layout_height="3dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginTop="3dp"
+                android:layout_marginBottom="5dp"
                 android:max="100" />
+
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/cc_pill2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/widget_pill"
+            android:maxLines="1"
+            android:paddingStart="14dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="10dp"
+            android:text="›"
+            android:textColor="#99FFFFFF"
+            android:textSize="24sp" />
     </LinearLayout>
+
+    <View
+        android:id="@+id/cc_div3"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#1AFFFFFF" />
 
     <LinearLayout
         android:id="@+id/cc_row3"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="vertical">
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="14dp">
+
+        <ImageView
+            android:id="@+id/cc_icon3"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/widget_icon_tile"
+            android:padding="6dp"
+            android:scaleType="fitCenter" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
             <TextView
                 android:id="@+id/cc_label3"
-                android:layout_width="88dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:textColor="#FFE8C9A0"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/cc_main3"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="#FFFFFFFF"
-                android:textSize="14sp" />
+                android:textSize="17sp" />
 
             <TextView
                 android:id="@+id/cc_status3"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:maxWidth="170dp"
-                android:paddingStart="8dp"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:paddingTop="1dp"
+                android:textColor="#BFFFFFFF"
+                android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Barres fines (MesHeures : semaine sur 48 h, quatorzaine sur 70 h), masquées sans donnée. -->
         <LinearLayout
             android:id="@+id/cc_bars3"
-            android:layout_width="match_parent"
+            android:layout_width="118dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="88dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:layout_marginStart="10dp"
+            android:orientation="vertical"
             android:visibility="gone">
 
             <TextView
@@ -257,16 +378,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:paddingEnd="4dp"
-                android:textColor="#CCFFFFFF"
+                android:textColor="#D9FFFFFF"
                 android:textSize="11sp" />
 
             <ProgressBar
                 android:id="@+id/cc_bar3a"
                 style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="0dp"
-                android:layout_height="3dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginTop="3dp"
+                android:layout_marginBottom="5dp"
                 android:max="100" />
 
             <TextView
@@ -274,74 +395,109 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:paddingStart="10dp"
-                android:paddingEnd="4dp"
-                android:textColor="#CCFFFFFF"
+                android:textColor="#D9FFFFFF"
                 android:textSize="11sp" />
 
             <ProgressBar
                 android:id="@+id/cc_bar3b"
                 style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="0dp"
-                android:layout_height="3dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginTop="3dp"
+                android:layout_marginBottom="5dp"
                 android:max="100" />
+
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/cc_pill3"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/widget_pill"
+            android:maxLines="1"
+            android:paddingStart="14dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="10dp"
+            android:text="›"
+            android:textColor="#99FFFFFF"
+            android:textSize="24sp" />
     </LinearLayout>
+
+    <View
+        android:id="@+id/cc_div4"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#1AFFFFFF" />
 
     <LinearLayout
         android:id="@+id/cc_row4"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="vertical">
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="14dp">
+
+        <ImageView
+            android:id="@+id/cc_icon4"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/widget_icon_tile"
+            android:padding="6dp"
+            android:scaleType="fitCenter" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
             <TextView
                 android:id="@+id/cc_label4"
-                android:layout_width="88dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:textColor="#FFE8C9A0"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/cc_main4"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="#FFFFFFFF"
-                android:textSize="14sp" />
+                android:textSize="17sp" />
 
             <TextView
                 android:id="@+id/cc_status4"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:maxWidth="170dp"
-                android:paddingStart="8dp"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:paddingTop="1dp"
+                android:textColor="#BFFFFFFF"
+                android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Barres fines (MesHeures : semaine sur 48 h, quatorzaine sur 70 h), masquées sans donnée. -->
         <LinearLayout
             android:id="@+id/cc_bars4"
-            android:layout_width="match_parent"
+            android:layout_width="118dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="88dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:layout_marginStart="10dp"
+            android:orientation="vertical"
             android:visibility="gone">
 
             <TextView
@@ -349,16 +505,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:paddingEnd="4dp"
-                android:textColor="#CCFFFFFF"
+                android:textColor="#D9FFFFFF"
                 android:textSize="11sp" />
 
             <ProgressBar
                 android:id="@+id/cc_bar4a"
                 style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="0dp"
-                android:layout_height="3dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginTop="3dp"
+                android:layout_marginBottom="5dp"
                 android:max="100" />
 
             <TextView
@@ -366,18 +522,41 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:paddingStart="10dp"
-                android:paddingEnd="4dp"
-                android:textColor="#CCFFFFFF"
+                android:textColor="#D9FFFFFF"
                 android:textSize="11sp" />
 
             <ProgressBar
                 android:id="@+id/cc_bar4b"
                 style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="0dp"
-                android:layout_height="3dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginTop="3dp"
+                android:layout_marginBottom="5dp"
                 android:max="100" />
+
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/cc_pill4"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/widget_pill"
+            android:maxLines="1"
+            android:paddingStart="14dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="10dp"
+            android:text="›"
+            android:textColor="#99FFFFFF"
+            android:textSize="24sp" />
     </LinearLayout>
+
 </LinearLayout>
