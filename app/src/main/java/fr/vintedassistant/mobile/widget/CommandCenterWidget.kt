@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.widget
 
+import android.util.SizeF
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -141,45 +142,55 @@ class CommandCenterWidget : AppWidgetProvider() {
                 coffre = source(context, App.COFFRE),
                 profit = profit,
             )
-            val rv = RemoteViews(context.packageName, R.layout.widget_command_center)
-            val today = java.time.LocalDate.now()
-            // En-tête sur une ligne : date et nombre d'applis, pour laisser la hauteur aux lignes.
-            rv.setTextViewText(R.id.cc_date, DATE.format(today).replaceFirstChar { it.uppercase() } + " · ${lines.size} applis")
-            launchIntent(context, App.ETAL)?.let { intent ->
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-                rv.setOnClickPendingIntent(R.id.cc_header, PendingIntent.getActivity(context, 7299, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            }
-            ROWS.indices.forEach { i ->
-                val line = lines.getOrNull(i)
-                rv.setViewVisibility(ROWS[i], if (line == null) View.GONE else View.VISIBLE)
-                if (i > 0) rv.setViewVisibility(DIVS[i], if (line == null) View.GONE else View.VISIBLE)
-                if (line == null) return@forEach
-                val tint = appColor(line.app)
-                rv.setTextViewText(LABELS[i], line.app.label)
-                rv.setTextColor(LABELS[i], tint)
-                appIcon(context, line.app)?.let { rv.setImageViewBitmap(ICONS[i], it) }
-                // Fonds fixes (setBackgroundResource est accepté par les widgets ; une teinte de fond ne l'est pas partout).
-                rv.setInt(ICONS[i], "setBackgroundResource", tile(line.app))
-                rv.setTextViewText(MAINS[i], line.main)
-                rv.setTextColor(MAINS[i], if (line.tone == Tone.DIM) 0x99FFFFFF.toInt() else 0xFFFFFFFF.toInt())
-                val asPill = pill(line)
-                rv.setViewVisibility(PILLS[i], if (asPill) View.VISIBLE else View.GONE)
-                if (asPill) {
-                    rv.setTextViewText(PILLS[i], line.status)
-                    rv.setTextColor(PILLS[i], color(line.tone))
-                    rv.setInt(PILLS[i], "setBackgroundResource", if (line.tone == Tone.RED) R.drawable.widget_pill_red else R.drawable.widget_pill_orange)
-                }
-                val status = if (asPill) "" else line.status
-                rv.setTextViewText(STATUSES[i], detail(status, line.tone))
-                rv.setViewVisibility(STATUSES[i], if (status.isBlank()) View.GONE else View.VISIBLE)
-                bars(rv, i, line.bars)
-                launchIntent(context, line.app)?.let { intent ->
+            // Deux présentations : complète (nom de chaque appli en couleur) et resserrée sans les noms, l'icône suffisant
+            // à reconnaître l'appli. Android prend la plus grande qui tient dans la taille réelle du widget.
+            fun build(names: Boolean): RemoteViews {
+                val rv = RemoteViews(context.packageName, R.layout.widget_command_center)
+                val today = java.time.LocalDate.now()
+                // En-tête sur une ligne : date et nombre d'applis, pour laisser la hauteur aux lignes.
+                rv.setTextViewText(R.id.cc_date, DATE.format(today).replaceFirstChar { it.uppercase() } + " · ${lines.size} applis")
+                launchIntent(context, App.ETAL)?.let { intent ->
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-                    rv.setOnClickPendingIntent(ROWS[i], PendingIntent.getActivity(
-                        context, 7200 + line.app.ordinal, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                    ))
+                    rv.setOnClickPendingIntent(R.id.cc_header, PendingIntent.getActivity(context, 7299, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 }
+                ROWS.indices.forEach { i ->
+                    val line = lines.getOrNull(i)
+                    rv.setViewVisibility(ROWS[i], if (line == null) View.GONE else View.VISIBLE)
+                    if (i > 0) rv.setViewVisibility(DIVS[i], if (line == null) View.GONE else View.VISIBLE)
+                    if (line == null) return@forEach
+                    val tint = appColor(line.app)
+                    rv.setTextViewText(LABELS[i], line.app.label)
+                    rv.setTextColor(LABELS[i], tint)
+                    appIcon(context, line.app)?.let { rv.setImageViewBitmap(ICONS[i], it) }
+                    // Fonds fixes (setBackgroundResource est accepté par les widgets ; une teinte de fond ne l'est pas partout).
+                    rv.setInt(ICONS[i], "setBackgroundResource", tile(line.app))
+                    rv.setTextViewText(MAINS[i], line.main)
+                    rv.setTextColor(MAINS[i], if (line.tone == Tone.DIM) 0x99FFFFFF.toInt() else 0xFFFFFFFF.toInt())
+                    val asPill = pill(line)
+                    rv.setViewVisibility(PILLS[i], if (asPill) View.VISIBLE else View.GONE)
+                    if (asPill) {
+                        rv.setTextViewText(PILLS[i], line.status)
+                        rv.setTextColor(PILLS[i], color(line.tone))
+                        rv.setInt(PILLS[i], "setBackgroundResource", if (line.tone == Tone.RED) R.drawable.widget_pill_red else R.drawable.widget_pill_orange)
+                    }
+                    val status = if (asPill) "" else line.status
+                    rv.setTextViewText(STATUSES[i], detail(status, line.tone))
+                    rv.setViewVisibility(STATUSES[i], if (status.isBlank()) View.GONE else View.VISIBLE)
+                    bars(rv, i, line.bars)
+                    launchIntent(context, line.app)?.let { intent ->
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                        rv.setOnClickPendingIntent(ROWS[i], PendingIntent.getActivity(
+                            context, 7200 + line.app.ordinal, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                        ))
+                    }
+                }
+                LABELS.forEach { rv.setViewVisibility(it, if (names) View.VISIBLE else View.GONE) }
+                return rv
             }
+            val full = build(names = true)
+            val rv = if (Build.VERSION.SDK_INT >= 31) {
+                RemoteViews(mapOf(SizeF(250f, 180f) to build(names = false), SizeF(250f, 330f) to full))
+            } else full
             ids.forEach { manager.updateAppWidget(it, rv) }
         }
 

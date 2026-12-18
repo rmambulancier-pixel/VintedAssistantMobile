@@ -309,7 +309,7 @@ class ScreensTest {
         f<android.widget.TextView>("cc_date").text = "Ven. 18 déc. · 4 applis"
         f<android.widget.TextView>("cc_count").text = "4 applis"
         val lines = listOf(
-            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.MESHEURES, "En service depuis 9h00, fin prévue 19h00", "", fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL,
+            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.MESHEURES, "Travail · 9h30 → 18h30", "Demain · Travail", fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL,
                 listOf(fr.vintedassistant.mobile.domain.CommandCenter.Bar("Semaine", "23h00 / 48h00", 48, fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL), fr.vintedassistant.mobile.domain.CommandCenter.Bar("Quatorzaine", "58h00 / 70h00", 83, fr.vintedassistant.mobile.domain.CommandCenter.Tone.ORANGE))),
             fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.ETAL, "Ventes du mois : 112,40 € net", "Aucun colis à déposer · CA 145,65 €", fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN),
             fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.MONEYPILOT, "18 €/j sûr · 295 € dispo", "Bénéfice net du mois 64,6 %", fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN),
@@ -317,7 +317,8 @@ class ScreensTest {
         )
         lines.forEachIndexed { k, line ->
             val n = k + 1
-            f<android.widget.TextView>("cc_label$n").apply { text = line.app.label; setTextColor(W.appColor(line.app)) }
+            // Présentation resserrée (5 × 3) : sans les noms des applis.
+            f<android.widget.TextView>("cc_label$n").apply { text = line.app.label; setTextColor(W.appColor(line.app)); visibility = android.view.View.GONE }
             f<android.widget.ImageView>("cc_icon$n").apply {
                 setImageResource(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
                 imageTintList = android.content.res.ColorStateList.valueOf(W.appColor(line.app))
