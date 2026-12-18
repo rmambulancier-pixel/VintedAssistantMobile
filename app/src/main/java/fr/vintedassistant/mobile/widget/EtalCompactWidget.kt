@@ -11,7 +11,8 @@ import android.content.Intent
 import android.widget.RemoteViews
 import fr.vintedassistant.mobile.MainActivity
 import fr.vintedassistant.mobile.R
-import fr.vintedassistant.mobile.domain.CommandCenter
+import fr.vintedassistant.mobile.domain.EtalLine
+import fr.vintedassistant.mobile.domain.EtalLine.Tone
 import fr.vintedassistant.mobile.reminders.RepublishReminder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,7 @@ import kotlinx.coroutines.launch
 /**
  * Étal compact 4 × 1 (Coffre#26), pour les pages 2 à 4 : la ligne Étal du centre de commandement seule. Ventes et net
  * du mois ; colis à déposer en rouge s'il y en a, sinon « Aucun colis à déposer » en vert. Toucher ouvre Étal.
- * Présentation d'une ligne du centre de commandement (1.72.0).
+ * Présentation d'une ligne de l'ancien centre de commandement (1.72.0).
  */
 class EtalCompactWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -32,9 +33,34 @@ class EtalCompactWidget : AppWidgetProvider() {
     }
 
     companion object {
-        internal fun dotFor(tone: CommandCenter.Tone): Int = when (tone) {
-            CommandCenter.Tone.RED -> R.drawable.widget_dot_red
-            CommandCenter.Tone.ORANGE -> R.drawable.widget_dot_orange
+        internal fun color(tone: Tone): Int = when (tone) {
+            Tone.GREEN -> 0xFF7DD69B.toInt()
+            Tone.ORANGE -> 0xFFF5B54A.toInt()
+            Tone.RED -> 0xFFF2647A.toInt()
+            Tone.DIM -> 0x99FFFFFF.toInt()
+            Tone.NORMAL -> 0xFFFFFFFF.toInt()
+        }
+
+        /** Détail : premier segment (avant « · ») à la couleur du statut, la suite en gris clair. */
+        internal fun detail(status: String, tone: Tone): CharSequence {
+            val cut = status.indexOf(" · ").takeIf { it > 0 } ?: status.length
+            val out = android.text.SpannableString(status)
+            if (tone != Tone.NORMAL) out.setSpan(android.text.style.ForegroundColorSpan(color(tone)), 0, cut, 0)
+            return out
+        }
+
+        /** Icône d'Étal dessinée en image (une icône adaptative passe mal dans un widget). */
+        private fun appIcon(context: Context): android.graphics.Bitmap? = runCatching {
+            val d = context.packageManager.getApplicationIcon(context.packageName)
+            val size = (36 * context.resources.displayMetrics.density).toInt().coerceAtLeast(48)
+            android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                d.setBounds(0, 0, size, size); d.draw(android.graphics.Canvas(b))
+            }
+        }.getOrNull()
+
+        internal fun dotFor(tone: Tone): Int = when (tone) {
+            Tone.RED -> R.drawable.widget_dot_red
+            Tone.ORANGE -> R.drawable.widget_dot_orange
             else -> R.drawable.widget_dot_green
         }
 
@@ -49,7 +75,7 @@ class EtalCompactWidget : AppWidgetProvider() {
 
         private suspend fun render(context: Context, manager: AppWidgetManager, ids: IntArray) {
             val s = try { SalesWidget.summary(context) } catch (e: Exception) { return }
-            val icon = CommandCenterWidget.appIcon(context, CommandCenter.App.ETAL)
+            val icon = appIcon(context)
             val pending = run {
                 val intent = Intent(context, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -57,17 +83,17 @@ class EtalCompactWidget : AppWidgetProvider() {
                 PendingIntent.getActivity(context, if (s.parcelsCount > 0) 7301 else 7300, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             }
             // Une rangée : la ligne Étal du centre de commandement.
-            val r = CommandCenter.etalCompact(s)
+            val r = EtalLine.etalCompact(s)
             val line = RemoteViews(context.packageName, R.layout.widget_etal_compact)
             icon?.let { line.setImageViewBitmap(R.id.ec_icon, it) }
             line.setTextViewText(R.id.ec_main, r.main)
-            line.setTextViewText(R.id.ec_status, CommandCenterWidget.detail(r.status, r.tone))
+            line.setTextViewText(R.id.ec_status, detail(r.status, r.tone))
             line.setOnClickPendingIntent(R.id.ec_root, pending)
             // Deux rangées et plus : « Étal · À suivre ».
-            val (a, b) = CommandCenter.followUp(s)
+            val (a, b) = EtalLine.followUp(s)
             val card = RemoteViews(context.packageName, R.layout.widget_etal_suivi)
             icon?.let { card.setImageViewBitmap(R.id.es_icon, it) }
-            fun fill(t: CommandCenter.FollowTile, count: Int, unit: Int, label: Int, dot: Int) {
+            fun fill(t: EtalLine.FollowTile, count: Int, unit: Int, label: Int, dot: Int) {
                 card.setTextViewText(count, t.count)
                 card.setTextViewText(unit, t.unit)
                 card.setTextViewText(label, t.label)
