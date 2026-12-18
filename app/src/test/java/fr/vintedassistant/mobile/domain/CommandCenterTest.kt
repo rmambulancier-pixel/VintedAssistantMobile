@@ -120,4 +120,33 @@ class CommandCenterTest {
         assertEquals("Semaine 23h / 48h", CommandCenter.barText(CommandCenter.Bar("Semaine", "23h00 / 48h00", 48, Tone.NORMAL)))
         assertEquals("Quat. 58h30 / 70h", CommandCenter.barText(CommandCenter.Bar("Quat.", "58h30 / 70h00", 83, Tone.NORMAL)))
     }
+
+    @Test fun `etal compact, titre court`() {
+        val some = CommandCenter.etalCompact(summary(0))
+        assertEquals("Net du mois : 95,00 €", some.main)
+        assertEquals("Aucun colis à déposer · CA 120,00 €", some.status)
+    }
+
+    @Test fun `a suivre, colis et pieces, pastilles`() {
+        val (a0, b0) = CommandCenter.followUp(summary(0))
+        assertEquals("0" to Tone.GREEN, a0.count to a0.tone)
+        assertEquals("✓", a0.glyph)
+        assertEquals("0" to Tone.GREEN, b0.count to b0.tone)
+        val (a2, b2) = CommandCenter.followUp(summary(2).copy(toListCount = 5))
+        assertEquals("2", a2.count)
+        assertTrue(a2.tone == Tone.ORANGE || a2.tone == Tone.RED)
+        assertEquals("!", a2.glyph)
+        assertEquals("5" to "pièces", b2.count to b2.unit)
+        assertEquals(Tone.ORANGE, b2.tone)
+    }
+
+    @Test fun `derniere vente, anciennete`() {
+        val zone = java.time.ZoneId.of("Europe/Paris")
+        val today = java.time.LocalDate.of(2026, 12, 18)
+        fun at(day: java.time.LocalDate) = Sale(1, 1, "Bague", "", 4_200, 0, 0, day.atTime(15, 0).atZone(zone).toInstant().toEpochMilli(), null)
+        assertTrue(WidgetSummary.lastSaleText(at(today), today, zone).endsWith("· aujourd'hui"))
+        assertTrue(WidgetSummary.lastSaleText(at(today.minusDays(1)), today, zone).endsWith("· hier"))
+        assertTrue(WidgetSummary.lastSaleText(at(today.minusDays(2)), today, zone).let { it.startsWith("Dernière vente : 42") && it.endsWith("· il y a 2 j") })
+        assertEquals("", WidgetSummary.lastSaleText(null, today, zone))
+    }
 }

@@ -74,7 +74,30 @@ object CommandCenter {
         else Reading(main, "Aucun colis à déposer · $detail", Tone.GREEN)
     }
 
-    /** Barre en clair et court : « Semaine 23h / 48h » (les « h00 » deviennent « h »). */
+    /** Une case du widget « Étal · À suivre » : nombre, unité, libellé, pastille (✓ vert, ! orange ou rouge). */
+    data class FollowTile(val count: String, val unit: String, val label: String, val tone: Tone, val glyph: String)
+
+    /** « Étal · À suivre » : colis à déposer et pièces à mettre en vente ; rien d'inventé (pas de messages). */
+    fun followUp(s: WidgetSummary): Pair<FollowTile, FollowTile> {
+        val parcels = when {
+            s.parcelsCount == 0 -> FollowTile("0", "colis", "à déposer", Tone.GREEN, "✓")
+            s.parcelsUrgent -> FollowTile("${s.parcelsCount}", "colis", "à déposer, urgent", Tone.RED, "!")
+            else -> FollowTile("${s.parcelsCount}", "colis", "à déposer", Tone.ORANGE, "!")
+        }
+        val unit = if (s.toListCount > 1) "pièces" else "pièce"
+        val pieces = if (s.toListCount == 0) FollowTile("0", unit, "à mettre en vente", Tone.GREEN, "✓")
+            else FollowTile("${s.toListCount}", unit, "à mettre en vente", Tone.ORANGE, "!")
+        return parcels to pieces
+    }
+
+    /** Étal compact (4 × 1) : titre court « Net du mois : X » pour tenir sur une ligne ; même détail que le centre. */
+    fun etalCompact(s: WidgetSummary): Reading {
+        val r = etal(s)
+        val net = s.monthDetail.split(" • ").getOrNull(1)?.removeSuffix(" net")
+        return r.copy(main = net?.let { "Net du mois : $it" } ?: "Ventes du mois : ${s.revenue}")
+    }
+
+        /** Barre en clair et court : « Semaine 23h / 48h » (les « h00 » deviennent « h »). */
     fun barText(b: Bar): String = "${b.label} ${b.value.replace(Regex("(\\d)h00"), "$1h")}".trim()
 
     /** Bénéfice net du mois (Coffre#25), avec la couleur de ses seuils ; null sans vente ce mois-ci. */

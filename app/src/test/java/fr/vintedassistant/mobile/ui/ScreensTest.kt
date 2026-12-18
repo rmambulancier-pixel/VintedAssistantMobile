@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
@@ -239,6 +240,62 @@ class ScreensTest {
                 androidx.compose.ui.viewinterop.AndroidView(
                     factory = { ctx -> commandCenterPreview(ctx) },
                     modifier = Modifier.fillMaxWidth().height(314.dp),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun etalCompact() {
+        val data = load()
+        shot("etal-compact", data = data, heightDp = 130) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().height(130.dp).background(androidx.compose.ui.graphics.Color(0xFF0A1424)).padding(16.dp),
+            ) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { ctx ->
+                        android.view.LayoutInflater.from(ctx).inflate(fr.vintedassistant.mobile.R.layout.widget_etal_compact, null).also { v ->
+                            val id = fr.vintedassistant.mobile.R.id::class.java
+                            fun <T : android.view.View> f(name: String): T = v.findViewById(id.getField(name).getInt(null))
+                            f<android.widget.ImageView>("ec_icon").setImageResource(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
+                            f<android.widget.TextView>("ec_main").text = "Net du mois : 112,09 €"
+                            f<android.widget.TextView>("ec_status").text = fr.vintedassistant.mobile.widget.CommandCenterWidget.detail(
+                                "Aucun colis à déposer · CA 145,65 €", fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN)
+                        }
+                    },
+                    modifier = Modifier.width(330.dp).height(96.dp),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun etalSuivi() {
+        val data = load()
+        shot("etal-suivi", data = data, heightDp = 220) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().height(220.dp).background(androidx.compose.ui.graphics.Color(0xFF0A1424)).padding(16.dp),
+            ) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { ctx ->
+                        android.view.LayoutInflater.from(ctx).inflate(fr.vintedassistant.mobile.R.layout.widget_etal_suivi, null).also { v ->
+                            val id = fr.vintedassistant.mobile.R.id::class.java
+                            fun <T : android.view.View> f(name: String): T = v.findViewById(id.getField(name).getInt(null))
+                            f<android.widget.ImageView>("es_icon").setImageResource(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
+                            val CCW = fr.vintedassistant.mobile.widget.EtalCompactWidget
+                            listOf(
+                                listOf("a", "0", "colis", "à déposer", "✓") to fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN,
+                                listOf("b", "5", "pièces", "à mettre en vente", "!") to fr.vintedassistant.mobile.domain.CommandCenter.Tone.ORANGE,
+                            ).forEach { (t, tone) ->
+                                f<android.widget.TextView>("es_${t[0]}_count").text = t[1]
+                                f<android.widget.TextView>("es_${t[0]}_unit").text = t[2]
+                                f<android.widget.TextView>("es_${t[0]}_label").text = t[3]
+                                f<android.widget.TextView>("es_${t[0]}_dot").apply { text = t[4]; setBackgroundResource(CCW.dotFor(tone)) }
+                            }
+                            f<android.widget.TextView>("es_footer").text = "Dernière vente : 12,00 € · il y a 2 j"
+                        }
+                    },
+                    modifier = Modifier.width(340.dp).height(180.dp),
                 )
             }
         }

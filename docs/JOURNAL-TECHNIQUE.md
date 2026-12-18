@@ -1552,3 +1552,11 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - Valeurs de départ : lues au moment de la compilation dans `local.properties` (`etal.net.floorBp`, `etal.net.targetBp`, `etal.net.taxFreeCents`), fichier non versionné ; enregistrées sur le téléphone au premier lancement. Une APK compilée sans ce fichier part de 0 : seuils non réglés, ni couleur ni alerte, jusqu'à saisie.
 - Les taux publics (cotisations 12,4 %, ACRE 9,3 %, abattement 71 %) restent dans le code : ce sont des taux légaux, pas des données personnelles.
 - Tests réécrits avec des seuils d'exemple (55 % et 57 %) et des pièces inventées. Limite : les anciennes valeurs restent dans l'historique Git des versions précédentes ; les retirer demanderait de réécrire l'historique (push forcé), non fait.
+
+## 1.72.0 (18 déc 2026) · Widget « Étal · À suivre »
+
+- Constaté (capture de Mickaël) : le widget Étal compact 4 × 1 coupait ses deux textes (« Ventes du mois : 112,09 … », « Aucun colis à dépose… »).
+- Nouveau widget d'après la maquette de Mickaël, 4 × 2 par défaut : en-tête « Étal · À suivre » avec l'icône, deux cases (colis à déposer ; pièces à mettre en vente) avec un grand nombre et une pastille (✓ vert, ! orange, ! rouge si un colis est urgent), dernière vente en bas (prix et ancienneté).
+- « En attente de réponse » de la maquette remplacé par les pièces à mettre en vente : Étal ne lit pas les messages des plateformes.
+- Sur une seule rangée (4 × 1), le widget prend la ligne Étal du centre de commandement : « Net du mois : X », puis colis et chiffre d'affaires. Android choisit selon la taille réelle (12 et plus).
+- Tests : unitaires verts, captures des deux tailles.

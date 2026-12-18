@@ -91,7 +91,7 @@ class CommandCenterWidget : AppWidgetProvider() {
         }
 
         /** Icône de l'application, dessinée en image (une icône adaptative passe mal dans un widget). */
-        private fun icon(context: Context, app: App): android.graphics.Bitmap? = runCatching {
+        internal fun appIcon(context: Context, app: App): android.graphics.Bitmap? = runCatching {
             val pkg = if (app == App.ETAL) context.packageName else app.pkg
             val d = context.packageManager.getApplicationIcon(pkg)
             val size = (36 * context.resources.displayMetrics.density).toInt().coerceAtLeast(48)
@@ -157,7 +157,7 @@ class CommandCenterWidget : AppWidgetProvider() {
                 val tint = appColor(line.app)
                 rv.setTextViewText(LABELS[i], line.app.label)
                 rv.setTextColor(LABELS[i], tint)
-                icon(context, line.app)?.let { rv.setImageViewBitmap(ICONS[i], it) }
+                appIcon(context, line.app)?.let { rv.setImageViewBitmap(ICONS[i], it) }
                 // Fonds fixes (setBackgroundResource est accepté par les widgets ; une teinte de fond ne l'est pas partout).
                 rv.setInt(ICONS[i], "setBackgroundResource", tile(line.app))
                 rv.setTextViewText(MAINS[i], line.main)
