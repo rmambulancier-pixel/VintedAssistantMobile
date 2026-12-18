@@ -309,7 +309,7 @@ class ScreensTest {
         f<android.widget.TextView>("cc_date").text = "Ven. 18 déc. · 4 applis"
         f<android.widget.TextView>("cc_count").text = "4 applis"
         val lines = listOf(
-            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.MESHEURES, "Service du jour : 7h00 – 19h00", "Prochain service : sam. 20 déc. · 7h00 – 19h00", fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL,
+            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.MESHEURES, "En service depuis 9h00, fin prévue 19h00", "", fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL,
                 listOf(fr.vintedassistant.mobile.domain.CommandCenter.Bar("Semaine", "23h00 / 48h00", 48, fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL), fr.vintedassistant.mobile.domain.CommandCenter.Bar("Quatorzaine", "58h00 / 70h00", 83, fr.vintedassistant.mobile.domain.CommandCenter.Tone.ORANGE))),
             fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.ETAL, "Ventes du mois : 112,40 € net", "Aucun colis à déposer · CA 145,65 €", fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN),
             fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.MONEYPILOT, "18 €/j sûr · 295 € dispo", "Bénéfice net du mois 64,6 %", fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN),

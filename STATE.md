@@ -1,7 +1,7 @@
 # STATE
 
 ## État actuel
-- Version 1.72.0 (versionCode 156) sur la branche `feat/widget-centre` (pull request, non fusionnée) ; `dev/reprise` en 1.68.0.
+- Version 1.72.1 (versionCode 157) sur la branche `feat/widget-centre` (pull request, non fusionnée) ; `dev/reprise` en 1.68.0.
 - Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 

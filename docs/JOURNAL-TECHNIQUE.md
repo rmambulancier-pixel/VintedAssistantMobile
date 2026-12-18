@@ -1560,3 +1560,7 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - « En attente de réponse » de la maquette remplacé par les pièces à mettre en vente : Étal ne lit pas les messages des plateformes.
 - Sur une seule rangée (4 × 1), le widget prend la ligne Étal du centre de commandement : « Net du mois : X », puis colis et chiffre d'affaires. Android choisit selon la taille réelle (12 et plus).
 - Tests : unitaires verts, captures des deux tailles.
+
+## 1.72.1 (18 déc 2026) · Centre de commandement : titre MesHeures sur deux lignes
+
+- Constaté (capture de Mickaël) : « En service depuis 9… » coupé, les barres occupant la droite de la ligne. Le titre d'une ligne peut maintenant passer sur deux lignes ; la hauteur de la ligne MesHeures ne change pas (les deux barres sont déjà sur deux lignes).
