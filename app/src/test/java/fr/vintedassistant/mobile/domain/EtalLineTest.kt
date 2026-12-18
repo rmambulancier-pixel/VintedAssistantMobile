@@ -74,4 +74,9 @@ class EtalLineTest {
         assertTrue(WidgetSummary.lastSaleText(at(today.minusDays(2)), today, zone).endsWith("· il y a 2 j"))
         assertEquals("", WidgetSummary.lastSaleText(null, today, zone))
     }
+
+    @Test fun `empreinte de Centre bien formee`() {
+        val c = fr.vintedassistant.mobile.exchange.CentreExchange.CENTRE_CERT_SHA256
+        assertTrue(Regex("[0-9A-F]{64}").matches(c))
+    }
 }

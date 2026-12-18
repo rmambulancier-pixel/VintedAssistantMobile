@@ -25,9 +25,9 @@ pour parler avec Centre : publier sa propre ligne et prévenir Centre quand elle
 
 ## Qui peut lire
 
-Réservé au paquet `fr.centre.app`. Dès que Centre a sa clé de signature, renseigner son empreinte SHA-256 dans
-`CentreExchange.CENTRE_CERT_SHA256` : Étal vérifiera alors aussi le certificat. Une lecture refusée est notée
-(Réglages › Diagnostic › Centre).
+Réservé au paquet `fr.centre.app` signé par le certificat de Centre, empreinte SHA-256
+`C67076FD165E1AE765CA0247A96CB2677C80CC564584C7105E153B48F1CADF49` (`CentreExchange.CENTRE_CERT_SHA256`, 1.74.1).
+Tout autre appelant, ou Centre signé par une autre clé, est refusé ; le refus est noté (Réglages › Diagnostic › Centre).
 
 ## Prévenir Centre
 

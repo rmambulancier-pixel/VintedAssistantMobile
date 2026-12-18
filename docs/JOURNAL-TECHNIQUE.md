@@ -1584,3 +1584,8 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - `domain/CommandCenter.kt` devient `domain/EtalLine.kt` (ligne Étal, « À suivre », compact, bénéfice, document publié). Widgets « Étal » et « Étal · À suivre » inchangés.
 - Effet sur le téléphone : à l'installation, le widget « Centre de commandement » posé sur l'écran d'accueil disparaît. Installer cette version quand Centre est prêt.
 - Tests : 395, 0 échec.
+
+## 1.74.1 (18 déc 2026) · Ligne d'Étal réservée à Centre signé par sa clé
+
+- Empreinte du certificat de Centre communiquée par Mickaël : `C67076FD165E1AE765CA0247A96CB2677C80CC564584C7105E153B48F1CADF49`, renseignée dans `CentreExchange.CENTRE_CERT_SHA256`. La ligne d'Étal n'est plus lisible que par `fr.centre.app` signé par cette clé (vérification `hasSigningCertificate`, SHA-256) ; tout autre appelant est refusé et noté au diagnostic.
+- À installer seulement après validation du widget de Centre : cette version retire l'ancien widget d'Étal (comme 1.74.0).

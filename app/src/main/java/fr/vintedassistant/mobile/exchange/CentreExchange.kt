@@ -24,19 +24,16 @@ import java.time.ZoneId
  * Échange avec l'application Centre (centre de commandement des applications du téléphone), local et en lecture seule.
  * Contrat : docs/publication-centre.md.
  *
- * - Étal publie sa ligne : content://fr.vintedassistant.mobile.resume/ligne, réservée à Centre (paquet vérifié, et
- *   certificat dès que son empreinte est renseignée ci-dessous).
+ * - Étal publie sa ligne : content://fr.vintedassistant.mobile.resume/ligne, réservée à Centre (paquet et certificat
+ *   vérifiés).
  * - Étal prévient Centre quand sa ligne change : diffusion explicite [CENTRE_ACTION] adressée au seul paquet Centre.
  */
 object CentreExchange {
     const val AUTHORITY = "fr.vintedassistant.mobile.resume"
     const val CENTRE_PACKAGE = "fr.centre.app"
     const val CENTRE_ACTION = "fr.centre.app.action.REFRESH"
-    /**
-     * Empreinte SHA-256 du certificat de signature de Centre, à renseigner dès que Centre a sa clé (64 caractères
-     * hexadécimaux). Vide : seul le nom de paquet est vérifié.
-     */
-    const val CENTRE_CERT_SHA256 = ""
+    /** Empreinte SHA-256 du certificat de signature de Centre (communiquée le 18 déc. 2026) : paquet et certificat vérifiés. */
+    const val CENTRE_CERT_SHA256 = "C67076FD165E1AE765CA0247A96CB2677C80CC564584C7105E153B48F1CADF49"
 
     private const val PREFS = "centre_publication"
 
