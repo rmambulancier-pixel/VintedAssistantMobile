@@ -257,14 +257,14 @@ class ScreensTest {
             f<android.widget.ImageView>("cc_icon$n").apply {
                 setImageResource(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
                 imageTintList = android.content.res.ColorStateList.valueOf(W.appColor(line.app))
-                backgroundTintList = android.content.res.ColorStateList.valueOf((W.appColor(line.app) and 0x00FFFFFF) or 0x33000000)
+                setBackgroundResource(listOf(fr.vintedassistant.mobile.R.drawable.widget_tile_mesheures, fr.vintedassistant.mobile.R.drawable.widget_tile_etal,
+                    fr.vintedassistant.mobile.R.drawable.widget_tile_moneypilot, fr.vintedassistant.mobile.R.drawable.widget_tile_coffre)[line.app.ordinal])
             }
             f<android.widget.TextView>("cc_main$n").text = line.main
             val pill = W.pill(line)
             f<android.widget.TextView>("cc_pill$n").apply {
                 visibility = if (pill) android.view.View.VISIBLE else android.view.View.GONE
                 text = line.status; setTextColor(W.color(line.tone))
-                backgroundTintList = android.content.res.ColorStateList.valueOf((W.color(line.tone) and 0x00FFFFFF) or 0x2E000000)
             }
             f<android.widget.TextView>("cc_status$n").apply {
                 text = W.detail(if (pill) "" else line.status, line.tone)

@@ -72,7 +72,7 @@
             android:id="@+id/cc_icon1"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@drawable/widget_icon_tile"
+            android:background="@drawable/widget_tile_etal"
             android:padding="6dp"
             android:scaleType="fitCenter" />
 
@@ -160,7 +160,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
-            android:background="@drawable/widget_pill"
+            android:background="@drawable/widget_pill_orange"
             android:maxLines="1"
             android:paddingStart="14dp"
             android:paddingTop="6dp"
@@ -178,7 +178,7 @@
             android:textSize="24sp" />
     </LinearLayout>
 
-    <View
+    <ImageView
         android:id="@+id/cc_div2"
         android:layout_width="match_parent"
         android:layout_height="1dp"
@@ -199,7 +199,7 @@
             android:id="@+id/cc_icon2"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@drawable/widget_icon_tile"
+            android:background="@drawable/widget_tile_etal"
             android:padding="6dp"
             android:scaleType="fitCenter" />
 
@@ -287,7 +287,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
-            android:background="@drawable/widget_pill"
+            android:background="@drawable/widget_pill_orange"
             android:maxLines="1"
             android:paddingStart="14dp"
             android:paddingTop="6dp"
@@ -305,7 +305,7 @@
             android:textSize="24sp" />
     </LinearLayout>
 
-    <View
+    <ImageView
         android:id="@+id/cc_div3"
         android:layout_width="match_parent"
         android:layout_height="1dp"
@@ -326,7 +326,7 @@
             android:id="@+id/cc_icon3"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@drawable/widget_icon_tile"
+            android:background="@drawable/widget_tile_etal"
             android:padding="6dp"
             android:scaleType="fitCenter" />
 
@@ -414,7 +414,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
-            android:background="@drawable/widget_pill"
+            android:background="@drawable/widget_pill_orange"
             android:maxLines="1"
             android:paddingStart="14dp"
             android:paddingTop="6dp"
@@ -432,7 +432,7 @@
             android:textSize="24sp" />
     </LinearLayout>
 
-    <View
+    <ImageView
         android:id="@+id/cc_div4"
         android:layout_width="match_parent"
         android:layout_height="1dp"
@@ -453,7 +453,7 @@
             android:id="@+id/cc_icon4"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@drawable/widget_icon_tile"
+            android:background="@drawable/widget_tile_etal"
             android:padding="6dp"
             android:scaleType="fitCenter" />
 
@@ -541,7 +541,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
-            android:background="@drawable/widget_pill"
+            android:background="@drawable/widget_pill_orange"
             android:maxLines="1"
             android:paddingStart="14dp"
             android:paddingTop="6dp"

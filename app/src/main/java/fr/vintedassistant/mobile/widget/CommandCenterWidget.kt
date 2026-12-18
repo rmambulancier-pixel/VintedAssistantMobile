@@ -71,6 +71,13 @@ class CommandCenterWidget : AppWidgetProvider() {
             App.COFFRE -> 0xFFE8C9A0.toInt()
         }
 
+        private fun tile(app: App): Int = when (app) {
+            App.MESHEURES -> R.drawable.widget_tile_mesheures
+            App.ETAL -> R.drawable.widget_tile_etal
+            App.MONEYPILOT -> R.drawable.widget_tile_moneypilot
+            App.COFFRE -> R.drawable.widget_tile_coffre
+        }
+
         /** Une pastille plutôt qu'une ligne de détail : alerte courte, orange ou rouge, sans barres. */
         internal fun pill(line: CommandCenter.Line): Boolean =
             line.bars.isEmpty() && (line.tone == Tone.ORANGE || line.tone == Tone.RED) && line.status.isNotBlank() && line.status.length <= 14
@@ -151,9 +158,8 @@ class CommandCenterWidget : AppWidgetProvider() {
                 rv.setTextViewText(LABELS[i], line.app.label)
                 rv.setTextColor(LABELS[i], tint)
                 icon(context, line.app)?.let { rv.setImageViewBitmap(ICONS[i], it) }
-                if (Build.VERSION.SDK_INT >= 31) {
-                    rv.setColorStateList(ICONS[i], "setBackgroundTintList", ColorStateList.valueOf((tint and 0x00FFFFFF) or 0x33000000))
-                }
+                // Fonds fixes (setBackgroundResource est accepté par les widgets ; une teinte de fond ne l'est pas partout).
+                rv.setInt(ICONS[i], "setBackgroundResource", tile(line.app))
                 rv.setTextViewText(MAINS[i], line.main)
                 rv.setTextColor(MAINS[i], if (line.tone == Tone.DIM) 0x99FFFFFF.toInt() else 0xFFFFFFFF.toInt())
                 val asPill = pill(line)
@@ -161,9 +167,7 @@ class CommandCenterWidget : AppWidgetProvider() {
                 if (asPill) {
                     rv.setTextViewText(PILLS[i], line.status)
                     rv.setTextColor(PILLS[i], color(line.tone))
-                    if (Build.VERSION.SDK_INT >= 31) {
-                        rv.setColorStateList(PILLS[i], "setBackgroundTintList", ColorStateList.valueOf((color(line.tone) and 0x00FFFFFF) or 0x2E000000))
-                    }
+                    rv.setInt(PILLS[i], "setBackgroundResource", if (line.tone == Tone.RED) R.drawable.widget_pill_red else R.drawable.widget_pill_orange)
                 }
                 val status = if (asPill) "" else line.status
                 rv.setTextViewText(STATUSES[i], detail(status, line.tone))

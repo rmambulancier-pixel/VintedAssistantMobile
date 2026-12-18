@@ -1530,3 +1530,12 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - Ligne Étal : « Ventes du mois : X net », détail « Aucun colis à déposer » en vert (ou les colis en rouge) puis « CA … » en gris. Bénéfice nommé « Bénéfice net du mois ».
 - Taille d'origine : 5 × 4. Contenu inchangé : aucun chiffre inventé, « réponses en attente » toujours absentes (Étal ne lit pas les messages).
 - Tests : unitaires verts, capture du widget rempli avec des valeurs d'exemple.
+
+## 1.69.1 (18 déc 2026) · Centre de commandement : « Impossible de charger le widget »
+
+- Constaté (capture de Mickaël) : la 1.69.0 affichait « Impossible de charger le widget ».
+- Cause : les filets entre les lignes étaient de simples `<View>`, vue refusée par les widgets Android (liste fermée de vues autorisées). Remplacés par des `ImageView`.
+- Par prudence, les fonds teintés à la volée (icônes, pastille) sont remplacés par des fonds fixes par application et par couleur d'alerte.
+- Corrigé aussi : la 1.69.0 avait écrasé `widget_pill.xml`, utilisé par le widget Étal large ; fichier d'origine rétabli.
+- Nouveau test `WidgetLayoutsTest` : toute vue hors de la liste autorisée dans un `widget_*.xml` fait échouer la compilation des tests.
+- Tests : 401, 0 échec. Non vérifiable d'ici : l'affichage réel sur l'écran d'accueil.
