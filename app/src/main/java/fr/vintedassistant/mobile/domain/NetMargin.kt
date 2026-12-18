@@ -6,8 +6,9 @@ import java.math.RoundingMode
 /**
  * Bénéfice net en pourcentage du chiffre d'affaires, toutes charges comprises (Coffre#25) : coût d'achat, frais de
  * plateforme et de paiement, envoi non refacturé, emballage, cotisations sociales (micro-entreprise, vente de
- * marchandises) et impôt éventuel. Plancher 60 %, cible 62 % : vert au-dessus de 62 %, orange de 60 à 62 % inclus,
- * rouge sous 60 %. Mêmes valeurs que MoneyPilot. Calcul pur, sans Android : l'affichage et la notification s'appuient dessus.
+ * marchandises) et impôt éventuel. Plancher et cible sont des réglages du téléphone (jamais dans le dépôt) : vert
+ * au-dessus de la cible, orange du plancher à la cible inclus, rouge sous le plancher ; non réglés, aucune couleur
+ * ni alerte. Calcul pur, sans Android : l'affichage et la notification s'appuient dessus.
  */
 object NetMargin {
     /** Cotisations vente de marchandises, taux prudent : 12,4 % du chiffre d'affaires. */
@@ -16,10 +17,6 @@ object NetMargin {
     const val ACRE_RATE_BP = 930
     /** Abattement forfaitaire micro-fiscal des ventes : 71 %. */
     const val SALES_ABATEMENT_BP = 7100
-    const val FLOOR_BP = 6000
-    const val TARGET_BP = 6200
-    /** Chiffre d'affaires annuel approximatif avant impôt sur la base du foyer : estimation, jamais une garantie. */
-    const val TAX_FREE_REVENUE_ESTIMATE_CENTS = 14_700_000L
 
     /**
      * Paramètres modifiables. [taxRateBp] : impôt appliqué au chiffre d'affaires (0 par défaut : aucun versement
@@ -29,10 +26,12 @@ object NetMargin {
         val acre: Boolean = false,
         val contributionRateBp: Int? = null,
         val taxRateBp: Int = 0,
-        val floorBp: Int = FLOOR_BP,
-        val targetBp: Int = TARGET_BP,
+        /** Seuils en points de base, saisis sur le téléphone ; 0 : non réglés. */
+        val floorBp: Int = 0,
+        val targetBp: Int = 0,
         val abatementBp: Int = SALES_ABATEMENT_BP,
-        val taxFreeRevenueEstimateCents: Long = TAX_FREE_REVENUE_ESTIMATE_CENTS,
+        /** Chiffre d'affaires annuel approximatif sans impôt, estimation saisie sur le téléphone ; 0 : non renseigné. */
+        val taxFreeRevenueEstimateCents: Long = 0,
     ) {
         val effectiveContributionBp: Int get() = (contributionRateBp ?: if (acre) ACRE_RATE_BP else NORMAL_RATE_BP).coerceIn(0, Finance.MAX_RATE_BP)
         val effectiveTaxBp: Int get() = taxRateBp.coerceIn(0, Finance.MAX_RATE_BP)
@@ -66,6 +65,7 @@ object NetMargin {
         /** Seuils comparés sur les montants exacts, sans arrondi : 59,99 % reste rouge. */
         val level: Level get() = when {
             revenueCents <= 0 -> Level.NONE
+            floorBp <= 0 && targetBp <= 0 -> Level.NONE
             netCents * 10_000 < floorBp.toLong() * revenueCents -> Level.RED
             netCents * 10_000 > targetBp.toLong() * revenueCents -> Level.GREEN
             else -> Level.ORANGE
@@ -123,9 +123,9 @@ object NetMargin {
     /** Repère de l'impôt, affiché comme une estimation paramétrable. */
     fun taxNote(params: Params): String =
         "Impôt : ${Finance.formatRate(params.effectiveTaxBp)} du chiffre d'affaires (aucun versement libératoire par défaut). " +
-            "Abattement micro-fiscal ventes : ${Finance.formatRate(params.abatementBp)}. " +
-            "Estimation sans impôt jusqu'à environ ${Money.formatEuros(params.taxFreeRevenueEstimateCents)} de chiffre d'affaires annuel : " +
-            "estimation à vérifier, pas une garantie."
+            "Abattement micro-fiscal ventes : ${Finance.formatRate(params.abatementBp)}." +
+            (if (params.taxFreeRevenueEstimateCents > 0) " Estimation sans impôt jusqu'à environ ${Money.formatEuros(params.taxFreeRevenueEstimateCents)} " +
+                "de chiffre d'affaires annuel : estimation à vérifier, pas une garantie." else "")
 
     /** Alerte à envoyer : titre et texte explicites (pourcentage, seuil franchi, article). */
     data class Alert(val key: String, val level: Level, val title: String, val text: String)

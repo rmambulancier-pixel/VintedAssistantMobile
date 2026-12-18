@@ -1,3 +1,4 @@
+import java.util.Properties
 plugins {
     id("com.android.application")
     // Kotlin est intégré à l'outil de compilation Android depuis sa version 9 : plus de module Kotlin à part.
@@ -15,9 +16,17 @@ android {
         applicationId = "fr.vintedassistant.mobile"
         minSdk = 26
         targetSdk = 37
-        versionCode = 154
-        versionName = "1.70.0"
+        versionCode = 155
+        versionName = "1.71.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Seuils du bénéfice net et estimation d'impôt : valeurs personnelles, lues dans local.properties (jamais
+        // versionné). Absentes : 0, l'alerte reste éteinte jusqu'à saisie dans Réglages.
+        val local = Properties().apply {
+            rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+        }
+        buildConfigField("int", "NET_FLOOR_BP", local.getProperty("etal.net.floorBp", "0"))
+        buildConfigField("int", "NET_TARGET_BP", local.getProperty("etal.net.targetBp", "0"))
+        buildConfigField("long", "NET_TAX_FREE_CENTS", local.getProperty("etal.net.taxFreeCents", "0") + "L")
     }
     // Clé de débogage fixe, versionnée : chaque APK de test a la même signature et
     // s'installe par-dessus la précédente sans perdre les données. Ne sert qu'aux builds de test.
@@ -29,7 +38,7 @@ android {
             keyPassword = "android"
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     // Captures d'écran sur la JVM (Robolectric) : les ressources Android doivent être disponibles aux tests.
     testOptions { unitTests { isIncludeAndroidResources = true } }
     compileOptions {

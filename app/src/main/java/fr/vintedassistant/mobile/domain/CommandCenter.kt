@@ -11,7 +11,7 @@ import org.json.JSONObject
  * Application présente mais illisible (ancienne version, refus, erreur) : « lecture indisponible », en gris.
  * Coffre ne montre qu'une alerte : sans alerte, ou illisible, sa ligne disparaît (page calme).
  * MoneyPilot : budget et disponible publiés par MoneyPilot ; bénéfice net du mois calculé par Étal (mêmes règles
- * que MoneyPilot, Coffre#25), seuils du centre de commandement : vert au-dessus de 62 %, orange de 60 à 62 %, rouge sous 60 %.
+ * que MoneyPilot, Coffre#25), couleurs selon le plancher et la cible réglés sur le téléphone.
  */
 object CommandCenter {
     enum class App(val label: String, val pkg: String) {

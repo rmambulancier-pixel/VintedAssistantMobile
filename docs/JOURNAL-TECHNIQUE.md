@@ -1545,3 +1545,10 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - Réglages : report sur `dev/reprise` du rangement fait en 1.67.0 sur une branche restée à côté. Sommaire de 8 thèmes avec ligne d'état, une page par thème, enregistrement automatique des champs. La section « Bénéfice net » de la 1.66.0 (Coffre#25) est rangée dans « Argent et fiscalité », sans changement. Le raccourci « Catalogue » ouvre le catalogue PDF, désormais dans les outils du Stock.
 - Centre de commandement : constaté (capture) qu'à 5 × 3 la ligne Coffre disparaissait et qu'à 5 × 4 un vide restait. Lignes resserrées (marges, tailles de texte, en-tête sur une ligne) : les quatre lignes tiennent à 5 × 3 (vérifié en capture à 314 dp de haut).
 - Tests unitaires verts.
+
+## 1.71.0 (18 déc 2026) · Seuils du bénéfice net hors du dépôt
+
+- Demande de Mickaël : les valeurs personnelles du bénéfice net ne doivent pas être sur GitHub. Plancher, cible et estimation du chiffre d'affaires sans impôt quittent le code (`NetMargin`) et deviennent des réglages du téléphone (Réglages › Argent et fiscalité › Bénéfice net, bouton « Enregistrer les seuils »).
+- Valeurs de départ : lues au moment de la compilation dans `local.properties` (`etal.net.floorBp`, `etal.net.targetBp`, `etal.net.taxFreeCents`), fichier non versionné ; enregistrées sur le téléphone au premier lancement. Une APK compilée sans ce fichier part de 0 : seuils non réglés, ni couleur ni alerte, jusqu'à saisie.
+- Les taux publics (cotisations 12,4 %, ACRE 9,3 %, abattement 71 %) restent dans le code : ce sont des taux légaux, pas des données personnelles.
+- Tests réécrits avec des seuils d'exemple (55 % et 57 %) et des pièces inventées. Limite : les anciennes valeurs restent dans l'historique Git des versions précédentes ; les retirer demanderait de réécrire l'historique (push forcé), non fait.

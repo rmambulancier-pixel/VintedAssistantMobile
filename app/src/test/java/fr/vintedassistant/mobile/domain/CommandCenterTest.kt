@@ -83,14 +83,16 @@ class CommandCenterTest {
         assertNull(CommandCenter.parse(null))
     }
 
-    @Test fun `benefice net, vert au-dessus de 62, orange de 60 a 62, rouge sous 60`() {
-        fun at(net: Long) = CommandCenter.netProfit(NetMargin.compute(10_000, 10_000 - net - 1240, 0))
+    @Test fun `benefice net, couleurs selon les seuils regles (exemple 55 et 57)`() {
+        fun at(net: Long) = CommandCenter.netProfit(NetMargin.compute(10_000, 10_000 - net - 1240, 0, params = NetMargin.Params(floorBp = 5_500, targetBp = 5_700)))
         // Chiffre d'affaires 100 € ; cotisations 12,40 € au taux normal ; coût ajusté pour viser le bénéfice voulu.
-        assertEquals(Tone.GREEN, at(6_250)!!.second)
-        assertEquals("Bénéfice net du mois 62,5 %", at(6_250)!!.first)
-        assertEquals(Tone.ORANGE, at(6_200)!!.second)
-        assertEquals(Tone.ORANGE, at(6_000)!!.second)
-        assertEquals(Tone.RED, at(5_999)!!.second)
+        assertEquals(Tone.GREEN, at(5_750)!!.second)
+        assertEquals("Bénéfice net du mois 57,5 %", at(5_750)!!.first)
+        assertEquals(Tone.ORANGE, at(5_700)!!.second)
+        assertEquals(Tone.ORANGE, at(5_500)!!.second)
+        assertEquals(Tone.RED, at(5_499)!!.second)
+        // Seuils non réglés : rien d'affiché.
+        assertNull(CommandCenter.netProfit(NetMargin.compute(10_000, 1_000, 0)))
         assertNull(CommandCenter.netProfit(NetMargin.ofPeriod(emptyList())))
     }
 

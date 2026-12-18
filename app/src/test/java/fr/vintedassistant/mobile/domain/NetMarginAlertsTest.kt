@@ -7,7 +7,8 @@ import org.junit.Test
 
 /** Exemples inventés uniquement (Coffre#25). */
 class NetMarginAlertsTest {
-    private val params = NetMargin.Params()
+    /** Seuils d'exemple, sans rapport avec les réglages réels. */
+    private val params = NetMargin.Params(floorBp = 5_500, targetBp = 5_700)
 
     /** Vente de 10 € : frais 1,30 €, emballage 0,20 €, cotisations 1,24 € ; le coût fixe le niveau. */
     private fun sale(id: Long, costCents: Long, status: ShippingStatus = ShippingStatus.TO_SHIP) =
@@ -17,10 +18,10 @@ class NetMarginAlertsTest {
     private fun article(id: Long, costCents: Long, priceCents: Long = 1_000, status: ArticleStatus = ArticleStatus.ONLINE) =
         Article(id, "Collier test $id", costCents, priceCents, status, 0)
 
-    // Niveaux de la vente : coût 1,00 € donne 62,6 % (vert), 1,20 € 60,6 % (orange), 1,50 € 57,6 % (rouge).
-    private val green = 100L
-    private val orange = 120L
-    private val red = 150L
+    // Niveaux de la vente : coût 1,50 € donne 57,6 % (vert), 1,70 € 55,6 % (orange), 2,00 € 52,6 % (rouge).
+    private val green = 150L
+    private val orange = 170L
+    private val red = 200L
 
     private fun plan(sales: List<Sale> = emptyList(), articles: List<Article> = emptyList(), memory: Map<String, Level> = emptyMap()) =
         NetMarginAlerts.plan(NetMarginAlerts.subjects(sales, articles, params), memory)
@@ -31,12 +32,12 @@ class NetMarginAlertsTest {
         assertTrue(p.grouped.isEmpty())
         assertEquals(mapOf("vente:2" to Level.ORANGE, "vente:3" to Level.RED), p.memory)
         val redAlert = p.single.first().alert
-        assertEquals("Bénéfice net sous le plancher : 57,6 %", redAlert.title)
+        assertEquals("Bénéfice net sous le plancher : 52,6 %", redAlert.title)
         assertTrue(redAlert.text, redAlert.text.contains("Vente « Bague test 3 »"))
-        assertTrue(redAlert.text, redAlert.text.contains("plancher de 60,0 % franchi"))
+        assertTrue(redAlert.text, redAlert.text.contains("plancher de 55,0 % franchi"))
         val orangeAlert = p.single.last().alert
-        assertEquals("Bénéfice net sous la cible : 60,6 %", orangeAlert.title)
-        assertTrue(orangeAlert.text, orangeAlert.text.contains("entre 60,0 % et 62,0 %"))
+        assertEquals("Bénéfice net sous la cible : 55,6 %", orangeAlert.title)
+        assertTrue(orangeAlert.text, orangeAlert.text.contains("entre 55,0 % et 57,0 %"))
     }
 
     @Test fun `vente verte seule, aucune alerte ni memoire`() {
@@ -72,26 +73,26 @@ class NetMarginAlertsTest {
     }
 
     @Test fun `fiche en vente a son prix, estimation sans frais vendeur`() {
-        // 10 € affichés, coût 2,50 € : 10 − 2,50 − 1,24 = 6,26 €, 62,6 %, vert.
-        assertEquals(Level.GREEN, NetMarginAlerts.ofArticle(article(1, 250), params).level)
-        // Coût 2,70 € : 60,6 %, orange ; brouillon et réservé surveillés aussi.
-        val p = plan(articles = listOf(article(2, 270), article(3, 270, status = ArticleStatus.DRAFT), article(4, 250)))
+        // 10 € affichés, coût 3,00 € : 10 − 3,00 − 1,24 = 5,76 €, 57,6 %, vert.
+        assertEquals(Level.GREEN, NetMarginAlerts.ofArticle(article(1, 300), params).level)
+        // Coût 3,20 € : 55,6 %, orange ; brouillon et réservé surveillés aussi.
+        val p = plan(articles = listOf(article(2, 320), article(3, 320, status = ArticleStatus.DRAFT), article(4, 300)))
         assertEquals(listOf("fiche:2", "fiche:3"), p.single.map { it.alert.key })
         assertEquals(2L, p.single.first().subject.articleId)
         assertTrue(p.single.first().alert.text.contains("Fiche « Collier test 2 »"))
     }
 
     @Test fun `baisse de prix d'une fiche, offre acceptee, alerte`() {
-        val before = plan(articles = listOf(article(1, 250)))
+        val before = plan(articles = listOf(article(1, 300)))
         assertTrue(before.all.isEmpty())
-        val after = plan(articles = listOf(article(1, 250, priceCents = 900)), memory = before.memory)
+        val after = plan(articles = listOf(article(1, 300, priceCents = 900)), memory = before.memory)
         assertEquals(Level.RED, after.single.single().alert.level)
     }
 
     @Test fun `ACRE recalcul, l'orange redevient vert`() {
-        val subjects = NetMarginAlerts.subjects(listOf(sale(2, orange)), emptyList(), NetMargin.Params(acre = true))
-        // 10 − 1,20 − 1,30 − 0,20 − 0,93 = 6,37 € : 63,7 %, vert.
-        assertEquals(6_370, subjects.single().breakdown.percentBp)
+        val subjects = NetMarginAlerts.subjects(listOf(sale(2, orange)), emptyList(), params.copy(acre = true))
+        // 10 − 1,70 − 1,30 − 0,20 − 0,93 = 5,87 € : 58,7 %, vert.
+        assertEquals(5_870, subjects.single().breakdown.percentBp)
         assertTrue(NetMarginAlerts.plan(subjects, mapOf("vente:2" to Level.ORANGE)).memory.isEmpty())
     }
 
@@ -104,7 +105,7 @@ class NetMarginAlertsTest {
         assertEquals(5, p.memory.size)
         val (title, text) = NetMarginAlerts.groupedText(p.grouped)
         assertEquals("Bénéfice net : 5 alertes (1 sous le plancher, 4 sous la cible)", title)
-        assertTrue(text, text.startsWith("Bague test 9 57,6 %"))
+        assertTrue(text, text.startsWith("Bague test 9 52,6 %"))
         // Trois alertes : envoyées une par une.
         assertEquals(3, plan(sales.take(3)).single.size)
     }

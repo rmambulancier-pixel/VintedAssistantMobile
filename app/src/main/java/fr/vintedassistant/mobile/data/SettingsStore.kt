@@ -39,8 +39,14 @@ data class AppSettings(
     val netAcre: Boolean = false,
     /** Bénéfice net : impôt en points de base du chiffre d'affaires, 0 par défaut (aucun versement libératoire). */
     val netTaxRateBp: Int = 0,
+    /** Seuils du bénéfice net et estimation d'impôt : saisis sur le téléphone ; valeurs de départ hors dépôt (local.properties). */
+    val netFloorBp: Int = fr.vintedassistant.mobile.BuildConfig.NET_FLOOR_BP,
+    val netTargetBp: Int = fr.vintedassistant.mobile.BuildConfig.NET_TARGET_BP,
+    val netTaxFreeCents: Long = fr.vintedassistant.mobile.BuildConfig.NET_TAX_FREE_CENTS,
 ) {
-    val netMargin get() = fr.vintedassistant.mobile.domain.NetMargin.Params(acre = netAcre, taxRateBp = netTaxRateBp)
+    val netMargin get() = fr.vintedassistant.mobile.domain.NetMargin.Params(
+        acre = netAcre, taxRateBp = netTaxRateBp, floorBp = netFloorBp, targetBp = netTargetBp, taxFreeRevenueEstimateCents = netTaxFreeCents,
+    )
 
     val markups get() = fr.vintedassistant.mobile.domain.ParentModels.parseMarkups(platformMarkups)
 
@@ -59,6 +65,9 @@ data class AppSettings(
         themeMode = themeMode.coerceIn(0, 2),
         platformMarkups = fr.vintedassistant.mobile.domain.ParentModels.formatMarkups(markups),
         netTaxRateBp = netTaxRateBp.coerceIn(0, 10_000),
+        netFloorBp = netFloorBp.coerceIn(0, 10_000),
+        netTargetBp = netTargetBp.coerceIn(0, 10_000).coerceAtLeast(netFloorBp.coerceIn(0, 10_000)),
+        netTaxFreeCents = netTaxFreeCents.coerceIn(0, 100_000_000L),
     )
 }
 
@@ -91,6 +100,9 @@ class SettingsStore(private val prefs: SharedPreferences) {
             .putString(K_MARKUPS, next.platformMarkups)
             .putBoolean(K_NET_ACRE, next.netAcre)
             .putInt(K_NET_TAX, next.netTaxRateBp)
+            .putInt(K_NET_FLOOR, next.netFloorBp)
+            .putInt(K_NET_TARGET, next.netTargetBp)
+            .putLong(K_NET_TAXFREE, next.netTaxFreeCents)
             .apply()
         state.value = next
     }
@@ -117,7 +129,16 @@ class SettingsStore(private val prefs: SharedPreferences) {
             platformMarkups = prefs.getString(K_MARKUPS, d.platformMarkups) ?: d.platformMarkups,
             netAcre = prefs.getBoolean(K_NET_ACRE, d.netAcre),
             netTaxRateBp = prefs.getInt(K_NET_TAX, d.netTaxRateBp),
-        ).sanitized()
+            netFloorBp = prefs.getInt(K_NET_FLOOR, d.netFloorBp),
+            netTargetBp = prefs.getInt(K_NET_TARGET, d.netTargetBp),
+            netTaxFreeCents = prefs.getLong(K_NET_TAXFREE, d.netTaxFreeCents),
+        ).sanitized().also { r ->
+            // Seuils de départ (APK construit avec local.properties) gardés sur le téléphone : ils survivent à une APK
+            // construite sans eux.
+            if (!prefs.contains(K_NET_FLOOR) && (r.netFloorBp > 0 || r.netTargetBp > 0 || r.netTaxFreeCents > 0)) {
+                prefs.edit().putInt(K_NET_FLOOR, r.netFloorBp).putInt(K_NET_TARGET, r.netTargetBp).putLong(K_NET_TAXFREE, r.netTaxFreeCents).apply()
+            }
+        }
     }
 
     companion object {
@@ -141,5 +162,8 @@ class SettingsStore(private val prefs: SharedPreferences) {
         private const val K_MARKUPS = "platform_markups"
         private const val K_NET_ACRE = "net_margin_acre"
         private const val K_NET_TAX = "net_margin_tax_bp"
+        private const val K_NET_FLOOR = "net_margin_floor_bp"
+        private const val K_NET_TARGET = "net_margin_target_bp"
+        private const val K_NET_TAXFREE = "net_margin_tax_free_cents"
     }
 }
