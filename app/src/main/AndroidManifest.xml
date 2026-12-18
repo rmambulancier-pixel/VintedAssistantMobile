@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Rappel quotidien de republication (demandée seulement à l'activation du rappel). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -106,6 +107,17 @@
         <receiver
             android:name=".notifications.CopyReplyReceiver"
             android:exported="false" />
+
+        <!-- Centre de commandement : MesHeures, MoneyPilot ou Coffre préviennent qu'une ligne a changé ; Étal la relit.
+             Ouvert à toute application : la seule action possible est une relecture, sans effet sur les données. -->
+        <receiver
+            android:name=".widget.CentreRefreshReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="fr.vintedassistant.mobile.action.CENTRE_REFRESH" />
+            </intent-filter>
+        </receiver>
 
         <!-- Échange avec MoneyPilot : lisible par MoneyPilot seul (paquet et certificat vérifiés dans le code), lecture seule. -->
         <provider

@@ -47,3 +47,15 @@ Côté Étal, avant de lire : le fournisseur doit appartenir au paquet attendu, 
 ## Reste à faire hors de ces dépôts
 
 MoneyPilot : publier `content://app.moneypilot.resume/ligne` (budget sûr par jour, disponible jusqu'à fin de mois), réservé à Étal, et son widget 4 × 1 aligné (fond Terre nuit).
+
+
+## Fraîcheur (1.73.0)
+
+Étal relit les lignes publiées :
+1. quand une application source le prévient, par une diffusion explicite adressée au paquet d'Étal :
+   `sendBroadcast(Intent("fr.vintedassistant.mobile.action.CENTRE_REFRESH").setPackage("fr.vintedassistant.mobile"))`,
+   à envoyer à chaque changement de la ligne publiée (début et fin de service, nouvelle saisie, délai qui change) ;
+2. à chaque déverrouillage et allumage de l'écran, tant qu'Étal tourne ;
+3. sinon toutes les 30 minutes au plus (rythme imposé par Android aux widgets).
+
+Constaté le 18 déc. 2026 (diagnostic MesHeures de 18 h 25) : MesHeures publiait la journée terminée (fin 18:30, quatorzaine 66h30), le widget affichait encore « En service depuis 9h30 » et ≈65h59, lus vers 18 h 00.

@@ -1,7 +1,7 @@
 # STATE
 
 ## État actuel
-- Version 1.72.1 (versionCode 157) sur la branche `feat/widget-centre` (pull request, non fusionnée) ; `dev/reprise` en 1.68.0.
+- Version 1.73.0 (versionCode 158) sur la branche `feat/widget-centre` (pull request, non fusionnée) ; `dev/reprise` en 1.68.0.
 - Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
@@ -12,6 +12,7 @@
 - 1.70.0 : réglages en 8 thèmes (sommaire, pages, enregistrement automatique), catalogue PDF dans le Stock ; centre de commandement complet à 5 × 3.
 - 1.71.0 : plancher, cible et estimation d'impôt du bénéfice net déplacés du code vers les réglages du téléphone (valeurs de départ dans local.properties, non versionné) ; non réglés, ni couleur ni alerte.
 - 1.72.0 : widget « Étal · À suivre » (colis, pièces à mettre en vente, dernière vente) en 4 × 2 ; en 4 × 1, la ligne Étal du centre de commandement.
+- 1.73.0 : centre de commandement relu au déverrouillage et sur demande des applications sources (diffusion CENTRE_REFRESH).
 - 1.67.0 (Coffre#26, étape 1) : widget « Centre de commandement » (5 × 2, fond Terre nuit) : une ligne par application, MesHeures, Étal, MoneyPilot, Coffre ; toucher une ligne ouvre son application. Ligne Étal : ventes et net du mois, colis à déposer en rouge s'il y en a, sinon « Aucun colis à déposer » en vert. MesHeures et MoneyPilot installés : « lecture pas encore reliée » ; Coffre masqué faute d'alerte lisible. Suite et contrat : `docs/centre-commandement.md`. Sans migration.
 - 1.66.0 (Coffre#25) : bénéfice net toutes charges en pourcentage du prix (coût, frais, emballage, envoi non refacturé à 0 tant que la vente n'a pas ce champ, cotisations 12,4 % ou ACRE 9,3 %, impôt 0 % par défaut) ; vert au-dessus de la cible, orange du plancher à la cible, rouge sous le plancher (seuils réglés sur le téléphone depuis 1.71.0). Affiché sur chaque vente (détail du calcul au toucher), sur la fiche au prix affiché et au prix plancher, et en synthèse du mois et de l'année (Ventes). Notification Android immédiate, canal « Alertes de bénéfice net », quand une vente ou une fiche passe orange ou rouge ; le tap ouvre la fiche ou l'onglet Ventes ; anti-doublon par niveau, plus de trois alertes à la fois réunies en une. Réglages › Bénéfice net : ACRE, impôt, autorisation des notifications. DAC7 suivi sur cinq plateformes. Sans migration.
 - 1.64.0 : Depop intégré (site dans Étal, photos et copie, aucun remplissage automatique) ; registre, « Pas ce bijou : il est chez moi ».

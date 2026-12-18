@@ -1564,3 +1564,9 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 ## 1.72.1 (18 déc 2026) · Centre de commandement : titre MesHeures sur deux lignes
 
 - Constaté (capture de Mickaël) : « En service depuis 9… » coupé, les barres occupant la droite de la ligne. Le titre d'une ligne peut maintenant passer sur deux lignes ; la hauteur de la ligne MesHeures ne change pas (les deux barres sont déjà sur deux lignes).
+
+## 1.73.0 (18 déc 2026) · Centre de commandement : lignes relues à temps
+
+- Constaté (captures et diagnostic MesHeures de 18 h 25) : MesHeures publiait la journée terminée à 18 h 30, le widget montrait encore « En service depuis 9h30 » et des totaux estimés vers 18 h 00. Cause : Étal ne relisait les lignes des autres applications qu'à ses propres changements ou toutes les 30 minutes.
+- Étal relit maintenant à chaque déverrouillage et allumage de l'écran (récepteur enregistré dans l'application, actif tant qu'Étal tourne) et dès qu'une application source envoie `fr.vintedassistant.mobile.action.CENTRE_REFRESH` (récepteur ouvert : la seule action est une relecture). Relectures espacées d'au moins 5 s.
+- Reste à faire côté MesHeures, MoneyPilot et Coffre : envoyer cette diffusion à chaque changement de leur ligne (contrat dans docs/centre-commandement.md).
