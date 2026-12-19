@@ -1,10 +1,9 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package fr.vintedassistant.mobile.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -212,7 +211,8 @@ fun SalePayoutLine(sale: Sale) {
                 Payouts.Status.WAITING -> MaterialTheme.colorScheme.onSurfaceVariant
             },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Boutons sur plusieurs lignes au besoin : dans une rangée fixe, « Dates » s'affichait lettre par lettre.
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when (status) {
                 Payouts.Status.WAITING -> OutlinedButton(
                     onClick = { save(sale.deliveredAt, now, sale.payoutReceivedAt) },
@@ -225,7 +225,7 @@ fun SalePayoutLine(sale: Sale) {
             if (status == Payouts.Status.WAITING) {
                 TextButton(onClick = { save(sale.deliveredAt, now, now) }) { Text("Viré reçu directement") }
             }
-            TextButton(onClick = { editing = true }) { Text("Dates") }
+            TextButton(onClick = { editing = true }) { Text("Dates", maxLines = 1, softWrap = false) }
         }
     }
 }
