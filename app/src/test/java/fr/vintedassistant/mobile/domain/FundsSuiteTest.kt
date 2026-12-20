@@ -85,9 +85,13 @@ class FundsSuiteTest {
         // La date saisie à la main reste.
         val proved = FundsTracking.withBankProof(listOf(done), listOf(t), r.links).single()
         assertEquals(Source.MANUAL, proved.chain.dates[Step.RECEIVED]?.source)
-        // Trop loin de la date saisie : exception, pas d'appariement.
-        val far = FundsTracking.reconcile(listOf(done), listOf(Transfer("t2", d(20), 1250, "Vinted")), emptyList(), 1)
-        assertEquals(Issue.NO_MATCH, far.reviews.single().issue)
+        // Date saisie bien après le virement (marquage en lot) : apparié quand même, par montant et ordre chronologique.
+        val late = fs(2, 800, Chain().with(Step.RECEIVED, d(80), Source.MANUAL))
+        val r2 = FundsTracking.reconcile(listOf(late), listOf(Transfer("t2", d(7), 800, "Vinted")), emptyList(), 1)
+        assertEquals(listOf(2L), r2.links["t2"])
+        // Virement avant la vente : jamais.
+        val after = fs(3, 800, Chain().with(Step.RECEIVED, d(80), Source.MANUAL)).copy(soldOn = d(10))
+        assertTrue(FundsTracking.reconcile(listOf(after), listOf(Transfer("t3", d(5), 800, "Vinted")), emptyList(), 1).links.isEmpty())
     }
 
     @Test
@@ -128,5 +132,39 @@ class FundsSuiteTest {
         assertEquals("IOException : a/b", fr.vintedassistant.mobile.data.FundsSync.Status.decode(ko.encode())?.error)
         assertNull(fr.vintedassistant.mobile.data.FundsSync.Status.decode("n'importe quoi"))
         assertTrue(st.line { "20 déc" }.contains("12 virement(s) lus, 3 apparié(s)"))
+    }
+
+    @Test
+    fun historiqueMemeMontantDansLOrdreChronologique() {
+        val a = fs(1, 800).copy(soldOn = d(0)); val b = fs(2, 800).copy(soldOn = d(2))
+        val t1 = Transfer("t1", d(6), 800, "Vinted"); val t2 = Transfer("t2", d(6), 800, "Vinted")
+        val r = FundsTracking.reconcile(listOf(b, a), listOf(t2, t1), emptyList(), 1, historyBefore = d(30))
+        assertEquals(mapOf("t1" to listOf(1L), "t2" to listOf(2L)), r.links)
+        assertTrue(r.reviews.isEmpty())
+        // Récent : la même situation reste une exception.
+        val recent = FundsTracking.reconcile(listOf(b, a), listOf(t2, t1), emptyList(), 1, historyBefore = d(0))
+        assertTrue(recent.reviews.all { it.issue == Issue.SAME_AMOUNT })
+    }
+
+    @Test
+    fun historiqueSansVenteEnLotPuisIgnore() {
+        val old = Transfer("old", d(3), 1234, "Vinted"); val recent = Transfer("new", d(40), 999, "Vinted")
+        val r = FundsTracking.reconcile(emptyList(), listOf(old, recent), emptyList(), 1, historyBefore = d(30))
+        assertEquals(Issue.HISTORY, r.reviews.first { it.transferId == "old" }.issue)
+        assertEquals(Issue.NO_MATCH, r.reviews.first { it.transferId == "new" }.issue)
+        // Validé en lot : plus d'exception ; annulé : il revient.
+        val j = FundsTracking.record(emptyList(), Kind.HISTORY, "old", emptyList(), 5)
+        assertTrue(FundsTracking.reconcile(emptyList(), listOf(old), j, 6, historyBefore = d(30)).reviews.isEmpty())
+        val back = FundsTracking.undo(j, j.single().seq, 7)
+        assertEquals(Issue.HISTORY, FundsTracking.reconcile(emptyList(), listOf(old), back, 8, historyBefore = d(30)).reviews.single().issue)
+        // Jamais notifié.
+        assertTrue(FundsNotifier.fresh(r.reviews.filter { it.issue == Issue.HISTORY }, emptySet()).isEmpty())
+    }
+
+    @Test
+    fun historiqueRegroupementUniqueApparie() {
+        val a = fs(1, 1000).copy(soldOn = d(0)); val b = fs(2, 800).copy(soldOn = d(1))
+        val r = FundsTracking.reconcile(listOf(a, b), listOf(Transfer("t", d(9), 1800, "Vinted")), emptyList(), 1, historyBefore = d(30))
+        assertEquals(listOf(1L, 2L), r.links["t"]?.sorted())
     }
 }

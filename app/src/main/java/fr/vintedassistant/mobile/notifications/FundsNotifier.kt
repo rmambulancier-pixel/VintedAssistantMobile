@@ -29,7 +29,7 @@ object FundsNotifier {
 
     /** Exceptions pas encore signalées, parmi [reviews], au vu de [seen]. Pur, testé. */
     fun fresh(reviews: List<FundsTracking.Review>, seen: Set<String>): List<FundsTracking.Review> =
-        reviews.filter { it.issue != FundsTracking.Issue.LEFT_PENDING && keyOf(it) !in seen }
+        reviews.filter { it.issue != FundsTracking.Issue.LEFT_PENDING && it.issue != FundsTracking.Issue.HISTORY && keyOf(it) !in seen }
 
     fun text(fresh: List<FundsTracking.Review>, total: Int): Pair<String, String> {
         val title = if (total == 1) "1 virement à valider" else "$total virements à valider"
@@ -41,7 +41,7 @@ object FundsNotifier {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val seen = prefs.getStringSet(K_SEEN, emptySet()).orEmpty()
-        val open = reviews.filter { it.issue != FundsTracking.Issue.LEFT_PENDING }
+        val open = reviews.filter { it.issue != FundsTracking.Issue.LEFT_PENDING && it.issue != FundsTracking.Issue.HISTORY }
         val new = fresh(reviews, seen)
         // On ne garde en mémoire que les exceptions encore ouvertes : une exception réglée puis revenue sera signalée.
         prefs.edit().putStringSet(K_SEEN, open.map(::keyOf).toSet()).apply()

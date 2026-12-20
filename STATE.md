@@ -1,11 +1,12 @@
 # STATE
 
 ## État actuel
-- Version 1.75.2 (versionCode 164) sur la branche `claude/coffre-33-suite` (pull request, non fusionnée) ; 1.74.x (160, 161) en attente sur `feat/centre-sortie` et `feat/centre-certificat`, à renuméroter au-dessus de 162.
+- Version 1.75.3 (versionCode 165) sur la branche `claude/coffre-33-suite` (pull request, non fusionnée) ; 1.74.x (160, 161) en attente sur `feat/centre-sortie` et `feat/centre-certificat`, à renuméroter au-dessus de 162.
 - Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.75.3 : anciens virements rapprochés par montant et ordre chronologique, reste validé en lot.
 - 1.75.2 : état du rapprochement des virements dans le Diagnostic, cadencement eBay compté juste, réussite par champ sur 30 jours.
 - 1.75.1 : copies avant migration affichées dans Réglages › Diagnostic.
 - 1.75.0 : fonds et virements branchés (rapprochement à chaque lecture MoneyPilot, notifications de fonds, migration 21 additive avec copie avant), écran Ventes compact, « À valider » avec journal annulable.

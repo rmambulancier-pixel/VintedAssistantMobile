@@ -49,7 +49,8 @@ import java.util.Locale
 fun FundsBanner(state: FundsSync.State?, sales: List<Sale>, onReview: () -> Unit) {
     val fs = remember(sales) { sales.map { FundsTracking.fromSale(it) } }
     val all = remember(fs) { FundsTracking.totals(fs, YearMonth.now()).last() }
-    val reviews = state?.reviews.orEmpty().count { it.issue != FundsTracking.Issue.LEFT_PENDING }
+    val reviews = state?.reviews.orEmpty().count { it.issue != FundsTracking.Issue.LEFT_PENDING && it.issue != FundsTracking.Issue.HISTORY }
+    val history = state?.reviews.orEmpty().count { it.issue == FundsTracking.Issue.HISTORY }
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Fonds des ventes", style = MaterialTheme.typography.titleSmall)
@@ -63,6 +64,9 @@ fun FundsBanner(state: FundsSync.State?, sales: List<Sale>, onReview: () -> Unit
             Text(moneyPilotLine(state), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (reviews > 0) Button(onClick = onReview, modifier = Modifier.fillMaxWidth()) {
                 Text(if (reviews == 1) "1 virement à valider" else "$reviews virements à valider")
+            }
+            if (history > 0) OutlinedButton(onClick = onReview, modifier = Modifier.fillMaxWidth()) {
+                Text("$history ancien(s) virement(s) à valider en lot")
             }
         }
     }
@@ -92,9 +96,28 @@ fun FundsReviewSection(state: FundsSync.State?, sales: List<Sale>, onState: (Fun
     }
     fun names(ids: List<Long>) = ids.joinToString(" + ") { id -> byId[id]?.let { "« ${it.title.take(32)} » ${Money.formatEuros(Payouts.netExpectedCents(it))}" } ?: "vente $id" }
     val transfers = state?.transfers.orEmpty().associateBy { it.id }
-    val open = state?.reviews.orEmpty()
+    val history = state?.reviews.orEmpty().filter { it.issue == FundsTracking.Issue.HISTORY }
+    val open = state?.reviews.orEmpty().filter { it.issue != FundsTracking.Issue.HISTORY }
+    var showHistory by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (open.isEmpty()) Text("Aucun virement à valider.", style = MaterialTheme.typography.bodySmall)
+        if (open.isEmpty() && history.isEmpty()) Text("Aucun virement à valider.", style = MaterialTheme.typography.bodySmall)
+        if (history.isNotEmpty()) ElevatedCard(Modifier.fillMaxWidth()) {
+            val limit = remember { FundsSync.historyBefore(context) }
+            val total = history.sumOf { transfers[it.transferId]?.amountCents ?: 0L }
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Anciens virements, avant le ${limit.format(fmt)}", style = MaterialTheme.typography.titleSmall)
+                Text("${history.size} virement(s), ${Money.formatEuros(total)}. Aucune vente sûre trouvée, même par montant et ordre " +
+                    "chronologique : sans doute reçus avant le suivi des fonds. Les valider les range au journal sans toucher aucune vente ; " +
+                    "le lot s'annule d'une touche.", style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { act { FundsSync.acceptHistory(context, history.map { it.transferId }) } }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Valider les ${history.size} en lot")
+                }
+                TextButton(onClick = { showHistory = !showHistory }) { Text(if (showHistory) "Masquer le détail" else "Voir le détail") }
+                if (showHistory) history.mapNotNull { transfers[it.transferId] }.sortedBy { it.date }.forEach { t ->
+                    Text("${t.date.format(fmt)} • ${t.platform} • ${Money.formatEuros(t.amountCents)}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
         open.forEach { r ->
             val t = transfers[r.transferId]
             ElevatedCard(Modifier.fillMaxWidth()) {
@@ -119,9 +142,19 @@ fun FundsReviewSection(state: FundsSync.State?, sales: List<Sale>, onState: (Fun
             }
         }
         val undone = journal.mapNotNull { it.undoes }.toSet()
-        val live = journal.filter { it.kind != FundsTracking.Kind.UNDONE && it.seq !in undone }.sortedByDescending { it.seq }.take(10)
-        if (live.isNotEmpty()) {
+        val liveAll = journal.filter { it.kind != FundsTracking.Kind.UNDONE && it.seq !in undone }
+        val batches = liveAll.filter { it.kind == FundsTracking.Kind.HISTORY }.groupBy { it.at }
+        val live = liveAll.filter { it.kind != FundsTracking.Kind.HISTORY }.sortedByDescending { it.seq }.take(10)
+        if (live.isNotEmpty() || batches.isNotEmpty()) {
             Text("Journal des appariements", style = MaterialTheme.typography.titleSmall)
+            batches.entries.sortedByDescending { it.key }.forEach { (at, list) ->
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Lot de ${list.size} ancien(s) virement(s) validé, " +
+                        Money.formatEuros(list.sumOf { transfers[it.transferId]?.amountCents ?: 0L }) + ", aucune vente touchée",
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { act { FundsSync.undoHistory(context, at) } }) { Text("Annuler le lot", maxLines = 1, softWrap = false) }
+                }
+            }
             live.forEach { d ->
                 androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(
@@ -142,6 +175,7 @@ fun kindLabel(k: FundsTracking.Kind) = when (k) {
     FundsTracking.Kind.MANUAL -> "Choisi à la main"
     FundsTracking.Kind.LEFT_PENDING -> "Laissé en attente"
     FundsTracking.Kind.UNDONE -> "Annulé"
+    FundsTracking.Kind.HISTORY -> "Ancien virement validé en lot"
 }
 
 /** Ligne de suivi des virements sur la fiche vente, avec marquage et édition des dates. */

@@ -48,6 +48,18 @@ object FundsSync {
         }
     }
 
+    private const val K_START = "debut_suivi"
+    /** Virements antérieurs à ce nombre de jours avant le premier rapprochement : historique, validé en lot. */
+    const val HISTORY_MARGIN_DAYS = 30L
+
+    /** Limite de l'historique, fixée au premier rapprochement (20 déc 2026 pour Mickael : virements avant le 20 nov). */
+    fun historyBefore(ctx: Context): java.time.LocalDate {
+        val prefs = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val start = prefs.getString(K_START, null)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+            ?: java.time.LocalDate.now().also { prefs.edit().putString(K_START, it.toString()).apply() }
+        return start.minusDays(HISTORY_MARGIN_DAYS)
+    }
+
     fun lastStatus(ctx: Context): Status? =
         Status.decode(ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_LAST, null))
 
@@ -63,7 +75,7 @@ object FundsSync {
         try {
             reconcileLocked(ctx).also { st ->
                 keep(ctx, Status(now, true, st.lecture.banque != null, st.transfers.size, st.added, st.updated,
-                    st.reviews.count { it.issue != FundsTracking.Issue.LEFT_PENDING }, ""))
+                    st.reviews.count { it.issue != FundsTracking.Issue.LEFT_PENDING && it.issue != FundsTracking.Issue.HISTORY }, ""))
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -82,7 +94,7 @@ object FundsSync {
         val transfers = transfersOf(banque)
         val sales = repo.sales.first().map { FundsTracking.fromSale(it) }
         val journal = repo.fundsJournal()
-        val result = FundsTracking.reconcile(sales, transfers, journal, System.currentTimeMillis())
+        val result = FundsTracking.reconcile(sales, transfers, journal, System.currentTimeMillis(), historyBefore = historyBefore(ctx))
         repo.addFundsDecisions(result.newDecisions)
         val proven = FundsTracking.withBankProof(sales, transfers, result.links)
         val updated = repo.applyBankProof(sales, proven)
@@ -95,6 +107,29 @@ object FundsSync {
     suspend fun decide(ctx: Context, kind: FundsTracking.Kind, transferId: String, saleIds: List<Long>): State {
         val repo = (ctx.applicationContext as VintedBoostApp).container.articleRepository
         repo.addFundsDecisions(FundsTracking.record(repo.fundsJournal(), kind, transferId, saleIds, System.currentTimeMillis()).takeLast(1))
+        return readAndReconcile(ctx)
+    }
+
+    /** Validation en lot des anciens virements (une seule touche) : un HISTORY par virement, annulable. */
+    suspend fun acceptHistory(ctx: Context, transferIds: List<String>): State {
+        val repo = (ctx.applicationContext as VintedBoostApp).container.articleRepository
+        var journal = repo.fundsJournal()
+        val before = journal.size
+        val at = System.currentTimeMillis()
+        transferIds.distinct().forEach { journal = FundsTracking.record(journal, FundsTracking.Kind.HISTORY, it, emptyList(), at) }
+        repo.addFundsDecisions(journal.drop(before))
+        return readAndReconcile(ctx)
+    }
+
+    /** Annule tout un lot d'historique validé au même instant. */
+    suspend fun undoHistory(ctx: Context, at: Long): State {
+        val repo = (ctx.applicationContext as VintedBoostApp).container.articleRepository
+        var journal = repo.fundsJournal()
+        val before = journal.size
+        val undone = journal.mapNotNull { it.undoes }.toSet()
+        journal.filter { it.kind == FundsTracking.Kind.HISTORY && it.at == at && it.seq !in undone }
+            .forEach { d -> journal = FundsTracking.undo(journal, d.seq, System.currentTimeMillis()) }
+        repo.addFundsDecisions(journal.drop(before))
         return readAndReconcile(ctx)
     }
 

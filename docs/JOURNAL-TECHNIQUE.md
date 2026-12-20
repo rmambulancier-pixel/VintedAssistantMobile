@@ -1602,3 +1602,11 @@ Constats tirés des exports de Mickaël (20 déc, 18 h 09, 1.75.1).
 - Cadencement : la synchronisation eBay (API officielle) ignore les plages par choix, mais notait « attente hors plage » avant de s'exécuter, d'où un taux d'exécution affiché de 57 %. Elle ne consulte plus que la pause après erreur (`Pacer.backoffOnly`) ; les anciennes attentes hors plage ne comptent plus dans le rapport, qui précise « plages ignorées ».
 - Vinted intégré : réussite par champ sur les 30 derniers jours (le prix cumulé à 57 % venait des échecs d'avant la 1.39 ; 20 sur 20 depuis).
 - Tests : 431 unitaires, 0 échec.
+
+## 1.75.3 (20 déc 2026) · Historique des virements : rapprochement chronologique et validation en lot
+
+- Constaté (capture de Mickaël, 18 h 20) : une longue liste « Aucune vente correspondante » pour des virements Vinted de septembre à novembre, une touche par virement. Cause probable : ces ventes étaient déjà marquées « viré reçu » à la main (souvent à la date du marquage), donc exclues des candidates, et la règle de la 1.75.0 exigeait 3 jours d'écart au plus.
+- Moteur : une vente marquée reçue à la main reste appariable si plateforme et net concordent, le virement entre la vente et 60 jours après ; la plus ancienne d'abord. La date saisie n'est pas modifiée.
+- Historique (virements antérieurs de 30 jours au premier rapprochement, soit avant le 20 nov. 2026 pour ce téléphone) : même montant sur plusieurs ventes, la plus ancienne d'abord (ventes interchangeables) ; regroupement unique apparié ; le reste passe en « Ancien virement, avant le suivi ».
+- Écran : ces anciens virements forment une seule carte avec total, détail repliable et « Valider les N en lot » (aucune vente touchée, journal « Lot de N anciens virements », « Annuler le lot »). Jamais notifiés. Les virements récents ambigus restent des exceptions une par une.
+- Tests : 434 unitaires, 0 échec.

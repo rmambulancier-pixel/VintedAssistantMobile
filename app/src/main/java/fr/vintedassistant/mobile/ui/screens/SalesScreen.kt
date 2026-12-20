@@ -142,7 +142,7 @@ fun SalesScreen(
         val now = System.currentTimeMillis()
         val dupOf = duplicates.flatMap { i -> listOfNotNull(i.otherId, i.pairId).map { it to i } }.toMap()
         val orphans = sales.filter { it.counted && it.articleId == null }
-        val inReview = funds?.reviews.orEmpty().filter { it.issue != FT.Issue.LEFT_PENDING }
+        val inReview = funds?.reviews.orEmpty().filter { it.issue != FT.Issue.LEFT_PENDING && it.issue != FT.Issue.HISTORY }
             .flatMap { it.proposal + it.alternatives.flatten() }.toSet()
         val status = sales.associate { it.id to FT.mainStatus(FT.fromSale(it), it.id in inReview) }
         val lists = mapOf(
@@ -271,7 +271,9 @@ fun SalesScreen(
 }
 
 private fun inReviewCount(state: fr.vintedassistant.mobile.data.FundsSync.State?) =
-    state?.reviews.orEmpty().count { it.issue != FT.Issue.LEFT_PENDING }
+    state?.reviews.orEmpty().let { r ->
+        r.count { it.issue != FT.Issue.LEFT_PENDING && it.issue != FT.Issue.HISTORY } + if (r.any { it.issue == FT.Issue.HISTORY }) 1 else 0
+    }
 
 /** Ligne compacte (Coffre#33) : statut, titre sur une ligne, date, net. Un tap déplie la fiche vente complète. */
 @Composable

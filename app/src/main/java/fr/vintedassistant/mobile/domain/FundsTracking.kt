@@ -81,7 +81,8 @@ object FundsTracking {
 
     // ---------- Journal ----------
 
-    enum class Kind { AUTO, CONFIRMED, MANUAL, LEFT_PENDING, UNDONE }
+    /** HISTORY : ancien virement validé en lot par Mickael, reçu avant le suivi, sans vente rattachée. */
+    enum class Kind { AUTO, CONFIRMED, MANUAL, LEFT_PENDING, UNDONE, HISTORY }
 
     data class Decision(val seq: Long, val kind: Kind, val transferId: String, val saleIds: List<Long> = emptyList(), val at: Long, val undoes: Long? = null)
 
@@ -120,6 +121,7 @@ object FundsTracking {
         CANCELLED_AFTER_MATCH("Vente annulée après appariement"),
         PREVIOUSLY_UNDONE("Appariement déjà annulé"),
         LEFT_PENDING("Laissé en attente"),
+        HISTORY("Ancien virement, avant le suivi"),
     }
 
     /** Exception à valider : confirmer [proposal], choisir parmi [alternatives] ou une autre vente, ou laisser en attente. */
@@ -140,8 +142,15 @@ object FundsTracking {
         return !day.isAfter(upper)
     }
 
+    /** Fenêtre large pour les ventes déjà marquées reçues à la main : virement au plus tard 60 jours après la vente. */
+    const val MARKED_WINDOW_DAYS = 60L
+
+    /**
+     * [historyBefore] : virements plus anciens = historique. Ce qui n'y trouve pas de vente sûre devient une
+     * exception HISTORY, présentée en un seul lot à valider, jamais une par une.
+     */
     fun reconcile(sales: List<FundsSale>, transfers: List<Transfer>, journal: List<Decision>, at: Long,
-                  tolerance: Long = TOLERANCE_CENTS): Result {
+                  tolerance: Long = TOLERANCE_CENTS, historyBefore: LocalDate? = null): Result {
         val live = live(journal)
         val links = links(journal).toMutableMap()
         val parked = live.filter { it.kind == Kind.LEFT_PENDING }.map { it.transferId }.toSet()
@@ -163,8 +172,26 @@ object FundsTracking {
             it.active && it.id !in used && !it.chain.received && SalePlatform.of(it.platform) == SalePlatform.of(t.platform) && inWindow(it, t.date)
         }.sortedWith(compareBy({ it.soldOn }, { it.id }))
 
+        // Ventes déjà marquées reçues à la main (souvent à la date du marquage, pas du virement) : appariables par
+        // plateforme, net et ordre chronologique, la plus ancienne d'abord, la date saisie restant celle de la vente.
+        fun marked(t: Transfer) = sales.filter { s ->
+            s.active && s.id !in used && SalePlatform.of(s.platform) == SalePlatform.of(t.platform) &&
+                s.chain.dates[Step.RECEIVED]?.source == Source.MANUAL && s.soldOn != null &&
+                !s.soldOn.isAfter(t.date.plusDays(1)) && !t.date.isAfter(s.soldOn.plusDays(MARKED_WINDOW_DAYS))
+        }.sortedWith(compareBy({ it.soldOn }, { it.id }))
+
         for (t in all) {
             if (t.id in links) continue
+            val historic = historyBefore != null && t.date.isBefore(historyBefore) && t.id !in parked
+            fun link(ids: List<Long>) {
+                decisions += Decision(++seq, Kind.AUTO, t.id, ids, at)
+                links[t.id] = ids
+                used += ids
+            }
+            if (historic && t.amountCents <= 0) {
+                reviews += Review(t.id, Issue.HISTORY, emptyList(), emptyList(), listOf("Mouvement négatif ancien."))
+                continue
+            }
             if (t.amountCents <= 0) {
                 val refunded = sales.filter { !it.active && SalePlatform.of(it.platform) == SalePlatform.of(t.platform) && close(it.netCents, -t.amountCents) }
                 reviews += Review(t.id, Issue.NEGATIVE, refunded.take(1).map { it.id }, refunded.drop(1).map { listOf(it.id) },
@@ -178,15 +205,20 @@ object FundsTracking {
             val options = if (singles.isNotEmpty()) singles.map { listOf(it.id) } else groups
             val base = "${t.platform}, ${Money.formatEuros(t.amountCents)} le ${t.date}"
             if (options.isEmpty()) {
-                // Historique : virement déjà marqué reçu à la main sur une seule vente du même montant, à 3 jours près.
-                // On le relie pour qu'il ne revienne pas en exception ; la date manuelle reste celle de la vente.
-                val marked = sales.filter { it.active && it.id !in used && SalePlatform.of(it.platform) == SalePlatform.of(t.platform) &&
-                    it.chain.dates[Step.RECEIVED]?.source == Source.MANUAL && close(it.netCents, t.amountCents) &&
-                    it.chain.date(Step.RECEIVED)?.let { d -> kotlin.math.abs(d.toEpochDay() - t.date.toEpochDay()) <= 3 } == true }
-                if (marked.size == 1 && t.id !in parked) {
-                    decisions += Decision(++seq, Kind.AUTO, t.id, listOf(marked[0].id), at)
-                    links[t.id] = listOf(marked[0].id)
-                    used += marked[0].id
+                // Vente déjà marquée reçue à la main : plateforme, net et ordre chronologique concordent.
+                val m = marked(t)
+                val mSingles = m.filter { close(it.netCents, t.amountCents) }
+                if (mSingles.isNotEmpty() && t.id !in parked) { link(listOf(mSingles.first().id)); continue }
+                if (historic) {
+                    // Historique : un seul regroupement possible parmi les ventes en attente ou marquées → apparié.
+                    val pool = (sales.filter { it.active && it.id !in used && !it.chain.received && it.soldOn != null &&
+                        SalePlatform.of(it.platform) == SalePlatform.of(t.platform) && !it.soldOn.isAfter(t.date.plusDays(1)) &&
+                        !t.date.isAfter(it.soldOn.plusDays(MARKED_WINDOW_DAYS)) } + m).distinctBy { it.id }
+                        .sortedWith(compareBy({ it.soldOn }, { it.id }))
+                    val g = groups(pool.take(MAX_GROUP_CANDIDATES), t.amountCents, tolerance)
+                    if (g.size == 1) { link(g.single()); continue }
+                    reviews += Review(t.id, Issue.HISTORY, emptyList(), emptyList(),
+                        listOf("$base : ancien virement sans vente sûre, sans doute reçu avant le suivi des fonds."))
                     continue
                 }
                 val fees = cands.filter { it.netCents > t.amountCents && it.grossCents > 0 &&
@@ -209,10 +241,13 @@ object FundsTracking {
                 else -> null
             }
             if (issue == null) {
-                val ids = options[0]
-                decisions += Decision(++seq, Kind.AUTO, t.id, ids, at)
-                links[t.id] = ids
-                used += ids
+                link(options[0])
+            } else if (historic && singles.isNotEmpty() && issue == Issue.SAME_AMOUNT) {
+                // Historique, même montant : ventes interchangeables, la plus ancienne d'abord (ordre chronologique).
+                link(options[0])
+            } else if (historic) {
+                reviews += Review(t.id, Issue.HISTORY, options[0], options.drop(1),
+                    listOf("$base : ancien virement, plusieurs regroupements possibles ; validé en lot sans vente rattachée."))
             } else {
                 val why = buildList {
                     add("$base : même plateforme, montant à ${tolerance} centimes près, dans la fenêtre de dates.")
