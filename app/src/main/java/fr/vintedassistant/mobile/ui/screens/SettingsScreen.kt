@@ -507,14 +507,11 @@ private fun DiagnosticPage() {
     var pacingOpen by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { pacingOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Cadencement des tâches automatiques") }
     if (pacingOpen) SchedulerDialog(onDismiss = { pacingOpen = false })
-    SectionTitle("Centre de commandement")
-    val failures = listOf(fr.vintedassistant.mobile.domain.CommandCenter.App.MESHEURES, fr.vintedassistant.mobile.domain.CommandCenter.App.MONEYPILOT,
-        fr.vintedassistant.mobile.domain.CommandCenter.App.COFFRE)
-        .map { it.label to fr.vintedassistant.mobile.exchange.CommandCenterSources.lastFailure(context, it) }
-        .filter { it.second.isNotBlank() }
+    SectionTitle("Centre")
+    val centre = fr.vintedassistant.mobile.exchange.CentreExchange.lastRead(context)
     Text(
-        if (failures.isEmpty()) "Dernières lectures de MesHeures, MoneyPilot et Coffre réussies."
-        else failures.joinToString("\n") { (app, why) -> "$app : dernière lecture ratée à $why (ligne précédente du jour affichée)." },
+        if (centre.isBlank()) "Ligne d'Étal publiée pour l'application Centre ; pas encore lue."
+        else "Ligne d'Étal publiée pour l'application Centre ; dernière lecture : $centre.",
         style = MaterialTheme.typography.bodyMedium,
     )
     SectionTitle("Rapprochement des virements")

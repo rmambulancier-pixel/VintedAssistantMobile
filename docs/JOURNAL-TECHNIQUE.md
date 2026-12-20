@@ -1576,6 +1576,19 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - Constaté (captures de 19 h 03 et 19 h 04) : la ligne Coffre « Délai dans 4 jours · J-4 » a disparu une minute plus tard (« 3 applis »). La règle masquait Coffre aussi quand la lecture échouait. Désormais, une lecture ratée reprend la dernière ligne lue avec succès le même jour ; une ligne vide publiée par Coffre (« rien à signaler ») la remplace toujours. La raison de l'échec (fournisseur introuvable, signature, accès refusé, réponse vide, document illisible…) et son heure sont visibles dans Réglages › Diagnostic › Centre de commandement. Cause exacte non établie d'ici : à lire dans le diagnostic au prochain échec.
 - Constaté aussi : à 5 × 3, la ligne Coffre était coupée en bas quand le titre MesHeures passe sur deux lignes. À cette taille, le widget prend une présentation resserrée sans les noms des applications (l'icône suffit) ; à partir d'environ 330 dp de haut (5 × 4), les noms reviennent. Vérifié en capture à 314 dp.
 
+## 1.74.0 (18 déc 2026) · Centre de commandement sorti d'Étal
+
+- Décision de Mickaël : le centre de commandement devient une application dédiée, Centre (`fr.centre.app`), suivie dans une autre discussion. Raisons : chaque retouche du widget imposait de réinstaller Étal ; Étal portait du code sans rapport avec la revente ; plusieurs sessions modifiaient le même widget.
+- Retiré : widget « Centre de commandement » et sa mise en page, lecture des lignes de MesHeures, MoneyPilot et Coffre, cache des lectures, diffusion entrante `CENTRE_REFRESH`, relecture au déverrouillage, carrés et pastilles propres au centre, section de diagnostic correspondante, tests et captures du centre.
+- Gardé ou ajouté pour parler avec Centre : `CentreProvider` publie la ligne d'Étal (contrat version 1, avec le bénéfice net du mois), lisible par le seul paquet `fr.centre.app` (certificat à renseigner dès que Centre a sa clé) ; diffusion `fr.centre.app.action.REFRESH` à chaque changement des données d'Étal ; dernière lecture par Centre visible dans Réglages › Diagnostic.
+- `domain/CommandCenter.kt` devient `domain/EtalLine.kt` (ligne Étal, « À suivre », compact, bénéfice, document publié). Widgets « Étal » et « Étal · À suivre » inchangés.
+- Effet sur le téléphone : à l'installation, le widget « Centre de commandement » posé sur l'écran d'accueil disparaît. Installer cette version quand Centre est prêt.
+- Tests : 395, 0 échec.
+
+## 1.74.1 (18 déc 2026) · Ligne d'Étal réservée à Centre signé par sa clé
+
+- Empreinte du certificat de Centre communiquée par Mickaël : `C67076FD165E1AE765CA0247A96CB2677C80CC564584C7105E153B48F1CADF49`, renseignée dans `CentreExchange.CENTRE_CERT_SHA256`. La ligne d'Étal n'est plus lisible que par `fr.centre.app` signé par cette clé (vérification `hasSigningCertificate`, SHA-256) ; tout autre appelant est refusé et noté au diagnostic.
+- À installer seulement après validation du widget de Centre : cette version retire l'ancien widget d'Étal (comme 1.74.0).
 ## 1.75.0 (20 déc 2026) · Fonds et virements branchés, écran Ventes compact (Coffre#33, parties 2 et 3)
 
 Base : branche `claude/coffre-33-fonds-virements` (moteur, partie 1) plus la 1.73.1. Compilé, testé et signé en local, sans GitHub Actions.
@@ -1619,3 +1632,10 @@ Constats tirés de la liste « À valider » de Mickaël (18 h 28) : 9 cas réce
 - Regroupement de plus de 3 ventes : jamais apparié d'office (exception, ou lot d'historique). Un appariement déjà fait reste au journal, annulable.
 - Écran : propositions avec la date de vente (deux exemplaires d'un même modèle se distinguent) ; dans « Fonds en attente », « À valider » et « Reçues », la ligne affiche le virement attendu, le même montant que les cartes.
 - Tests : 437 unitaires, 0 échec.
+
+## 1.76.0 (20 déc 2026) · Série 1.75 et sortie du centre de commandement réunies
+
+- Constaté : la 1.75.4 (partie de la 1.73.1) installée par-dessus la 1.74.1 a retiré la publication pour Centre ; Centre ne lisait plus la ligne d'Étal.
+- Fusion de `feat/centre-certificat` (1.74.0 et 1.74.1) dans la série 1.75 : `content://fr.vintedassistant.mobile.resume/ligne` (bénéfice net du mois compris), lecture réservée à `fr.centre.app` signé C67076FD…ADF49, diffusion `fr.centre.app.action.REFRESH` à chaque changement des données, ancien widget « Centre de commandement » et ses lectures retirés. Tout le suivi des fonds de la 1.75.4 est gardé (base v21, aucune migration nouvelle).
+- Garde : `CentrePublicationGuardTest` échoue si le fournisseur, l'adresse, la réservation, le certificat, la diffusion ou le bénéfice net disparaissent, ou si l'ancien widget revient. Vérifié en retirant le fournisseur du manifeste : le test échoue.
+- Installable par-dessus la 1.75.4 (versionCode 167, même signature). L'ancien widget posé sur l'écran d'accueil, s'il y est encore, devient « Impossible de charger » : à retirer à la main.

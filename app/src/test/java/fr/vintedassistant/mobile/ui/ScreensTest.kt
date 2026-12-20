@@ -229,22 +229,6 @@ class ScreensTest {
         }
     }
 
-    /** Centre de commandement rempli comme sur le téléphone (valeurs d'exemple ; icônes voisines remplacées par un pictogramme). */
-    @Test
-    fun commandCenter() {
-        val data = load()
-        shot("centre-commandement", data = data, heightDp = 380) {
-            androidx.compose.foundation.layout.Box(
-                Modifier.fillMaxWidth().height(380.dp).background(androidx.compose.ui.graphics.Color(0xFF0A1424)).padding(16.dp),
-            ) {
-                androidx.compose.ui.viewinterop.AndroidView(
-                    factory = { ctx -> commandCenterPreview(ctx) },
-                    modifier = Modifier.fillMaxWidth().height(314.dp),
-                )
-            }
-        }
-    }
-
     @Test
     fun etalCompact() {
         val data = load()
@@ -259,8 +243,8 @@ class ScreensTest {
                             fun <T : android.view.View> f(name: String): T = v.findViewById(id.getField(name).getInt(null))
                             f<android.widget.ImageView>("ec_icon").setImageResource(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
                             f<android.widget.TextView>("ec_main").text = "Net du mois : 112,09 €"
-                            f<android.widget.TextView>("ec_status").text = fr.vintedassistant.mobile.widget.CommandCenterWidget.detail(
-                                "Aucun colis à déposer · CA 145,65 €", fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN)
+                            f<android.widget.TextView>("ec_status").text = fr.vintedassistant.mobile.widget.EtalCompactWidget.detail(
+                                "Aucun colis à déposer · CA 145,65 €", fr.vintedassistant.mobile.domain.EtalLine.Tone.GREEN)
                         }
                     },
                     modifier = Modifier.width(330.dp).height(96.dp),
@@ -284,8 +268,8 @@ class ScreensTest {
                             f<android.widget.ImageView>("es_icon").setImageResource(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
                             val CCW = fr.vintedassistant.mobile.widget.EtalCompactWidget
                             listOf(
-                                listOf("a", "0", "colis", "à déposer", "✓") to fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN,
-                                listOf("b", "5", "pièces", "à mettre en vente", "!") to fr.vintedassistant.mobile.domain.CommandCenter.Tone.ORANGE,
+                                listOf("a", "0", "colis", "à déposer", "✓") to fr.vintedassistant.mobile.domain.EtalLine.Tone.GREEN,
+                                listOf("b", "5", "pièces", "à mettre en vente", "!") to fr.vintedassistant.mobile.domain.EtalLine.Tone.ORANGE,
                             ).forEach { (t, tone) ->
                                 f<android.widget.TextView>("es_${t[0]}_count").text = t[1]
                                 f<android.widget.TextView>("es_${t[0]}_unit").text = t[2]
@@ -299,56 +283,6 @@ class ScreensTest {
                 )
             }
         }
-    }
-
-    private fun commandCenterPreview(ctx: Context): android.view.View {
-        val id = fr.vintedassistant.mobile.R.id::class.java
-        val v = android.view.LayoutInflater.from(ctx).inflate(fr.vintedassistant.mobile.R.layout.widget_command_center, null)
-        fun <T : android.view.View> f(name: String): T = v.findViewById(id.getField(name).getInt(null))
-        val W = fr.vintedassistant.mobile.widget.CommandCenterWidget
-        f<android.widget.TextView>("cc_date").text = "Ven. 18 déc. · 4 applis"
-        f<android.widget.TextView>("cc_count").text = "4 applis"
-        val lines = listOf(
-            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.MESHEURES, "Travail · 9h30 → 18h30", "Demain · Travail", fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL,
-                listOf(fr.vintedassistant.mobile.domain.CommandCenter.Bar("Semaine", "23h00 / 48h00", 48, fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL), fr.vintedassistant.mobile.domain.CommandCenter.Bar("Quatorzaine", "58h00 / 70h00", 83, fr.vintedassistant.mobile.domain.CommandCenter.Tone.ORANGE))),
-            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.ETAL, "Ventes du mois : 112,40 € net", "Aucun colis à déposer · CA 145,65 €", fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN),
-            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.MONEYPILOT, "18 €/j sûr · 295 € dispo", "Bénéfice net du mois 64,6 %", fr.vintedassistant.mobile.domain.CommandCenter.Tone.GREEN),
-            fr.vintedassistant.mobile.domain.CommandCenter.Line(fr.vintedassistant.mobile.domain.CommandCenter.App.COFFRE, "Délai dans 4 jours", "J-4", fr.vintedassistant.mobile.domain.CommandCenter.Tone.ORANGE),
-        )
-        lines.forEachIndexed { k, line ->
-            val n = k + 1
-            // Présentation resserrée (5 × 3) : sans les noms des applis.
-            f<android.widget.TextView>("cc_label$n").apply { text = line.app.label; setTextColor(W.appColor(line.app)); visibility = android.view.View.GONE }
-            f<android.widget.ImageView>("cc_icon$n").apply {
-                setImageResource(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
-                imageTintList = android.content.res.ColorStateList.valueOf(W.appColor(line.app))
-                setBackgroundResource(listOf(fr.vintedassistant.mobile.R.drawable.widget_tile_mesheures, fr.vintedassistant.mobile.R.drawable.widget_tile_etal,
-                    fr.vintedassistant.mobile.R.drawable.widget_tile_moneypilot, fr.vintedassistant.mobile.R.drawable.widget_tile_coffre)[line.app.ordinal])
-            }
-            f<android.widget.TextView>("cc_main$n").text = line.main
-            val pill = W.pill(line)
-            f<android.widget.TextView>("cc_pill$n").apply {
-                visibility = if (pill) android.view.View.VISIBLE else android.view.View.GONE
-                text = line.status; setTextColor(W.color(line.tone))
-            }
-            f<android.widget.TextView>("cc_status$n").apply {
-                text = W.detail(if (pill) "" else line.status, line.tone)
-                visibility = if (pill || line.status.isBlank()) android.view.View.GONE else android.view.View.VISIBLE
-            }
-            if (line.bars.isNotEmpty()) {
-                f<android.view.View>("cc_bars$n").visibility = android.view.View.VISIBLE
-                line.bars.forEachIndexed { b, bar ->
-                    val c = if (b == 0) "a" else "b"
-                    f<android.widget.TextView>("cc_bar$n${c}_text").text = fr.vintedassistant.mobile.domain.CommandCenter.barText(bar)
-                    f<android.widget.ProgressBar>("cc_bar$n$c").apply {
-                        progress = bar.percent
-                        progressTintList = android.content.res.ColorStateList.valueOf(if (bar.tone == fr.vintedassistant.mobile.domain.CommandCenter.Tone.NORMAL) 0xFF7FB2FF.toInt() else W.color(bar.tone))
-                        progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x26FFFFFF)
-                    }
-                }
-            }
-        }
-        return v
     }
 
     @Test

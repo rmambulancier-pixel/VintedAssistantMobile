@@ -2,8 +2,6 @@
 <resources>
     <string name="widget_description">Ventes du mois, objectif, colis à déposer et stock en un coup d\'œil.</string>
     <string name="widget_label">Étal</string>
-    <string name="command_center_label">Centre de commandement</string>
-    <string name="command_center_description">MesHeures, Étal, MoneyPilot et Coffre en quatre lignes ; toucher une ligne ouvre son application.</string>
     <string name="etal_compact_label">Étal · À suivre</string>
-    <string name="etal_compact_description">Colis à déposer, pièces à mettre en vente et dernière vente ; sur une seule rangée, la ligne Étal du centre de commandement.</string>
+    <string name="etal_compact_description">Colis à déposer, pièces à mettre en vente et dernière vente ; sur une seule rangée, ventes nettes du mois et colis.</string>
 </resources>
