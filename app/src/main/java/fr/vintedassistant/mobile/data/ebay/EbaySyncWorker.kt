@@ -25,8 +25,8 @@ class EbaySyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
         // Synchronisation de ses propres commandes par l'API officielle : pas de plage horaire (une vente doit se voir
         // vite), mais respect de la pause après erreur ou limite de débit (429, Retry-After).
         val pacer = (applicationContext as VintedBoostApp).container.pacer
-        val d = pacer.decide(fr.vintedassistant.mobile.domain.HumanScheduler.Action.REFRESH)
-        if (d is fr.vintedassistant.mobile.domain.HumanScheduler.Decision.Wait && d.reason == fr.vintedassistant.mobile.domain.HumanScheduler.Reason.BACKOFF) return Result.success()
+        // 1.75.2 : plus de decide() ici, qui notait une « attente hors plage » suivie d'une exécution (statistique fausse).
+        if (pacer.backoffOnly(fr.vintedassistant.mobile.domain.HumanScheduler.Action.REFRESH) != null) return Result.success()
         return try {
             service.sync()
             pacer.succeeded(fr.vintedassistant.mobile.domain.HumanScheduler.Action.REFRESH)

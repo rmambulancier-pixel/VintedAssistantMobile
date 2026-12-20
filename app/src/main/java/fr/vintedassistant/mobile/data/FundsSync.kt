@@ -25,14 +25,59 @@ object FundsSync {
     )
 
     private val lock = Mutex()
+    private const val PREFS = "rapprochement_virements"
+    private const val K_LAST = "derniere_lecture"
+
+    /** Dernière lecture, gardée pour Réglages › Diagnostic et le rapport du suivi des erreurs. */
+    data class Status(val at: Long, val ok: Boolean, val bank: Boolean, val transfers: Int, val added: Int, val updated: Int,
+                      val reviews: Int, val error: String) {
+        fun encode(): String = listOf(at, ok, bank, transfers, added, updated, reviews, error.replace('|', '/')).joinToString("|")
+
+        fun line(stamp: (Long) -> String): String = when {
+            !ok -> "Dernier rapprochement en échec le ${stamp(at)} : $error"
+            !bank -> "Dernier rapprochement le ${stamp(at)} : MoneyPilot non lu, rien de rapproché."
+            else -> "Dernier rapprochement le ${stamp(at)} : $transfers virement(s) lus, $added apparié(s), $updated vente(s) mises à jour, $reviews à valider."
+        }
+
+        companion object {
+            fun decode(text: String?): Status? = text?.split('|', limit = 8)?.takeIf { it.size == 8 }?.let { p ->
+                runCatching {
+                    Status(p[0].toLong(), p[1].toBoolean(), p[2].toBoolean(), p[3].toInt(), p[4].toInt(), p[5].toInt(), p[6].toInt(), p[7])
+                }.getOrNull()
+            }
+        }
+    }
+
+    fun lastStatus(ctx: Context): Status? =
+        Status.decode(ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_LAST, null))
+
+    private fun keep(ctx: Context, s: Status) =
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(K_LAST, s.encode()).apply()
 
     fun transfersOf(b: MoneyPilotExchange.Banque): List<FundsTracking.Transfer> =
         FundsTracking.transfers(b.versements.map { FundsTracking.MoneyPilotTransfer(it.date, it.montant, it.plateforme) })
 
     /** Lecture MoneyPilot puis rapprochement ; à appeler hors du fil principal. */
     suspend fun readAndReconcile(ctx: Context): State = lock.withLock {
+        val now = System.currentTimeMillis()
+        try {
+            reconcileLocked(ctx).also { st ->
+                keep(ctx, Status(now, true, st.lecture.banque != null, st.transfers.size, st.added, st.updated,
+                    st.reviews.count { it.issue != FundsTracking.Issue.LEFT_PENDING }, ""))
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            keep(ctx, Status(now, false, false, 0, 0, 0, 0, "${e.javaClass.simpleName} : ${e.message.orEmpty().take(120)}"))
+            fr.vintedassistant.mobile.data.ErrorStore.record(ctx.applicationContext, fr.vintedassistant.mobile.domain.ErrorLog.Source.ACTION,
+                "Rapprochement des virements", e, "FundsSync")
+            throw e
+        }
+    }
+
+    private suspend fun reconcileLocked(ctx: Context): State {
         val lecture = MoneyPilotExchange.read(ctx)
-        val banque = lecture.banque ?: return@withLock State(lecture)
+        val banque = lecture.banque ?: return State(lecture)
         val repo = (ctx.applicationContext as VintedBoostApp).container.articleRepository
         val transfers = transfersOf(banque)
         val sales = repo.sales.first().map { FundsTracking.fromSale(it) }
@@ -43,7 +88,7 @@ object FundsSync {
         val updated = repo.applyBankProof(sales, proven)
         val state = State(lecture, transfers, result.reviews, result.newDecisions.size, updated)
         runCatching { fr.vintedassistant.mobile.notifications.FundsNotifier.reviews(ctx, result.reviews) }
-        state
+        return state
     }
 
     /** Décision de Mickaël sur une exception (confirmer, choisir, laisser en attente), puis nouveau rapprochement. */

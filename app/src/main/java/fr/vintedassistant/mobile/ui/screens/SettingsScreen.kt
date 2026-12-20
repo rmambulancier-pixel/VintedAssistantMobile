@@ -517,6 +517,14 @@ private fun DiagnosticPage() {
         else failures.joinToString("\n") { (app, why) -> "$app : dernière lecture ratée à $why (ligne précédente du jour affichée)." },
         style = MaterialTheme.typography.bodyMedium,
     )
+    SectionTitle("Rapprochement des virements")
+    val fundsStatus = remember { fr.vintedassistant.mobile.data.FundsSync.lastStatus(context) }
+    val fundsStamp = remember { java.text.SimpleDateFormat("d MMM 'à' HH'h'mm", java.util.Locale.FRANCE) }
+    Text(
+        fundsStatus?.line { fundsStamp.format(java.util.Date(it)) } ?: "Pas encore de rapprochement : il se lance à l'ouverture de l'accueil ou de Ventes.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (fundsStatus?.ok == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+    )
     SectionTitle("Copies avant migration")
     val dbFile = context.getDatabasePath(fr.vintedassistant.mobile.data.local.VintedBoostDatabase.FILE_NAME)
     val dbVersion = remember { fr.vintedassistant.mobile.data.local.PreMigrationBackup.schemaVersion(dbFile) }

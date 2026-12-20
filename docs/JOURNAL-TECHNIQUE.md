@@ -1594,3 +1594,11 @@ Base : branche `claude/coffre-33-fonds-virements` (moteur, partie 1) plus la 1.7
 - Constaté (capture de Mickaël, 18 h 01) : Réglages › Diagnostic ne montrait aucune copie avant migration. Le livrable 1.75.0 annonçait le contraire à tort : la copie existait dans le dossier privé, aucun écran ne l'affichait.
 - Ajout d'une section « Copies avant migration » : version d'Étal, version de la base sur le téléphone et version attendue, puis chaque copie (version copiée, date, taille).
 - Tests : 429 unitaires, 0 échec (liste des copies testée).
+
+## 1.75.2 (20 déc 2026) · Diagnostic : rapprochement visible, statistiques justes
+
+Constats tirés des exports de Mickaël (20 déc, 18 h 09, 1.75.1).
+- Rapprochement des virements : une erreur était avalée sans trace. Désormais chaque lecture garde son état (heure, virements lus, appariés, ventes mises à jour, à valider, ou l'erreur), affiché dans Réglages › Diagnostic et dans le rapport du suivi des erreurs ; un échec est inscrit au suivi des erreurs.
+- Cadencement : la synchronisation eBay (API officielle) ignore les plages par choix, mais notait « attente hors plage » avant de s'exécuter, d'où un taux d'exécution affiché de 57 %. Elle ne consulte plus que la pause après erreur (`Pacer.backoffOnly`) ; les anciennes attentes hors plage ne comptent plus dans le rapport, qui précise « plages ignorées ».
+- Vinted intégré : réussite par champ sur les 30 derniers jours (le prix cumulé à 57 % venait des échecs d'avant la 1.39 ; 20 sur 20 depuis).
+- Tests : 431 unitaires, 0 échec.

@@ -70,6 +70,8 @@ object IncidentLog {
     /** Seuils de sortie de bêta : 20 remplissages d'affilée sans faute, puis 7 jours sans aucun incident. */
     const val STREAK_GOAL = 20
     const val QUIET_DAYS = 7
+    /** Réussite par champ : fenêtre glissante, pour juger la version actuelle plutôt que tout l'historique. */
+    const val FIELD_DAYS = 30
     private const val DAY_MS = 24L * 3600 * 1000
 
     data class Readiness(
@@ -80,8 +82,10 @@ object IncidentLog {
         val incidents7d: Int,
         val reports7d: Int,
         val lastIncidentAt: Long?,
-        /** Champ → (réussites, essais), sur tous les remplissages. */
+        /** Champ → (réussites, essais), sur les remplissages des [FIELD_DAYS] derniers jours. */
         val byField: Map<String, Pair<Int, Int>>,
+        /** Remplissages comptés dans [byField]. */
+        val fieldFills: Int = 0,
         val byKind: Map<Kind, Int>,
     ) {
         val ready: Boolean get() = streak >= STREAK_GOAL && incidents7d == 0
@@ -107,7 +111,8 @@ object IncidentLog {
         }
         val recent = sorted.filter { now - it.at < QUIET_DAYS * DAY_MS && !it.ok }
         val byField = LinkedHashMap<String, Pair<Int, Int>>()
-        fills.forEach { f -> fieldsOf(f).forEach { (name, ok) ->
+        val recentFills = fills.filter { now - it.at < FIELD_DAYS * DAY_MS }
+        recentFills.forEach { f -> fieldsOf(f).forEach { (name, ok) ->
             val (s, t) = byField[name] ?: (0 to 0)
             byField[name] = (s + if (ok) 1 else 0) to (t + 1)
         } }
@@ -119,6 +124,7 @@ object IncidentLog {
             reports7d = recent.count { it.kind == Kind.REPORT },
             lastIncidentAt = sorted.lastOrNull { !it.ok }?.at,
             byField = byField,
+            fieldFills = recentFills.size,
             byKind = sorted.filter { !it.ok }.groupingBy { it.kind }.eachCount(),
         )
     }
@@ -170,7 +176,7 @@ object IncidentLog {
             appendLine("Incidents ces $QUIET_DAYS jours : ${r.incidents7d}, dont ${r.reports7d} signalé(s) par toi")
             if (r.byField.isNotEmpty()) {
                 appendLine()
-                appendLine("RÉUSSITE PAR CHAMP")
+                appendLine("RÉUSSITE PAR CHAMP (${FIELD_DAYS} derniers jours, ${r.fieldFills} remplissage(s))")
                 r.byField.entries.sortedBy { (_, v) -> v.first.toDouble() / v.second }.forEach { (name, v) ->
                     appendLine("- $name : ${v.first}/${v.second} (${v.first * 100 / v.second} %)")
                 }

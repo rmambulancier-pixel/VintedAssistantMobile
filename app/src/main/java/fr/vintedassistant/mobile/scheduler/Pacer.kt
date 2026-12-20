@@ -87,6 +87,18 @@ class Pacer(context: Context, private val dao: SchedulerStateDao) {
         d
     }
 
+    /**
+     * Pause après erreur en cours, pour une action qui ignore volontairement les plages et le délai (synchronisation
+     * eBay par l'API officielle). Rien n'est noté quand la voie est libre : pas de fausse « attente » au journal.
+     */
+    suspend fun backoffOnly(a: Action, now: Long = System.currentTimeMillis()): HumanScheduler.Decision.Wait? = lock.withLock {
+        val s = state(a, now)
+        if (s.backoffUntil <= now) return@withLock null
+        log(JSONObject().put("t", now).put("action", a.name)
+            .put("decision", JSONObject().put("wait", s.backoffUntil - now).put("reason", HumanScheduler.Reason.BACKOFF.name)))
+        HumanScheduler.Decision.Wait(s.backoffUntil, HumanScheduler.Reason.BACKOFF)
+    }
+
     suspend fun succeeded(a: Action, now: Long = System.currentTimeMillis()) = lock.withLock {
         store(HumanScheduler.onSuccess(state(a, now), now, config.zone))
         log(JSONObject().put("t", now).put("action", a.name).put("result", "ok"))
@@ -109,7 +121,10 @@ class Pacer(context: Context, private val dao: SchedulerStateDao) {
         Action.entries.forEach { a ->
             val s = state(a, now)
             val mine = lines.filter { it.optString("action") == a.name }
+            // Synchronisation eBay : plages ignorées volontairement ; les anciennes « attentes hors plage » notées avant
+            // la 1.75.2 étaient suivies d'une exécution et faussaient le taux. Elles ne comptent plus.
             val decisions = mine.mapNotNull { it.optJSONObject("decision") }
+                .filterNot { a in IGNORES_WINDOW && it.optString("reason") == HumanScheduler.Reason.OUTSIDE_WINDOW.name }
             val gos = decisions.filter { it.has("go") }
             val results = mine.filter { it.has("result") }
             perAction.put(a.name, JSONObject()
@@ -124,6 +139,7 @@ class Pacer(context: Context, private val dao: SchedulerStateDao) {
                 .put("reussites", results.count { it.optString("result") == "ok" })
                 .put("echecs", results.count { it.optString("result") != "ok" })
                 .put("delaiMoyenSec", gos.map { it.optLong("go") }.takeIf { it.isNotEmpty() }?.average()?.div(1000) ?: JSONObject.NULL)
+                .put("plages", if (a in IGNORES_WINDOW) "ignorées (synchronisation eBay, API officielle)" else "respectées")
                 .put("dispersionSimuleeSec", JSONObject(HumanScheduler.dispersion(config, a).mapValues { (_, v) -> Math.round(v * 10) / 10.0 })))
         }
         JSONObject().put("reglages", toJson(config)).put("dansUnePlage", HumanScheduler.inWindow(config, now))
@@ -131,6 +147,9 @@ class Pacer(context: Context, private val dao: SchedulerStateDao) {
     }
 
     companion object {
+        /** Actions qui n'attendent que la fin d'une pause après erreur (jamais les plages ni le délai). */
+        val IGNORES_WINDOW = setOf(Action.REFRESH)
+
         /** Réglage « 08:00-13:30, 15:00-22:30 » → plages ; null si illisible. */
         fun windowsOf(text: String) = HumanScheduler.Window.parseList(text)
         val DEFAULT_WINDOWS: List<HumanScheduler.Window> = listOf(

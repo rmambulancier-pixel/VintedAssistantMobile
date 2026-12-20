@@ -47,6 +47,8 @@ private suspend fun appState(context: android.content.Context): List<String> {
         out.add("Bêtas : Vinted intégré ${if (s.betaVintedAccepted) "active" else "inactive"}, Opla « Remplir » ${if (s.betaOplaAccepted) "active" else "inactive"}, Depop « Remplir » ${if (s.betaDepopAccepted) "active" else "inactive"}")
         out.add("eBay connecté : ${c.ebay.vault.connected}")
         out.add("Fiches : ${c.articleRepository.articles.first().size}, ventes : ${c.articleRepository.sales.first().size}")
+        val stamp = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.FRANCE)
+        out.add(fr.vintedassistant.mobile.data.FundsSync.lastStatus(context)?.line { stamp.format(java.util.Date(it)) } ?: "Rapprochement des virements : pas encore lancé")
     }
     return out
 }

@@ -119,4 +119,14 @@ class FundsSuiteTest {
             }
         }
     }
+
+    @Test
+    fun etatDuRapprochementAllerRetour() {
+        val st = fr.vintedassistant.mobile.data.FundsSync.Status(1000, true, true, 12, 3, 3, 1, "")
+        assertEquals(st, fr.vintedassistant.mobile.data.FundsSync.Status.decode(st.encode()))
+        val ko = st.copy(ok = false, error = "IOException : a|b")
+        assertEquals("IOException : a/b", fr.vintedassistant.mobile.data.FundsSync.Status.decode(ko.encode())?.error)
+        assertNull(fr.vintedassistant.mobile.data.FundsSync.Status.decode("n'importe quoi"))
+        assertTrue(st.line { "20 déc" }.contains("12 virement(s) lus, 3 apparié(s)"))
+    }
 }
