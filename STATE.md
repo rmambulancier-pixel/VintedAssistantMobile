@@ -1,11 +1,12 @@
 # STATE
 
 ## État actuel
-- Version 1.76.0 (versionCode 167) sur la branche `feat/centre-1.76` (non fusionnée) : série 1.75 plus la sortie du centre de commandement (1.74.0, 1.74.1).
+- Version 1.76.1 (versionCode 168) sur la branche `feat/centre-1.76.1` (non fusionnée, suite de `feat/centre-1.76`) : série 1.75 plus la sortie du centre de commandement (1.74.0, 1.74.1).
 - Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.76.1 : date de réception prise au virement quand la saisie manuelle lui est postérieure (marquage tardif), saisie rétablie si l'appariement est annulé.
 - 1.76.0 : report des 1.74.0 et 1.74.1 sur la série 1.75 (ligne pour Centre réservée à sa clé, ancien widget retiré).
 - 1.75.4 : ordre chronologique pour les virements récents de même montant, moins de 1 € hors vente, regroupements automatiques limités à 3 ventes.
 - 1.75.3 : anciens virements rapprochés par montant et ordre chronologique, reste validé en lot.

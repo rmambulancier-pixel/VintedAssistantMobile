@@ -196,4 +196,33 @@ class FundsSuiteTest {
         val old = FundsTracking.reconcile(sales, listOf(t), emptyList(), 1, historyBefore = d(30))
         assertEquals(Issue.HISTORY, old.reviews.single().issue)
     }
+
+    @Test
+    fun dateDuVirementRemplaceUnMarquageTardifEtRevientALAnnulation() {
+        val marked = fs(1, 800, Chain().with(Step.RECEIVED, d(80), Source.MANUAL))
+        val t = Transfer("t", d(7), 800, "Vinted")
+        val r = FundsTracking.reconcile(listOf(marked), listOf(t), emptyList(), 1)
+        val proved = FundsTracking.withBankProof(listOf(marked), listOf(t), r.links).single()
+        assertEquals(d(7), proved.chain.date(Step.RECEIVED))
+        assertEquals(Source.MONEYPILOT, proved.chain.dates[Step.RECEIVED]?.source)
+        assertEquals(d(80), proved.manualReceived)
+        // Appariement annulé : la saisie revient telle quelle.
+        val back = FundsTracking.withBankProof(listOf(proved), listOf(t), emptyMap()).single()
+        assertEquals(d(80), back.chain.date(Step.RECEIVED))
+        assertEquals(Source.MANUAL, back.chain.dates[Step.RECEIVED]?.source)
+        assertNull(back.manualReceived)
+        // Saisie antérieure au virement : jamais touchée.
+        val early = fs(2, 800, Chain().with(Step.RECEIVED, d(5), Source.MANUAL))
+        assertEquals(early, FundsTracking.withBankProof(listOf(early), listOf(t), mapOf("t" to listOf(2L))).single())
+    }
+
+    @Test
+    fun saisieMiseDeCoteConserveeDansLaVente() {
+        val text = FundsTracking.encodeSources(mapOf(Step.RECEIVED to Source.MONEYPILOT), d(80))
+        assertEquals(mapOf(Step.RECEIVED to Source.MONEYPILOT), FundsTracking.decodeSources(text))
+        assertEquals(d(80), FundsTracking.decodeManualReceived(text))
+        val sale = Sale(1, null, "Bague", "Bijoux", 800, 0, 0, soldAt = ms(0), listedAt = null,
+            shippingStatus = ShippingStatus.DELIVERED, payoutReceivedAt = ms(7), fundsSources = text)
+        assertEquals(d(80), FundsTracking.fromSale(sale, utc).manualReceived)
+    }
 }

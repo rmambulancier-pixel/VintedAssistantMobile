@@ -932,7 +932,7 @@ class ArticleRepository(
 
     /**
      * Preuve bancaire appliquée : « Virement reçu » (source MoneyPilot, date du virement) sur les ventes appariées,
-     * retiré quand l'appariement a été annulé ; jamais sur une date manuelle. Renvoie le nombre de ventes modifiées.
+     * retiré quand l'appariement a été annulé ; une date manuelle seulement si elle est postérieure au virement (1.76.1), rétablie si l'appariement est annulé. Renvoie le nombre de ventes modifiées.
      */
     suspend fun applyBankProof(before: List<fr.vintedassistant.mobile.domain.FundsTracking.FundsSale>,
                                after: List<fr.vintedassistant.mobile.domain.FundsTracking.FundsSale>,
@@ -940,15 +940,17 @@ class ArticleRepository(
         val old = before.associateBy { it.id }
         var n = 0
         after.forEach { s ->
-            val was = old[s.id]?.chain?.dates?.get(FT.Step.RECEIVED)
+            val prev = old[s.id]
+            val was = prev?.chain?.dates?.get(FT.Step.RECEIVED)
             val now = s.chain.dates[FT.Step.RECEIVED]
-            if (was == now) return@forEach
+            if (was == now && prev?.manualReceived == s.manualReceived) return@forEach
             val entity = saleDao.getById(s.id) ?: return@forEach
             val sources = FT.decodeSources(entity.fundsSources).toMutableMap()
-            if (sources[FT.Step.RECEIVED] == FT.Source.MANUAL || (was?.source == FT.Source.MANUAL)) return@forEach
+            // Le moteur décide (withBankProof) : une saisie manuelle n'est remplacée que si elle est postérieure au
+            // virement relié, et elle revient si l'appariement est annulé.
             val ms = now?.date?.atTime(12, 0)?.atZone(zone)?.toInstant()?.toEpochMilli()
-            if (now == null) sources.remove(FT.Step.RECEIVED) else sources[FT.Step.RECEIVED] = FT.Source.MONEYPILOT
-            saleDao.update(entity.copy(payoutReceivedAt = ms, fundsSources = FT.encodeSources(sources)))
+            if (now == null) sources.remove(FT.Step.RECEIVED) else sources[FT.Step.RECEIVED] = now.source
+            saleDao.update(entity.copy(payoutReceivedAt = ms, fundsSources = FT.encodeSources(sources, s.manualReceived)))
             n++
         }
         return n

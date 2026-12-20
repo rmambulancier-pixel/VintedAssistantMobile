@@ -1639,3 +1639,9 @@ Constats tirés de la liste « À valider » de Mickaël (18 h 28) : 9 cas réce
 - Fusion de `feat/centre-certificat` (1.74.0 et 1.74.1) dans la série 1.75 : `content://fr.vintedassistant.mobile.resume/ligne` (bénéfice net du mois compris), lecture réservée à `fr.centre.app` signé C67076FD…ADF49, diffusion `fr.centre.app.action.REFRESH` à chaque changement des données, ancien widget « Centre de commandement » et ses lectures retirés. Tout le suivi des fonds de la 1.75.4 est gardé (base v21, aucune migration nouvelle).
 - Garde : `CentrePublicationGuardTest` échoue si le fournisseur, l'adresse, la réservation, le certificat, la diffusion ou le bénéfice net disparaissent, ou si l'ancien widget revient. Vérifié en retirant le fournisseur du manifeste : le test échoue.
 - Installable par-dessus la 1.75.4 (versionCode 167, même signature). L'ancien widget posé sur l'écran d'accueil, s'il y est encore, devient « Impossible de charger » : à retirer à la main.
+
+## 1.76.1 (20 déc 2026) · Date de réception : celle du virement quand la saisie est un marquage tardif
+
+- Constaté (capture de Mickaël, 18 h 49) : « Reçu ce mois : 433,03 € (61) » pour des ventes étalées depuis le 16 septembre. Les ventes marquées « viré reçu » à la main portaient la date du marquage (décembre), et une saisie manuelle n'était jamais remplacée, même reliée à son virement.
+- Règle : vente reliée à un virement et date manuelle postérieure à ce virement → la date du virement la remplace (source MoneyPilot) ; la saisie est gardée dans `funds_sources` (`RECEIVED_MANUAL=…`) et revient telle quelle si l'appariement est annulé. Saisie antérieure ou égale au virement, ou vente sans virement : inchangée. Sans migration (colonne existante).
+- Tests : 435 unitaires, 0 échec (remplacement, retour à l'annulation, saisie antérieure intacte, conservation dans la vente).

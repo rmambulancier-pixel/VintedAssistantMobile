@@ -59,6 +59,8 @@ object FundsTracking {
         val soldOn: LocalDate?,
         val chain: Chain = Chain(),
         val active: Boolean = true,
+        /** Date « reçu » saisie à la main, mise de côté quand la date du virement l'a remplacée (1.76.1). */
+        val manualReceived: LocalDate? = null,
     )
 
     /** Mouvement bancaire lu chez MoneyPilot ; négatif : remboursement ou reprise par la plateforme. */
@@ -298,9 +300,16 @@ object FundsTracking {
         val proof = links.flatMap { (t, ids) -> ids.map { it to dateOf[t] } }.toMap()
         return sales.map { s ->
             val old = s.chain.dates[Step.RECEIVED]
+            val bank = proof[s.id]
             when {
+                // Saisie manuelle postérieure au virement : c'est la date du marquage, pas de l'arrivée de l'argent.
+                // La date du virement la remplace ; la saisie est gardée de côté pour le cas où l'appariement est annulé.
+                old?.source == Source.MANUAL && bank != null && old.date != null && old.date.isAfter(bank) ->
+                    s.copy(chain = s.chain.without(Step.RECEIVED).with(Step.RECEIVED, bank, Source.MONEYPILOT), manualReceived = old.date)
                 old?.source == Source.MANUAL -> s
-                s.id in proof -> s.copy(chain = s.chain.without(Step.RECEIVED).with(Step.RECEIVED, proof[s.id], Source.MONEYPILOT))
+                s.id in proof -> s.copy(chain = s.chain.without(Step.RECEIVED).with(Step.RECEIVED, bank, Source.MONEYPILOT))
+                old?.source == Source.MONEYPILOT && s.manualReceived != null ->
+                    s.copy(chain = s.chain.without(Step.RECEIVED).with(Step.RECEIVED, s.manualReceived, Source.MANUAL), manualReceived = null)
                 old?.source == Source.MONEYPILOT -> s.copy(chain = s.chain.without(Step.RECEIVED))
                 else -> s
             }
@@ -354,8 +363,15 @@ object FundsTracking {
     // ---------- Sources des dates (v21) ----------
 
     /** « RELEASED=NOTIFICATION;RECEIVED=MONEYPILOT » : stocké avec la vente, lisible et sans dépendance. */
-    fun encodeSources(sources: Map<Step, Source>): String =
-        Step.entries.mapNotNull { st -> sources[st]?.let { "${st.name}=${it.name}" } }.joinToString(";")
+    fun encodeSources(sources: Map<Step, Source>, manualReceived: LocalDate? = null): String =
+        (Step.entries.mapNotNull { st -> sources[st]?.let { "${st.name}=${it.name}" } } +
+            listOfNotNull(manualReceived?.let { "$MANUAL_KEY=$it" })).joinToString(";")
+
+    private const val MANUAL_KEY = "RECEIVED_MANUAL"
+
+    /** Date manuelle mise de côté (clé ignorée par [decodeSources]). */
+    fun decodeManualReceived(text: String): LocalDate? = text.split(';').firstOrNull { it.startsWith("$MANUAL_KEY=") }
+        ?.substringAfter('=')?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
     fun decodeSources(text: String): Map<Step, Source> = text.split(';').mapNotNull { part ->
         val (k, v) = part.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
@@ -381,7 +397,8 @@ object FundsTracking {
         // Passé par with() une notification serait ignorée : « Virement reçu » ne vient que de la banque ou de Mickaël.
         sale.payoutReceivedAt?.let { c = c.with(Step.RECEIVED, day(it), src(Step.RECEIVED, Source.MANUAL)) }
         return FundsSale(sale.id, sale.platform, Payouts.netExpectedCents(sale), sale.salePriceCents,
-            day(sale.soldAt).takeIf { sale.dateKnown }, c, active = sale.counted && sale.refundedAt == null)
+            day(sale.soldAt).takeIf { sale.dateKnown }, c, active = sale.counted && sale.refundedAt == null,
+            manualReceived = decodeManualReceived(sale.fundsSources))
     }
 
     // ---------- Notifications des plateformes ----------
