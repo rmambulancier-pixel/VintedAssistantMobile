@@ -29,6 +29,7 @@ import fr.vintedassistant.mobile.domain.SaleValidation
 import fr.vintedassistant.mobile.domain.ShippingStatus
 import fr.vintedassistant.mobile.domain.ReturnFlow
 import fr.vintedassistant.mobile.domain.DAY_MS
+import fr.vintedassistant.mobile.domain.FundsTracking as FT
 import fr.vintedassistant.mobile.domain.VintedEventKind
 import fr.vintedassistant.mobile.domain.VintedNotice
 import fr.vintedassistant.mobile.domain.VintedNotificationClassifier
@@ -860,9 +861,111 @@ class ArticleRepository(
      * Suivi des virements (1.61.0) : ne touche que les trois dates constatées (livraison,
      * libération des fonds, virement reçu). Prix, article, notes et historique inchangés.
      */
-    suspend fun setSalePayoutDates(saleId: Long, deliveredAt: Long?, fundsReleasedAt: Long?, payoutReceivedAt: Long?) {
+    /**
+     * Dates du suivi des fonds saisies par Mickaël : chaque date modifiée devient une correction manuelle (elle prime
+     * sur les notifications et sur MoneyPilot). [transferRequestedAt] : garder la valeur actuelle si non fourni.
+     */
+    suspend fun setSalePayoutDates(saleId: Long, deliveredAt: Long?, fundsReleasedAt: Long?, payoutReceivedAt: Long?,
+                                   transferRequestedAt: Long? = KEEP) {
         val sale = saleDao.getById(saleId) ?: return
-        saleDao.update(sale.copy(deliveredAt = deliveredAt, fundsReleasedAt = fundsReleasedAt, payoutReceivedAt = payoutReceivedAt))
+        val transfer = if (transferRequestedAt == KEEP) sale.transferRequestedAt else transferRequestedAt
+        val sources = FT.decodeSources(sale.fundsSources).toMutableMap()
+        fun mark(step: FT.Step, old: Long?, new: Long?) {
+            if (old == new) return
+            if (new == null) sources.remove(step) else sources[step] = FT.Source.MANUAL
+        }
+        mark(FT.Step.DELIVERED, sale.deliveredAt, deliveredAt)
+        mark(FT.Step.RELEASED, sale.fundsReleasedAt, fundsReleasedAt)
+        mark(FT.Step.TRANSFER_REQUESTED, sale.transferRequestedAt, transfer)
+        mark(FT.Step.RECEIVED, sale.payoutReceivedAt, payoutReceivedAt)
+        saleDao.update(sale.copy(deliveredAt = deliveredAt, fundsReleasedAt = fundsReleasedAt, payoutReceivedAt = payoutReceivedAt,
+            transferRequestedAt = transfer, fundsSources = FT.encodeSources(sources)))
+    }
+
+    // ---------- Suivi des fonds (Coffre#33) ----------
+
+    private val fundsDao = db.fundsDecisionDao()
+
+    val fundsDecisions: Flow<List<fr.vintedassistant.mobile.domain.FundsTracking.Decision>> =
+        fundsDao.observeAll().map { l -> l.map { it.toDecision() } }
+
+    suspend fun fundsJournal(): List<fr.vintedassistant.mobile.domain.FundsTracking.Decision> = fundsDao.getAll().map { it.toDecision() }
+
+    /** Ajoute au journal ; un numéro déjà présent est ignoré (le journal ne fait qu'ajouter). */
+    suspend fun addFundsDecisions(list: List<fr.vintedassistant.mobile.domain.FundsTracking.Decision>) {
+        if (list.isNotEmpty()) fundsDao.insertAll(list.map {
+            fr.vintedassistant.mobile.data.local.FundsDecisionEntity(it.seq, it.kind.name, it.transferId, it.saleIds.joinToString(","), it.at, it.undoes)
+        })
+    }
+
+    private fun fr.vintedassistant.mobile.data.local.FundsDecisionEntity.toDecision() = fr.vintedassistant.mobile.domain.FundsTracking.Decision(
+        seq, fr.vintedassistant.mobile.domain.FundsTracking.Kind.valueOf(kind), transferId,
+        saleIds.split(',').mapNotNull { it.trim().toLongOrNull() }, at, undoes,
+    )
+
+    /**
+     * Pose une étape datée [at] venant de [source], selon les règles de la chaîne : une correction manuelle prime, une
+     * notification ne remplace pas une date manuelle et ne pose jamais « Virement reçu », un doublon garde la date la
+     * plus ancienne. Renvoie vrai si la vente a changé.
+     */
+    suspend fun setFundsStep(saleId: Long, step: fr.vintedassistant.mobile.domain.FundsTracking.Step, at: Long?,
+                             source: fr.vintedassistant.mobile.domain.FundsTracking.Source,
+                             zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Boolean {
+        val entity = saleDao.getById(saleId) ?: return false
+        val before = FT.fromSale(entity.toDomain(), zone).chain
+        val date = at?.let { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+        val after = before.with(step, date, source)
+        if (after == before) return false
+        val sources = FT.decodeSources(entity.fundsSources).toMutableMap().apply { this[step] = source }
+        val ms = at
+        val updated = when (step) {
+            FT.Step.SHIPPED -> entity.copy(shippedAt = ms ?: entity.shippedAt)
+            FT.Step.DELIVERED -> entity.copy(deliveredAt = ms)
+            FT.Step.RELEASED -> entity.copy(fundsReleasedAt = ms)
+            FT.Step.TRANSFER_REQUESTED -> entity.copy(transferRequestedAt = ms)
+            FT.Step.RECEIVED -> entity.copy(payoutReceivedAt = ms)
+            FT.Step.SOLD -> entity
+        }
+        saleDao.update(updated.copy(fundsSources = FT.encodeSources(sources)))
+        return true
+    }
+
+    /**
+     * Preuve bancaire appliquée : « Virement reçu » (source MoneyPilot, date du virement) sur les ventes appariées,
+     * retiré quand l'appariement a été annulé ; jamais sur une date manuelle. Renvoie le nombre de ventes modifiées.
+     */
+    suspend fun applyBankProof(before: List<fr.vintedassistant.mobile.domain.FundsTracking.FundsSale>,
+                               after: List<fr.vintedassistant.mobile.domain.FundsTracking.FundsSale>,
+                               zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Int {
+        val old = before.associateBy { it.id }
+        var n = 0
+        after.forEach { s ->
+            val was = old[s.id]?.chain?.dates?.get(FT.Step.RECEIVED)
+            val now = s.chain.dates[FT.Step.RECEIVED]
+            if (was == now) return@forEach
+            val entity = saleDao.getById(s.id) ?: return@forEach
+            val sources = FT.decodeSources(entity.fundsSources).toMutableMap()
+            if (sources[FT.Step.RECEIVED] == FT.Source.MANUAL || (was?.source == FT.Source.MANUAL)) return@forEach
+            val ms = now?.date?.atTime(12, 0)?.atZone(zone)?.toInstant()?.toEpochMilli()
+            if (now == null) sources.remove(FT.Step.RECEIVED) else sources[FT.Step.RECEIVED] = FT.Source.MONEYPILOT
+            saleDao.update(entity.copy(payoutReceivedAt = ms, fundsSources = FT.encodeSources(sources)))
+            n++
+        }
+        return n
+    }
+
+    /**
+     * Notification de fonds (libérés, transfert demandé) : pose l'étape sur les ventes reconnues sans ambiguïté
+     * (FundsTracking.noticeTargets). Renvoie les ventes modifiées.
+     */
+    suspend fun fundsFromNotice(title: String, text: String, postedAt: Long, platform: String): List<Long> {
+        val step = FT.stepFromNotice(title, text) ?: return emptyList()
+        val sales = saleDao.getAll().map { it.toDomain() }
+        val article = VintedNotificationClassifier.matchArticle("$title $text", getAllArticles())
+        val saleOfArticle = article?.let { a -> sales.filter { it.articleId == a.id && it.counted }.maxByOrNull { it.soldAt }?.id }
+        val targets = FT.noticeTargets(step, platform, VintedNotificationClassifier.amountCents("$title $text"), saleOfArticle,
+            sales.map { FT.fromSale(it) })
+        return targets.filter { setFundsStep(it, step, postedAt, FT.Source.NOTIFICATION) }
     }
 
     suspend fun getSale(saleId: Long) = saleDao.getById(saleId)
@@ -907,6 +1010,11 @@ class ArticleRepository(
     /** Notification Vinted reçue : vente enregistrée, ou réponse préparée pour un message, une offre, un favori. */
     suspend fun processNotification(key: String, postedAt: Long, title: String, text: String, priceDropPercent: Int, platform: String = "Vinted"): Handled {
         if (!recordNotification(key, postedAt, title, text, platform)) return Handled(null, null)
+        // Fonds libérés ou transfert demandé : chaîne de suivi des fonds (Coffre#33), sans toucher au reste.
+        if (runCatching { fundsFromNotice(title, text, postedAt, platform) }.getOrDefault(emptyList()).isNotEmpty()) {
+            noticeDao.markHandledByKey(key)
+            return Handled(null, null)
+        }
         val kind = VintedNotificationClassifier.classify(title, text)
         if (kind == fr.vintedassistant.mobile.domain.VintedEventKind.SALE) {
             return Handled(if (fr.vintedassistant.mobile.domain.SellerApps.autoSale(platform)) saleFromNotice(key, title, text, platform) else null, null)
@@ -978,3 +1086,6 @@ class ArticleRepository(
         vintedUrl = f.vintedUrl,
     )
 }
+
+/** « Garder la valeur actuelle » pour une date facultative de [ArticleRepository.setSalePayoutDates]. */
+private const val KEEP = Long.MIN_VALUE

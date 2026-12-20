@@ -178,6 +178,17 @@ object FundsTracking {
             val options = if (singles.isNotEmpty()) singles.map { listOf(it.id) } else groups
             val base = "${t.platform}, ${Money.formatEuros(t.amountCents)} le ${t.date}"
             if (options.isEmpty()) {
+                // Historique : virement déjà marqué reçu à la main sur une seule vente du même montant, à 3 jours près.
+                // On le relie pour qu'il ne revienne pas en exception ; la date manuelle reste celle de la vente.
+                val marked = sales.filter { it.active && it.id !in used && SalePlatform.of(it.platform) == SalePlatform.of(t.platform) &&
+                    it.chain.dates[Step.RECEIVED]?.source == Source.MANUAL && close(it.netCents, t.amountCents) &&
+                    it.chain.date(Step.RECEIVED)?.let { d -> kotlin.math.abs(d.toEpochDay() - t.date.toEpochDay()) <= 3 } == true }
+                if (marked.size == 1 && t.id !in parked) {
+                    decisions += Decision(++seq, Kind.AUTO, t.id, listOf(marked[0].id), at)
+                    links[t.id] = listOf(marked[0].id)
+                    used += marked[0].id
+                    continue
+                }
                 val fees = cands.filter { it.netCents > t.amountCents && it.grossCents > 0 &&
                     (it.netCents - t.amountCents) * 100 <= it.grossCents * FEES_GAP_PERCENT }
                     .sortedBy { it.netCents - t.amountCents }
@@ -296,16 +307,79 @@ object FundsTracking {
         else -> MainStatus.TO_SHIP
     }
 
-    /** Vente enregistrée vue par le suivi. Dates d'avant la 1.72 : expédition lue en notification, le reste saisi à la main. */
+    // ---------- Sources des dates (v21) ----------
+
+    /** « RELEASED=NOTIFICATION;RECEIVED=MONEYPILOT » : stocké avec la vente, lisible et sans dépendance. */
+    fun encodeSources(sources: Map<Step, Source>): String =
+        Step.entries.mapNotNull { st -> sources[st]?.let { "${st.name}=${it.name}" } }.joinToString(";")
+
+    fun decodeSources(text: String): Map<Step, Source> = text.split(';').mapNotNull { part ->
+        val (k, v) = part.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
+        val st = Step.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
+        val so = Source.entries.firstOrNull { it.name == v } ?: return@mapNotNull null
+        st to so
+    }.toMap()
+
+    /**
+     * Vente enregistrée vue par le suivi. Source connue (v21) : celle enregistrée ; sinon, comme avant la 1.75 :
+     * expédition lue en notification, le reste saisi à la main.
+     */
     fun fromSale(sale: Sale, zone: ZoneId = ZoneId.systemDefault()): FundsSale {
         fun day(ms: Long?) = ms?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+        val known = decodeSources(sale.fundsSources)
+        fun src(st: Step, default: Source) = known[st] ?: default
         var c = Chain()
         val shipped = sale.shippingStatus != ShippingStatus.TO_SHIP
-        if (shipped || sale.shippedAt != null) c = c.with(Step.SHIPPED, day(sale.shippedAt), Source.NOTIFICATION)
-        if (sale.shippingStatus == ShippingStatus.DELIVERED || sale.deliveredAt != null) c = c.with(Step.DELIVERED, day(sale.deliveredAt), Source.MANUAL)
-        sale.fundsReleasedAt?.let { c = c.with(Step.RELEASED, day(it), Source.MANUAL) }
-        sale.payoutReceivedAt?.let { c = c.with(Step.RECEIVED, day(it), Source.MANUAL) }
+        if (shipped || sale.shippedAt != null) c = c.with(Step.SHIPPED, day(sale.shippedAt), src(Step.SHIPPED, Source.NOTIFICATION))
+        if (sale.shippingStatus == ShippingStatus.DELIVERED || sale.deliveredAt != null) c = c.with(Step.DELIVERED, day(sale.deliveredAt), src(Step.DELIVERED, Source.MANUAL))
+        sale.fundsReleasedAt?.let { c = c.with(Step.RELEASED, day(it), src(Step.RELEASED, Source.MANUAL)) }
+        sale.transferRequestedAt?.let { c = c.with(Step.TRANSFER_REQUESTED, day(it), src(Step.TRANSFER_REQUESTED, Source.MANUAL)) }
+        // Passé par with() une notification serait ignorée : « Virement reçu » ne vient que de la banque ou de Mickaël.
+        sale.payoutReceivedAt?.let { c = c.with(Step.RECEIVED, day(it), src(Step.RECEIVED, Source.MANUAL)) }
         return FundsSale(sale.id, sale.platform, Payouts.netExpectedCents(sale), sale.salePriceCents,
             day(sale.soldAt).takeIf { sale.dateKnown }, c, active = sale.counted && sale.refundedAt == null)
+    }
+
+    // ---------- Notifications des plateformes ----------
+
+    /**
+     * Étape annoncée par une notification de plateforme, ou null. Les textes exacts des plateformes ne sont pas
+     * documentés : mots-clés larges, à confirmer sur de vraies notifications. Jamais « Virement reçu ».
+     */
+    fun stepFromNotice(title: String, text: String): Step? {
+        val t = "$title $text".lowercase()
+        val transfer = Regex("virement (est )?(en cours|demandé|effectué|envoyé|initié)|transf[eé]r[eé]?\\w* (vers|sur) ton compte|vers ton compte bancaire|versement (a été )?(envoyé|initié|effectué|en cours)|payout (has been )?(sent|initiated)")
+        val released = Regex("porte-monnaie|fonds (sont |ont été )?(disponibles|libérés|débloqués)|argent (est )?disponible|paiement (a été )?(libéré|débloqué)|funds (are )?(now )?available")
+        return when {
+            transfer.containsMatchIn(t) -> Step.TRANSFER_REQUESTED
+            released.containsMatchIn(t) -> Step.RELEASED
+            else -> null
+        }
+    }
+
+    /**
+     * Ventes concernées par une notification de fonds, sans deviner :
+     * - pièce reconnue dans le texte : sa vente en attente sur la plateforme ;
+     * - sinon, montant lu : la seule vente (fonds libérés) ou l'ensemble des ventes libérées (transfert du porte-monnaie)
+     *   dont le net attendu correspond, à quelques centimes près ;
+     * - sinon : aucune (la notification reste dans le journal des notifications).
+     */
+    fun noticeTargets(step: Step, platform: String, amountCents: Long?, articleSaleId: Long?, sales: List<FundsSale>,
+                      tolerance: Long = TOLERANCE_CENTS): List<Long> {
+        val open = sales.filter { it.active && !it.chain.received && SalePlatform.of(it.platform) == SalePlatform.of(platform) }
+        if (articleSaleId != null) return open.filter { it.id == articleSaleId && it.chain.step < step }.map { it.id }
+        if (amountCents == null || amountCents <= 0) return emptyList()
+        fun close(a: Long) = kotlin.math.abs(a - amountCents) <= tolerance
+        return when (step) {
+            Step.RELEASED -> open.filter { it.chain.step < Step.RELEASED && close(it.netCents) }.takeIf { it.size == 1 }?.map { it.id }.orEmpty()
+            Step.TRANSFER_REQUESTED -> {
+                val released = open.filter { it.chain.step == Step.RELEASED }
+                when {
+                    released.isNotEmpty() && close(released.sumOf { it.netCents }) -> released.map { it.id }
+                    else -> released.filter { close(it.netCents) }.takeIf { it.size == 1 }?.map { it.id }.orEmpty()
+                }
+            }
+            else -> emptyList()
+        }
     }
 }

@@ -191,3 +191,17 @@ interface PurchaseDao {
     @Query("DELETE FROM purchase_orders WHERE id = :id")
     suspend fun deleteOrder(id: Long): Int
 }
+
+
+@Dao
+interface FundsDecisionDao {
+    @Query("SELECT * FROM funds_decisions ORDER BY seq")
+    fun observeAll(): Flow<List<FundsDecisionEntity>>
+
+    @Query("SELECT * FROM funds_decisions ORDER BY seq")
+    suspend fun getAll(): List<FundsDecisionEntity>
+
+    /** Le journal ne fait qu'ajouter : un numéro déjà pris est ignoré, jamais remplacé. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(decisions: List<FundsDecisionEntity>)
+}

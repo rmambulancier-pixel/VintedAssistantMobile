@@ -40,7 +40,7 @@ fun MoneyPilotCard(sales: List<Sale>, framed: Boolean = true) {
     val orders by c.purchaseRepository.orders.collectAsState(emptyList())
     val supplies by c.supplies.items.collectAsState(emptyList())
     var lecture by remember { mutableStateOf<MoneyPilotExchange.Lecture?>(null) }
-    LaunchedEffect(sales.size, orders.size, supplies.size) { lecture = withContext(Dispatchers.IO) { MoneyPilotExchange.read(ctx) } }
+    LaunchedEffect(sales.size, orders.size, supplies.size) { lecture = withContext(Dispatchers.IO) { fr.vintedassistant.mobile.data.FundsSync.readAndReconcile(ctx).lecture } }
     val l = lecture ?: return
     if (l.etat == "absent") return
     val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = body@{

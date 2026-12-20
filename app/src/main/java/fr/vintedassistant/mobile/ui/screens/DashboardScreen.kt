@@ -236,7 +236,7 @@ private fun rememberHomeTodo(
     LaunchedEffect(sales.size, orders.size, supplies.size, refresh) {
         bank = withContext(Dispatchers.IO) {
             runCatching {
-                val l = MoneyPilotExchange.read(context)
+                val l = fr.vintedassistant.mobile.data.FundsSync.readAndReconcile(context).lecture
                 when {
                     l.etat == "absent" -> 0
                     l.banque == null -> 1

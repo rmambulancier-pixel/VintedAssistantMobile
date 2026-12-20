@@ -1575,3 +1575,16 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 
 - Constaté (captures de 19 h 03 et 19 h 04) : la ligne Coffre « Délai dans 4 jours · J-4 » a disparu une minute plus tard (« 3 applis »). La règle masquait Coffre aussi quand la lecture échouait. Désormais, une lecture ratée reprend la dernière ligne lue avec succès le même jour ; une ligne vide publiée par Coffre (« rien à signaler ») la remplace toujours. La raison de l'échec (fournisseur introuvable, signature, accès refusé, réponse vide, document illisible…) et son heure sont visibles dans Réglages › Diagnostic › Centre de commandement. Cause exacte non établie d'ici : à lire dans le diagnostic au prochain échec.
 - Constaté aussi : à 5 × 3, la ligne Coffre était coupée en bas quand le titre MesHeures passe sur deux lignes. À cette taille, le widget prend une présentation resserrée sans les noms des applications (l'icône suffit) ; à partir d'environ 330 dp de haut (5 × 4), les noms reviennent. Vérifié en capture à 314 dp.
+
+## 1.75.0 (20 déc 2026) · Fonds et virements branchés, écran Ventes compact (Coffre#33, parties 2 et 3)
+
+Base : branche `claude/coffre-33-fonds-virements` (moteur, partie 1) plus la 1.73.1. Compilé, testé et signé en local, sans GitHub Actions.
+
+- Migration 20 → 21 additive (AutoMigration) : ventes `transfer_requested_at` (nullable) et `funds_sources` (défaut vide), table `funds_decisions` (journal des appariements, ajout seul). Copie de la base avant migration par `PreMigrationBackup` (3 copies gardées). Test : aucune table ni colonne retirée ou changée entre 20.json et 21.json.
+- Rapprochement à chaque lecture MoneyPilot (`FundsSync`) : écran Ventes, accueil, carte MoneyPilot. Appariements sûrs inscrits au journal (AUTO) et ventes passées « Reçue » à la date du virement ; une saisie manuelle n'est jamais écrasée.
+- Historique : un virement déjà marqué reçu à la main sur une seule vente du même net, à 3 jours près, est relié sans exception (sinon chaque ancien virement serait revenu « Aucune vente correspondante »).
+- Notifications Vinted et eBay : « fonds disponibles / porte-monnaie » → fonds libérés, « virement en cours » → transfert demandé, seulement si la vente est identifiable (pièce reconnue, ou montant unique, ou somme exacte des ventes libérées). Jamais « reçu » par notification. Mots-clés larges : textes réels des plateformes non vérifiés.
+- Notification « N virements à valider », une seule, mise à jour, une fois par exception ; le tap ouvre Ventes, « À valider ».
+- Écran Ventes : lignes compactes (statut, titre sur une ligne, date, plateforme, net), un tap déplie la fiche complète. Filtres Toutes, À expédier, En route, Fonds en attente, Reçues, À valider, Retours, Annulées, Colis perdus, À corriger (« Livrées » seulement depuis Stock). Bandeau des fonds du mois. Exceptions avec Confirmer, propositions alternatives, Laisser en attente ; journal avec Annuler. Proposition FIFO retirée.
+- Dates de virement : champ « Transfert demandé » ajouté ; les dates modifiées à la main sont marquées manuelles.
+- Tests : 428 unitaires, 0 échec (dont FundsSuiteTest, 7 tests). Pas de capture de l'écran Ventes : il exige l'application réelle (conteneur), à vérifier sur le Pixel.

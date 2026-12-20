@@ -85,6 +85,10 @@ data class Sale(
     val fundsReleasedAt: Long? = null,
     /** Date à laquelle le virement est arrivé sur le compte, null si pas encore reçu ou non marqué. */
     val payoutReceivedAt: Long? = null,
+    /** Date de la demande de transfert vers le compte (v21), null si pas encore ou inconnue. */
+    val transferRequestedAt: Long? = null,
+    /** Source de chaque date du suivi des fonds (v21), voir FundsTracking.encodeSources. */
+    val fundsSources: String = "",
 ) {
     val inReturn: Boolean get() = shippingStatus == ShippingStatus.RETURN_DISPUTE ||
         shippingStatus == ShippingStatus.RETURN_TRANSIT || shippingStatus == ShippingStatus.UNCLAIMED

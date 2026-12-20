@@ -28,7 +28,10 @@ import androidx.compose.ui.unit.dp
 import fr.vintedassistant.mobile.domain.Money
 import fr.vintedassistant.mobile.domain.Payouts
 import fr.vintedassistant.mobile.domain.Sale
-import fr.vintedassistant.mobile.exchange.MoneyPilotExchange
+import fr.vintedassistant.mobile.data.FundsSync
+import fr.vintedassistant.mobile.domain.FundsTracking
+import androidx.compose.runtime.collectAsState
+import java.time.YearMonth
 import fr.vintedassistant.mobile.ui.container
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,132 +42,106 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Section « Virements » de l'écran Ventes (1.61.0) : totaux reçus et en attente par
- * plateforme, ventes non virées plus anciennes d'abord, virements bancaires lus chez
- * MoneyPilot quand l'échange est actif. Aucun appariement inventé : la proposition FIFO
- * est étiquetée comme telle et ne marque rien sans confirmation de Mickael.
+ * Bandeau des fonds (Coffre#33) : totaux du mois par étape, nombre d'exceptions à valider, état de la lecture
+ * MoneyPilot. Les chiffres viennent de la chaîne de chaque vente ; rien n'est prédit.
  */
 @Composable
-fun PayoutsHeader(sales: List<Sale>) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var lecture by remember { mutableStateOf<MoneyPilotExchange.Lecture?>(null) }
-    LaunchedEffect(sales.size) { lecture = withContext(Dispatchers.IO) { MoneyPilotExchange.read(context) } }
-    val totals = remember(sales) { Payouts.totalsByPlatform(sales) }
-    val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE) }
-    var proposalFor by remember { mutableStateOf<Pair<String, List<Sale>>?>(null) }
-
-    proposalFor?.let { (platform, proposed) ->
-        AlertDialog(
-            onDismissRequest = { proposalFor = null },
-            title = { Text("Proposition d'appariement $platform") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "Les virements $platform lus en banque via MoneyPilot couvrent, en commençant par les ventes " +
-                            "les plus anciennes, ces ${proposed.size} vente(s) pour ${Money.formatEuros(proposed.sumOf { Payouts.netExpectedCents(it) })}. " +
-                            "C'est une proposition, pas une certitude : vérifie avant de confirmer. " +
-                            "Elles seront marquées « viré reçu » à la date d'aujourd'hui, modifiable ensuite vente par vente.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    proposed.forEach { s ->
-                        Text("• ${s.title.take(50)} : ${Money.formatEuros(Payouts.netExpectedCents(s))} net",
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val now = System.currentTimeMillis()
-                    scope.launch {
-                        proposed.forEach { s ->
-                            runCatching {
-                                context.container().articleRepository.setSalePayoutDates(
-                                    s.id, s.deliveredAt, s.fundsReleasedAt ?: now, now,
-                                )
-                            }
-                        }
-                    }
-                    proposalFor = null
-                }) { Text("Confirmer, marquer virées") }
-            },
-            dismissButton = { TextButton(onClick = { proposalFor = null }) { Text("Annuler") } },
-        )
-    }
-
+fun FundsBanner(state: FundsSync.State?, sales: List<Sale>, onReview: () -> Unit) {
+    val fs = remember(sales) { sales.map { FundsTracking.fromSale(it) } }
+    val all = remember(fs) { FundsTracking.totals(fs, YearMonth.now()).last() }
+    val reviews = state?.reviews.orEmpty().count { it.issue != FundsTracking.Issue.LEFT_PENDING }
     ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Virements des plateformes", style = MaterialTheme.typography.titleSmall)
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Fonds des ventes", style = MaterialTheme.typography.titleSmall)
+            Text("Reçu ce mois : ${Money.formatEuros(all.receivedThisMonth.cents)} (${all.receivedThisMonth.saleIds.size})",
+                style = MaterialTheme.typography.bodyMedium)
             Text(
-                "Net attendu = prix moins frais. Dates constatées par toi, jamais prédites : " +
-                    "« Fonds libérés » quand la plateforme débloque l'argent, « Viré reçu » quand il arrive sur ton compte.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                "Fonds libérés ${Money.formatEuros(all.releasedNotReceived.cents)} • transfert demandé " +
+                    "${Money.formatEuros(all.transferRequested.cents)} • avant libération ${Money.formatEuros(all.beforeRelease.cents)}",
+                style = MaterialTheme.typography.bodySmall,
             )
-            if (totals.isEmpty()) Text("Aucune vente de plateforme à suivre.", style = MaterialTheme.typography.bodySmall)
-            totals.forEach { t ->
-                Text(
-                    "${t.platform} : reçu ${Money.formatEuros(t.receivedCents)} (${t.paidCount} vente(s)) • " +
-                        "en attente ${Money.formatEuros(t.pendingCents)} " +
-                        "(${t.waitingCount} en attente, ${t.releasedCount} fonds libérés)",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Payouts.stepsNote(t.platform)?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            Text(moneyPilotLine(state), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (reviews > 0) Button(onClick = onReview, modifier = Modifier.fillMaxWidth()) {
+                Text(if (reviews == 1) "1 virement à valider" else "$reviews virements à valider")
             }
-            val banque = lecture?.banque
-            when {
-                lecture == null -> Unit
-                banque != null -> {
-                    if (banque.versements.isEmpty()) {
-                        Text("MoneyPilot : aucun virement de plateforme lu en banque sur la période.",
-                            style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        Text("Virements lus en banque via MoneyPilot, plus récents d'abord :",
-                            style = MaterialTheme.typography.bodySmall)
-                        banque.versements.sortedByDescending { it.date }.take(12).forEach { v ->
-                            Text(
-                                "• ${v.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRANCE))} : " +
-                                    "${v.plateforme} ${Money.formatEuros(v.montant)}",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        if (banque.versements.size > 12) {
-                            Text("… et ${banque.versements.size - 12} plus anciens.", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    // Proposition FIFO par plateforme, seulement s'il y a un excédent bancaire non marqué.
-                    totals.forEach { t ->
-                        val bankTotal = banque.versements.filter { it.plateforme == t.platform }.sumOf { it.montant }
-                        val proposed = remember(sales, bankTotal) { Payouts.fifoProposal(sales, t.platform, bankTotal) }
-                        if (proposed.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = { proposalFor = t.platform to proposed },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    "Proposition ${t.platform} : ${proposed.size} vente(s), " +
-                                        "${Money.formatEuros(proposed.sumOf { Payouts.netExpectedCents(it) })} sans doute déjà virés, à confirmer",
-                                )
-                            }
-                        }
-                    }
-                }
-                lecture?.etat == "desactive" -> Text(
-                    "Échange MoneyPilot coupé : les virements bancaires ne sont pas lus. Le suivi vente par vente reste manuel.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                else -> Text(
-                    "MoneyPilot absent ou pas à jour : les virements bancaires ne sont pas lus. Le suivi vente par vente reste manuel.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Text(
-                "Ci-dessous, les ventes non virées, plus anciennes d'abord. Date du ${dateFormat.format(Date())}.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
+}
+
+fun moneyPilotLine(state: FundsSync.State?): String = when {
+    state == null -> "Lecture MoneyPilot en cours…"
+    state.lecture.banque != null -> "MoneyPilot : ${state.transfers.size} virement(s) lus en banque" +
+        (if (state.added > 0) ", ${state.added} apparié(s) à cette lecture" else "") + "."
+    state.lecture.etat == "desactive" -> "Échange MoneyPilot coupé : virements bancaires non lus, suivi manuel."
+    else -> "MoneyPilot absent ou pas à jour : virements bancaires non lus, suivi manuel."
+}
+
+/**
+ * Exceptions à valider et journal des décisions (Coffre#33). Étal n'apparie d'office que les cas sûrs ; ici Mickael
+ * confirme, choisit une autre proposition ou laisse en attente. Toute décision s'annule depuis le journal.
+ */
+@Composable
+fun FundsReviewSection(state: FundsSync.State?, sales: List<Sale>, onState: (FundsSync.State) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val journal by remember { context.container().articleRepository.fundsDecisions }.collectAsState(initial = emptyList())
+    val byId = remember(sales) { sales.associateBy { it.id } }
+    val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRANCE) }
+    fun act(block: suspend () -> FundsSync.State) {
+        scope.launch { runCatching { withContext(Dispatchers.IO) { block() } }.onSuccess(onState) }
+    }
+    fun names(ids: List<Long>) = ids.joinToString(" + ") { id -> byId[id]?.let { "« ${it.title.take(32)} » ${Money.formatEuros(Payouts.netExpectedCents(it))}" } ?: "vente $id" }
+    val transfers = state?.transfers.orEmpty().associateBy { it.id }
+    val open = state?.reviews.orEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (open.isEmpty()) Text("Aucun virement à valider.", style = MaterialTheme.typography.bodySmall)
+        open.forEach { r ->
+            val t = transfers[r.transferId]
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(r.issue.label, style = MaterialTheme.typography.titleSmall)
+                    t?.let { Text("Virement ${it.platform} du ${it.date.format(fmt)} : ${Money.formatEuros(it.amountCents)}", style = MaterialTheme.typography.bodyMedium) }
+                    r.reasons.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (r.proposal.isNotEmpty()) Text("Proposition : ${names(r.proposal)}", style = MaterialTheme.typography.bodySmall)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (r.proposal.isNotEmpty()) Button(onClick = {
+                            act { FundsSync.decide(context, FundsTracking.Kind.CONFIRMED, r.transferId, r.proposal) }
+                        }) { Text("Confirmer") }
+                        if (r.issue != FundsTracking.Issue.LEFT_PENDING) TextButton(onClick = {
+                            act { FundsSync.decide(context, FundsTracking.Kind.LEFT_PENDING, r.transferId, emptyList()) }
+                        }) { Text("Laisser en attente") }
+                    }
+                    r.alternatives.forEach { alt ->
+                        OutlinedButton(onClick = { act { FundsSync.decide(context, FundsTracking.Kind.CONFIRMED, r.transferId, alt) } },
+                            modifier = Modifier.fillMaxWidth()) { Text("Plutôt : ${names(alt)}", maxLines = 2) }
+                    }
+                }
+            }
+        }
+        val undone = journal.mapNotNull { it.undoes }.toSet()
+        val live = journal.filter { it.kind != FundsTracking.Kind.UNDONE && it.seq !in undone }.sortedByDescending { it.seq }.take(10)
+        if (live.isNotEmpty()) {
+            Text("Journal des appariements", style = MaterialTheme.typography.titleSmall)
+            live.forEach { d ->
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(
+                        "${kindLabel(d.kind)} : " + (transfers[d.transferId]?.let { "${it.platform} ${Money.formatEuros(it.amountCents)} du ${it.date.format(fmt)}" } ?: d.transferId) +
+                            (if (d.saleIds.isNotEmpty()) " → ${names(d.saleIds)}" else ""),
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { act { FundsSync.undo(context, d.seq) } }) { Text("Annuler", maxLines = 1, softWrap = false) }
+                }
+            }
+        }
+    }
+}
+
+fun kindLabel(k: FundsTracking.Kind) = when (k) {
+    FundsTracking.Kind.AUTO -> "Apparié d'office"
+    FundsTracking.Kind.CONFIRMED -> "Confirmé"
+    FundsTracking.Kind.MANUAL -> "Choisi à la main"
+    FundsTracking.Kind.LEFT_PENDING -> "Laissé en attente"
+    FundsTracking.Kind.UNDONE -> "Annulé"
 }
 
 /** Ligne de suivi des virements sur la fiche vente, avec marquage et édition des dates. */
@@ -181,9 +158,9 @@ fun SalePayoutLine(sale: Sale) {
     val now = System.currentTimeMillis()
     val waiting = Payouts.waitingDays(sale, now)
 
-    fun save(delivered: Long?, released: Long?, paid: Long?) {
+    fun save(delivered: Long?, released: Long?, paid: Long?, requested: Long? = sale.transferRequestedAt) {
         scope.launch {
-            runCatching { context.container().articleRepository.setSalePayoutDates(sale.id, delivered, released, paid) }
+            runCatching { context.container().articleRepository.setSalePayoutDates(sale.id, delivered, released, paid, requested) }
         }
     }
 
@@ -191,7 +168,7 @@ fun SalePayoutLine(sale: Sale) {
         PayoutDatesDialog(
             sale = sale,
             onDismiss = { editing = false },
-            onSave = { d, r, p -> editing = false; save(d, r, p) },
+            onSave = { d, r, q, p -> editing = false; save(d, r, p, q) },
         )
     }
 
@@ -202,6 +179,7 @@ fun SalePayoutLine(sale: Sale) {
                 listOfNotNull(
                     sale.deliveredAt?.let { "livrée le ${dateFormat.format(Date(it))}" },
                     sale.fundsReleasedAt?.let { "fonds libérés le ${dateFormat.format(Date(it))}" },
+                    sale.transferRequestedAt?.let { "transfert demandé le ${dateFormat.format(Date(it))}" },
                     sale.payoutReceivedAt?.let { "viré le ${dateFormat.format(Date(it))}" },
                 ).joinToString(" • ", prefix = if (sale.deliveredAt != null || sale.fundsReleasedAt != null || sale.payoutReceivedAt != null) " • " else ""),
             style = MaterialTheme.typography.bodySmall,
@@ -234,12 +212,13 @@ fun SalePayoutLine(sale: Sale) {
 private fun PayoutDatesDialog(
     sale: Sale,
     onDismiss: () -> Unit,
-    onSave: (Long?, Long?, Long?) -> Unit,
+    onSave: (Long?, Long?, Long?, Long?) -> Unit,
 ) {
     val fmt = remember { SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).apply { isLenient = false } }
     fun textOf(ms: Long?) = ms?.let { fmt.format(Date(it)) } ?: ""
     var delivered by remember { mutableStateOf(textOf(sale.deliveredAt)) }
     var released by remember { mutableStateOf(textOf(sale.fundsReleasedAt)) }
+    var requested by remember { mutableStateOf(textOf(sale.transferRequestedAt)) }
     var paid by remember { mutableStateOf(textOf(sale.payoutReceivedAt)) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -264,6 +243,8 @@ private fun PayoutDatesDialog(
                     placeholder = { Text("12/12/2026") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(released, { released = it }, label = { Text("Fonds libérés par la plateforme") },
                     placeholder = { Text("14/12/2026") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(requested, { requested = it }, label = { Text("Transfert demandé vers la banque") },
+                    placeholder = { Text("15/12/2026") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(paid, { paid = it }, label = { Text("Virement reçu sur le compte") },
                     placeholder = { Text("16/12/2026") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
@@ -271,8 +252,8 @@ private fun PayoutDatesDialog(
         },
         confirmButton = {
             Button(onClick = {
-                runCatching { Triple(parse(delivered), parse(released), parse(paid)) }
-                    .onSuccess { (d, r, p) -> onSave(d, r, p) }
+                runCatching { listOf(parse(delivered), parse(released), parse(requested), parse(paid)) }
+                    .onSuccess { (d, r, q, p) -> onSave(d, r, q, p) }
                     .onFailure { error = "Date invalide : utilise le format jour/mois/année, par exemple 16/12/2026, ou laisse vide." }
             }) { Text("Enregistrer") }
         },

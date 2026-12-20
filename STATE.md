@@ -1,11 +1,12 @@
 # STATE
 
 ## État actuel
-- Version 1.73.1 (versionCode 159) sur la branche `feat/widget-centre` (pull request, non fusionnée) ; `dev/reprise` en 1.68.0.
+- Version 1.75.0 (versionCode 162) sur la branche `claude/coffre-33-suite` (pull request, non fusionnée) ; 1.74.x (160, 161) en attente sur `feat/centre-sortie` et `feat/centre-certificat`, à renuméroter au-dessus de 162.
 - Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.75.0 : fonds et virements branchés (rapprochement à chaque lecture MoneyPilot, notifications de fonds, migration 21 additive avec copie avant), écran Ventes compact, « À valider » avec journal annulable.
 - 1.68.0 (Coffre#26, ensemble) : centre de commandement relié en local. MesHeures (service du jour, prochain service, barres fines semaine sur 48 h et quatorzaine sur 70 h) et Coffre (une seule alerte, sinon page calme) lus par `content://<paquet>.resume/ligne` (MesHeures V39.7.0, Coffre 1.10.0) ; MoneyPilot : budget et disponible quand MoneyPilot les publiera (même contrat), bénéfice net du mois calculé par Étal (couleurs selon plancher et cible réglés sur le téléphone). Source illisible : « lecture indisponible » en gris, jamais de chiffre. Nouveau widget « Étal compact » 4 × 1. Sans migration.
 - 1.69.0 : centre de commandement redessiné (en-tête, icônes, pastille d'alerte, barres à droite, lignes groupées), widget 5 × 4.
 - 1.69.1 : correctif « Impossible de charger le widget » (vue interdite dans le widget) ; test de garde sur les vues des widgets.

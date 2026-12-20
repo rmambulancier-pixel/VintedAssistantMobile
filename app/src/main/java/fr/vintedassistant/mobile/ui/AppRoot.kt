@@ -88,7 +88,7 @@ private enum class Overlay(val title: String) {
  * Pas de bibliothèque de navigation : inutile à cette taille, et une dépendance de moins.
  */
 @Composable
-fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String? = null, onSharedLinkHandled: () -> Unit = {}, shortcut: String? = null, openArticle: Long = -1L) {
+fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String? = null, onSharedLinkHandled: () -> Unit = {}, shortcut: String? = null, openArticle: Long = -1L, salesFilterName: String? = null) {
     val vm: MainViewModel = viewModel(factory = MainViewModel.Factory)
     var tabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
     // Fiche ouverte : -1 aucune, 0 nouvelle, sinon identifiant. La session rend chaque ouverture unique.
@@ -267,6 +267,10 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
         )
     }
     var salesFilter by remember { mutableStateOf<fr.vintedassistant.mobile.ui.screens.SalesFilter?>(null) }
+    // Notification « virements à valider » : Ventes, filtre « À valider ».
+    LaunchedEffect(tabRequest, salesFilterName) {
+        salesFilterName?.let { n -> fr.vintedassistant.mobile.ui.screens.SalesFilter.entries.firstOrNull { it.name == n }?.let { salesFilter = it } }
+    }
     val issues = remember(articles, sales, stock, ignored) {
         val lines = stock?.products.orEmpty().flatMap { p -> p.lots.map { fr.vintedassistant.mobile.domain.Coherence.Line(it.itemId, p.name, if (it.received) it.remaining else 0) } }
         fr.vintedassistant.mobile.domain.Coherence.check(articles.orEmpty(), sales.orEmpty(), lines, System.currentTimeMillis())
