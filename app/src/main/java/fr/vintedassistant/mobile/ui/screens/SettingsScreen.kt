@@ -517,6 +517,25 @@ private fun DiagnosticPage() {
         else failures.joinToString("\n") { (app, why) -> "$app : dernière lecture ratée à $why (ligne précédente du jour affichée)." },
         style = MaterialTheme.typography.bodyMedium,
     )
+    SectionTitle("Copies avant migration")
+    val dbFile = context.getDatabasePath(fr.vintedassistant.mobile.data.local.VintedBoostDatabase.FILE_NAME)
+    val dbVersion = remember { fr.vintedassistant.mobile.data.local.PreMigrationBackup.schemaVersion(dbFile) }
+    val copies = remember {
+        fr.vintedassistant.mobile.data.local.PreMigrationBackup.list(java.io.File(context.filesDir, fr.vintedassistant.mobile.data.local.PreMigrationBackup.DIR))
+    }
+    val stamp = remember { java.text.SimpleDateFormat("d MMM yyyy 'à' HH'h'mm", java.util.Locale.FRANCE) }
+    Text(
+        "Étal ${appVersion(context)} • base en version ${dbVersion ?: "?"} (attendue ${fr.vintedassistant.mobile.data.local.VintedBoostDatabase.VERSION})",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Text(
+        if (copies.isEmpty()) "Aucune copie : aucune migration n'a eu lieu depuis la 1.75, ou la copie a échoué."
+        else copies.joinToString("\n") { c ->
+            "Base v${c.version} copiée le ${stamp.format(java.util.Date(c.at))} • ${"%.1f".format(java.util.Locale.FRANCE, c.bytes / 1_048_576.0)} Mo"
+        },
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Hint("Copie brute faite juste avant chaque migration, dans le dossier privé d'Étal ; les 3 plus récentes sont gardées.")
     Hint("Depop intégré a son propre « Diagnostic » dans sa barre du haut.")
 }
 

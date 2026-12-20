@@ -47,6 +47,20 @@ object PreMigrationBackup {
         }
     }
 
+    /** Copie présente : version de la base copiée, heure de la copie, taille (avec le WAL). */
+    data class Copy(val version: Int, val at: Long, val bytes: Long)
+
+    /** Copies présentes dans [dir], plus récentes d'abord (Réglages › Diagnostic). */
+    fun list(dir: File): List<Copy> = dir.listFiles().orEmpty()
+        .filter { it.isFile && !it.name.endsWith("-wal") }
+        .mapNotNull { f ->
+            val parts = f.name.split('-')
+            val at = parts.lastOrNull()?.toLongOrNull() ?: return@mapNotNull null
+            val v = parts.getOrNull(parts.size - 2)?.removePrefix("v")?.toIntOrNull() ?: return@mapNotNull null
+            Copy(v, at, f.length() + File(f.path + "-wal").let { if (it.isFile) it.length() else 0L })
+        }
+        .sortedByDescending { it.at }
+
     private fun prune(dir: File) {
         val copies = dir.listFiles().orEmpty().filter { it.isFile && !it.name.endsWith("-wal") }
             .sortedByDescending { it.name.substringAfterLast('-').toLongOrNull() ?: 0L }

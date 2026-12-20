@@ -1588,3 +1588,9 @@ Base : branche `claude/coffre-33-fonds-virements` (moteur, partie 1) plus la 1.7
 - Écran Ventes : lignes compactes (statut, titre sur une ligne, date, plateforme, net), un tap déplie la fiche complète. Filtres Toutes, À expédier, En route, Fonds en attente, Reçues, À valider, Retours, Annulées, Colis perdus, À corriger (« Livrées » seulement depuis Stock). Bandeau des fonds du mois. Exceptions avec Confirmer, propositions alternatives, Laisser en attente ; journal avec Annuler. Proposition FIFO retirée.
 - Dates de virement : champ « Transfert demandé » ajouté ; les dates modifiées à la main sont marquées manuelles.
 - Tests : 428 unitaires, 0 échec (dont FundsSuiteTest, 7 tests). Pas de capture de l'écran Ventes : il exige l'application réelle (conteneur), à vérifier sur le Pixel.
+
+## 1.75.1 (20 déc 2026) · Copies avant migration visibles dans le Diagnostic
+
+- Constaté (capture de Mickaël, 18 h 01) : Réglages › Diagnostic ne montrait aucune copie avant migration. Le livrable 1.75.0 annonçait le contraire à tort : la copie existait dans le dossier privé, aucun écran ne l'affichait.
+- Ajout d'une section « Copies avant migration » : version d'Étal, version de la base sur le téléphone et version attendue, puis chaque copie (version copiée, date, taille).
+- Tests : 429 unitaires, 0 échec (liste des copies testée).
