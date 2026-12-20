@@ -1610,3 +1610,12 @@ Constats tirés des exports de Mickaël (20 déc, 18 h 09, 1.75.1).
 - Historique (virements antérieurs de 30 jours au premier rapprochement, soit avant le 20 nov. 2026 pour ce téléphone) : même montant sur plusieurs ventes, la plus ancienne d'abord (ventes interchangeables) ; regroupement unique apparié ; le reste passe en « Ancien virement, avant le suivi ».
 - Écran : ces anciens virements forment une seule carte avec total, détail repliable et « Valider les N en lot » (aucune vente touchée, journal « Lot de N anciens virements », « Annuler le lot »). Jamais notifiés. Les virements récents ambigus restent des exceptions une par une.
 - Tests : 434 unitaires, 0 échec.
+
+## 1.75.4 (20 déc 2026) · Rapprochement : ordre chronologique pour tous, hors vente, regroupements bornés
+
+Constats tirés de la liste « À valider » de Mickaël (18 h 28) : 9 cas récents, dont 5 réglables par règle.
+- Même montant (virements récents aussi) : le plus ancien des virements en concurrence prend la vente la plus ancienne, par date de livraison puis de vente ; journal « Apparié par ordre chronologique », annulable. Cas réglés : trois virements Vinted à 10,00 € pour cinq ventes ; deux virements à 7,00 € pour une vente (le premier la prend, le second reste à trancher).
+- Virement de moins de 1 € : « Hors vente » d'office (dépôt de vérification bancaire, eBay 0,01 € du 4 déc.).
+- Regroupement de plus de 3 ventes : jamais apparié d'office (exception, ou lot d'historique). Un appariement déjà fait reste au journal, annulable.
+- Écran : propositions avec la date de vente (deux exemplaires d'un même modèle se distinguent) ; dans « Fonds en attente », « À valider » et « Reçues », la ligne affiche le virement attendu, le même montant que les cartes.
+- Tests : 437 unitaires, 0 échec.

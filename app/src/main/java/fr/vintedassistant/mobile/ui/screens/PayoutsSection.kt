@@ -94,7 +94,11 @@ fun FundsReviewSection(state: FundsSync.State?, sales: List<Sale>, onState: (Fun
     fun act(block: suspend () -> FundsSync.State) {
         scope.launch { runCatching { withContext(Dispatchers.IO) { block() } }.onSuccess(onState) }
     }
-    fun names(ids: List<Long>) = ids.joinToString(" + ") { id -> byId[id]?.let { "« ${it.title.take(32)} » ${Money.formatEuros(Payouts.netExpectedCents(it))}" } ?: "vente $id" }
+    val soldFmt = remember { java.text.SimpleDateFormat("d MMM", Locale.FRANCE) }
+    // Date de vente à côté du titre : deux exemplaires du même modèle se distinguent.
+    fun names(ids: List<Long>) = ids.joinToString(" + ") { id ->
+        byId[id]?.let { "« ${it.title.take(32)} » du ${soldFmt.format(Date(it.soldAt))}, ${Money.formatEuros(Payouts.netExpectedCents(it))}" } ?: "vente $id"
+    }
     val transfers = state?.transfers.orEmpty().associateBy { it.id }
     val history = state?.reviews.orEmpty().filter { it.issue == FundsTracking.Issue.HISTORY }
     val open = state?.reviews.orEmpty().filter { it.issue != FundsTracking.Issue.HISTORY }
@@ -176,6 +180,8 @@ fun kindLabel(k: FundsTracking.Kind) = when (k) {
     FundsTracking.Kind.LEFT_PENDING -> "Laissé en attente"
     FundsTracking.Kind.UNDONE -> "Annulé"
     FundsTracking.Kind.HISTORY -> "Ancien virement validé en lot"
+    FundsTracking.Kind.CHRONO -> "Apparié par ordre chronologique"
+    FundsTracking.Kind.NOT_SALE -> "Hors vente (moins de 1 €)"
 }
 
 /** Ligne de suivi des virements sur la fiche vente, avec marquage et édition des dates. */

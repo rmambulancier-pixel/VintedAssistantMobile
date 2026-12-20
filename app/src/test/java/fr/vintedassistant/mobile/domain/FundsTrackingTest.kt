@@ -53,20 +53,19 @@ class FundsTrackingTest {
     }
 
     @Test
-    fun doublonsDeMontantDonnentUneException() {
+    fun doublonsDeMontantAttribuesDansLOrdreChronologique() {
+        // 1.75.4 : ventes interchangeables, la plus ancienne prend le virement.
         val r = run(listOf(sale(1, 1000, soldOn = 1), sale(2, 1000, soldOn = 3)), listOf(transfer(8, 1000)))
-        assertTrue(r.links.isEmpty())
-        val rev = r.reviews.single()
-        assertEquals(Issue.SAME_AMOUNT, rev.issue)
-        assertEquals(listOf(1L), rev.proposal)
-        assertEquals(listOf(listOf(2L)), rev.alternatives)
+        assertEquals(listOf(1L), r.links.values.single())
+        assertEquals(Kind.CHRONO, r.newDecisions.single().kind)
+        assertTrue(r.reviews.isEmpty())
     }
 
     @Test
-    fun deuxVirementsPourUneVenteDonnentUneException() {
+    fun deuxVirementsPourUneVenteLePremierLaPrend() {
         val r = run(listOf(sale(1, 1000)), listOf(transfer(4, 1000), transfer(6, 1000)))
-        assertTrue(r.links.isEmpty())
-        assertTrue(r.reviews.all { it.issue == Issue.SAME_AMOUNT })
+        assertEquals(listOf(1L), r.links[transfer(4, 1000).id])
+        assertEquals(Issue.NO_MATCH, r.reviews.single().issue)
     }
 
     @Test

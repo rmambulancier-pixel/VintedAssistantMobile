@@ -141,9 +141,10 @@ class FundsSuiteTest {
         val r = FundsTracking.reconcile(listOf(b, a), listOf(t2, t1), emptyList(), 1, historyBefore = d(30))
         assertEquals(mapOf("t1" to listOf(1L), "t2" to listOf(2L)), r.links)
         assertTrue(r.reviews.isEmpty())
-        // Récent : la même situation reste une exception.
+        // Récent (1.75.4) : même règle, appariements notés « chronologique ».
         val recent = FundsTracking.reconcile(listOf(b, a), listOf(t2, t1), emptyList(), 1, historyBefore = d(0))
-        assertTrue(recent.reviews.all { it.issue == Issue.SAME_AMOUNT })
+        assertEquals(mapOf("t1" to listOf(1L), "t2" to listOf(2L)), recent.links)
+        assertEquals(Kind.CHRONO, recent.newDecisions.first().kind)
     }
 
     @Test
@@ -166,5 +167,33 @@ class FundsSuiteTest {
         val a = fs(1, 1000).copy(soldOn = d(0)); val b = fs(2, 800).copy(soldOn = d(1))
         val r = FundsTracking.reconcile(listOf(a, b), listOf(Transfer("t", d(9), 1800, "Vinted")), emptyList(), 1, historyBefore = d(30))
         assertEquals(listOf(1L, 2L), r.links["t"]?.sorted())
+    }
+
+    @Test
+    fun troisVirementsCinqVentesDuMemeMontant() {
+        val sales = (1..5L).map { fs(it, 1000).copy(soldOn = d(it.toInt())) }
+        val ts = listOf(Transfer("a", d(14), 1000, "Vinted"), Transfer("b", d(15), 1000, "Vinted"), Transfer("c", d(15), 1000, "Vinted"))
+        val r = FundsTracking.reconcile(sales, ts, emptyList(), 1)
+        assertEquals(mapOf("a" to listOf(1L), "b" to listOf(2L), "c" to listOf(3L)), r.links)
+        assertTrue(r.reviews.isEmpty())
+    }
+
+    @Test
+    fun moinsDUnEuroHorsVente() {
+        val r = FundsTracking.reconcile(listOf(fs(1, 1)), listOf(Transfer("v", d(3), 1, "eBay")), emptyList(), 1)
+        assertEquals(Kind.NOT_SALE, r.newDecisions.single().kind)
+        assertEquals(emptyList<Long>(), r.links["v"])
+        assertTrue(r.reviews.isEmpty())
+    }
+
+    @Test
+    fun regroupementDePlusDeTroisVentesJamaisDOffice() {
+        val sales = listOf(fs(1, 280), fs(2, 280), fs(3, 280), fs(4, 770), fs(5, 490))
+        val t = Transfer("g", d(9), 2100, "Vinted")
+        val recent = FundsTracking.reconcile(sales, listOf(t), emptyList(), 1)
+        assertTrue(recent.links.isEmpty())
+        assertEquals(Issue.GROUPED, recent.reviews.single().issue)
+        val old = FundsTracking.reconcile(sales, listOf(t), emptyList(), 1, historyBefore = d(30))
+        assertEquals(Issue.HISTORY, old.reviews.single().issue)
     }
 }

@@ -82,7 +82,8 @@ object FundsTracking {
     // ---------- Journal ----------
 
     /** HISTORY : ancien virement validé en lot par Mickael, reçu avant le suivi, sans vente rattachée. */
-    enum class Kind { AUTO, CONFIRMED, MANUAL, LEFT_PENDING, UNDONE, HISTORY }
+    /** CHRONO : même montant, attribué dans l'ordre chronologique ; NOT_SALE : virement de moins de 1 € (vérification bancaire). */
+    enum class Kind { AUTO, CONFIRMED, MANUAL, LEFT_PENDING, UNDONE, HISTORY, CHRONO, NOT_SALE }
 
     data class Decision(val seq: Long, val kind: Kind, val transferId: String, val saleIds: List<Long> = emptyList(), val at: Long, val undoes: Long? = null)
 
@@ -144,6 +145,10 @@ object FundsTracking {
 
     /** Fenêtre large pour les ventes déjà marquées reçues à la main : virement au plus tard 60 jours après la vente. */
     const val MARKED_WINDOW_DAYS = 60L
+    /** Au-delà, un regroupement n'est jamais apparié d'office (coïncidence possible avec de petits montants). */
+    const val MAX_AUTO_GROUP = 3
+    /** Virement plus petit : hors vente (dépôt de vérification du compte bancaire). */
+    const val NOT_SALE_BELOW_CENTS = 100L
 
     /**
      * [historyBefore] : virements plus anciens = historique. Ce qui n'y trouve pas de vente sûre devient une
@@ -170,7 +175,7 @@ object FundsTracking {
         fun close(a: Long, b: Long) = kotlin.math.abs(a - b) <= tolerance
         fun candidates(t: Transfer) = sales.filter {
             it.active && it.id !in used && !it.chain.received && SalePlatform.of(it.platform) == SalePlatform.of(t.platform) && inWindow(it, t.date)
-        }.sortedWith(compareBy({ it.soldOn }, { it.id }))
+        }.sortedWith(compareBy({ it.chain.date(Step.DELIVERED) ?: it.soldOn }, { it.soldOn }, { it.id }))
 
         // Ventes déjà marquées reçues à la main (souvent à la date du marquage, pas du virement) : appariables par
         // plateforme, net et ordre chronologique, la plus ancienne d'abord, la date saisie restant celle de la vente.
@@ -183,11 +188,12 @@ object FundsTracking {
         for (t in all) {
             if (t.id in links) continue
             val historic = historyBefore != null && t.date.isBefore(historyBefore) && t.id !in parked
-            fun link(ids: List<Long>) {
-                decisions += Decision(++seq, Kind.AUTO, t.id, ids, at)
+            fun link(ids: List<Long>, kind: Kind = Kind.AUTO) {
+                decisions += Decision(++seq, kind, t.id, ids, at)
                 links[t.id] = ids
                 used += ids
             }
+            if (t.amountCents in 1 until NOT_SALE_BELOW_CENTS && t.id !in parked) { link(emptyList(), Kind.NOT_SALE); continue }
             if (historic && t.amountCents <= 0) {
                 reviews += Review(t.id, Issue.HISTORY, emptyList(), emptyList(), listOf("Mouvement négatif ancien."))
                 continue
@@ -216,7 +222,7 @@ object FundsTracking {
                         !t.date.isAfter(it.soldOn.plusDays(MARKED_WINDOW_DAYS)) } + m).distinctBy { it.id }
                         .sortedWith(compareBy({ it.soldOn }, { it.id }))
                     val g = groups(pool.take(MAX_GROUP_CANDIDATES), t.amountCents, tolerance)
-                    if (g.size == 1) { link(g.single()); continue }
+                    if (g.size == 1 && g.single().size <= MAX_AUTO_GROUP) { link(g.single()); continue }
                     reviews += Review(t.id, Issue.HISTORY, emptyList(), emptyList(),
                         listOf("$base : ancien virement sans vente sûre, sans doute reçu avant le suivi des fonds."))
                     continue
@@ -238,13 +244,16 @@ object FundsTracking {
                 t.id in parked -> Issue.LEFT_PENDING
                 options.size == 1 && (t.id to options[0].toSet()) in blocked -> Issue.PREVIOUSLY_UNDONE
                 options.size > 1 || rivals.isNotEmpty() -> if (singles.isEmpty()) Issue.GROUPED else Issue.SAME_AMOUNT
+                options[0].size > MAX_AUTO_GROUP -> Issue.GROUPED
                 else -> null
             }
             if (issue == null) {
                 link(options[0])
-            } else if (historic && singles.isNotEmpty() && issue == Issue.SAME_AMOUNT) {
-                // Historique, même montant : ventes interchangeables, la plus ancienne d'abord (ordre chronologique).
-                link(options[0])
+            } else if (singles.isNotEmpty() && issue == Issue.SAME_AMOUNT &&
+                (historic || rivals.none { o -> compareValuesBy(o, t, { it.date }, { it.id }) < 0 })) {
+                // Même montant : ventes interchangeables. Le plus ancien des virements en concurrence prend la vente
+                // la plus ancienne (livraison, puis vente) ; les suivants passent ensuite, un par un.
+                link(options[0], Kind.CHRONO)
             } else if (historic) {
                 reviews += Review(t.id, Issue.HISTORY, options[0], options.drop(1),
                     listOf("$base : ancien virement, plusieurs regroupements possibles ; validé en lot sans vente rattachée."))

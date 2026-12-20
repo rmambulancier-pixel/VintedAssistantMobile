@@ -232,7 +232,9 @@ fun SalesScreen(
                 sale = sale,
                 status = status[sale.id] ?: FT.MainStatus.TO_SHIP,
                 date = if (sale.dateKnown) shortDate.format(Date(sale.soldAt)) else "date ?",
-                netCents = Finance.netCents(sale, contributionRateBp),
+                // Fonds et À valider : le virement attendu, le même montant que sur les cartes de virement.
+                netCents = if (filter == SalesFilter.FUNDS || filter == SalesFilter.REVIEW || filter == SalesFilter.RECEIVED)
+                    fr.vintedassistant.mobile.domain.Payouts.netExpectedCents(sale) else Finance.netCents(sale, contributionRateBp),
                 flagged = sale in orphans || sale.id in dupOf,
                 open = expanded == sale.id,
                 onClick = { expanded = if (expanded == sale.id) null else sale.id },
