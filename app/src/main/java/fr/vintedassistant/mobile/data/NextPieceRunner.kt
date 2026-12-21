@@ -58,7 +58,7 @@ object NextPieceRunner {
         val sold = c.articleRepository.getArticle(sale.articleId ?: return) ?: return
         val overview = StockLedger.build(c.purchaseRepository.orders.first(), c.articleRepository.articles.first())
         val plan = NextPiece.plan(sold, overview, c.articleRepository.platformListings.first()) ?: return
-        val newId = c.purchaseRepository.duplicateForSale(sold.id, plan.lot.itemId)
+        val newId = plan.reuse?.id ?: c.purchaseRepository.duplicateForSale(sold.id, plan.lot!!.itemId)
         val ebayDone = plan.ebaySku?.let { sku ->
             runCatching { c.articleRepository.getArticle(newId)?.let { c.ebay.addPieces(sku, listOf(it)) } }.isSuccess
         } ?: false
@@ -67,8 +67,10 @@ object NextPieceRunner {
             plan.prepare.takeIf { it.isNotEmpty() }?.let { "à publier sur ${it.joinToString(", ")}" },
             if (plan.ebaySku != null) (if (ebayDone) "ajouté à l'annonce eBay" else "eBay non modifié, à refaire depuis « Tout sur eBay »") else null,
         )
-        val text = "Fiche n° $newId copiée de la pièce vendue, pièce de la commande du " +
-            java.text.SimpleDateFormat("d MMM", java.util.Locale.FRANCE).format(java.util.Date(plan.lot.orderedAt)) + " : " + parts.joinToString(" ; ") + "."
+        val origin = plan.lot?.let { "Fiche n° $newId copiée de la pièce vendue, pièce de la commande du " +
+            java.text.SimpleDateFormat("d MMM", java.util.Locale.FRANCE).format(java.util.Date(it.orderedAt)) }
+            ?: "Fiche n° $newId, déjà sur eBay"
+        val text = "$origin : " + parts.joinToString(" ; ") + "."
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(K_LOG, "« $name » : $text").apply()
         notify(app, newId, "Exemplaire suivant prêt : $name", text)

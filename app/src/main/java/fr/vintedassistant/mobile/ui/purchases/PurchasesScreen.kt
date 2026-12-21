@@ -75,6 +75,9 @@ fun PurchasesScreen(
     var dateFor by remember { mutableStateOf<PurchaseOrder?>(null) }
     // Réassort par référence (1.76.2) : plan calculé sur le stock courant, commande par commande.
     var restockFor by remember { mutableStateOf<Long?>(null) }
+    // Mise en vente de la commande (1.76.5) : compte rendu affiché après le lancement.
+    var launchReport by remember { mutableStateOf<List<String>?>(null) }
+
     val overview = remember(orders, articles) {
         val o = orders; val a = articles
         if (o == null || a == null) null else fr.vintedassistant.mobile.domain.StockLedger.build(o, a)
@@ -192,6 +195,20 @@ fun PurchasesScreen(
         )
     }
 
+    launchReport?.let { lines ->
+        AlertDialog(
+            onDismissRequest = { launchReport = null },
+            title = { Text("Commande mise en vente") },
+            text = {
+                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    Text("Une annonce par exemplaire sur Vinted, Opla, Leboncoin et Depop : les fiches prêtes sont dans Stock, en brouillon. " +
+                        "Après chaque vente, l'exemplaire suivant est préparé seul.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { launchReport = null }) { Text("Compris") } },
+        )
+    }
     restockFor?.let { oid ->
         val moves = remember(overview, oid) { overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.plan(it, oid) }.orEmpty() }
         val known = remember(overview, oid) { overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.summaries(it, oid) }.orEmpty() }
@@ -343,7 +360,7 @@ fun PurchasesScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        Button(onClick = { run("Mise à jour impossible.") { repo.setReceived(order.id, true); onMessage("Commande reçue."); restockFor = order.id } }) {
+                        Button(onClick = { run("Mise à jour impossible.") { repo.setReceived(order.id, true); launchReport = fr.vintedassistant.mobile.data.OrderLauncher.run(context, order.id) } }) {
                             Text("J'ai reçu cette commande")
                         }
                     }
@@ -354,6 +371,14 @@ fun PurchasesScreen(
                         if (order.received) overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.summaries(it, order.id) }.orEmpty() else emptyList()
                     }
                     // 1.76.3 : visible dès qu'un produit de la commande a déjà été acheté, même s'il n'y a rien à faire.
+                    val toLaunch = remember(overview, order.id) {
+                        if (!order.received || overview == null) 0 else overview.products.count { p ->
+                            p.lots.any { it.orderId == order.id } && fr.vintedassistant.mobile.domain.StockWhere.freePieces(p).isNotEmpty()
+                        }
+                    }
+                    if (toLaunch > 0) Button(onClick = { run("Mise en vente impossible.") { launchReport = fr.vintedassistant.mobile.data.OrderLauncher.run(context, order.id) } }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Mettre en vente la commande")
+                    }
                     if (restock.isNotEmpty() || known.isNotEmpty()) OutlinedButton(onClick = { restockFor = order.id }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (restock.isEmpty()) "Répartir par référence : rien à faire, voir le bilan"
                             else "Répartir par référence (${restock.size} fiche${if (restock.size > 1) "s" else ""})")

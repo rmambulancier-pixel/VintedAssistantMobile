@@ -1669,3 +1669,12 @@ Constats tirés de la liste « À valider » de Mickaël (18 h 28) : 9 cas réce
 - Exemplaire suivant : à chaque vente nouvelle (comptée) d'un bijou qui a une pièce en réserve, et sans brouillon déjà prêt, Étal copie la fiche vendue sur la plus ancienne pièce libre. Vinted, Opla, Leboncoin, Depop : annonce à publier sur chaque plateforme où la pièce vendue était, sauf si un autre exemplaire y est déjà (une annonce = un exemplaire). eBay : pièce ajoutée d'office à l'annonce à quantité du bijou (API officielle), sauf si la pièce vendue y est encore comptée (synchronisation pas encore passée). Notification qui ouvre la fiche ; dernière relance dans Réglages › Diagnostic. Ventes antérieures à l'installation ignorées.
 - Choix faits par Claude à la demande de Mickaël (« Tu choisis le mieux ») : eBay sans confirmation ; préparation pour toutes les plateformes où la pièce vendue était en ligne.
 - Tests : 449 unitaires, 0 échec.
+
+## 1.76.5 (21 déc 2026) · Mise en vente d'une commande en une fois
+
+- Demande de Mickaël : ne plus créer les fiches une par une ; automatiser tout ce qui peut l'être.
+- « Mettre en vente la commande » (commande reçue) et lancement automatique à « J'ai reçu cette commande » : réassort par référence appliqué d'office (annulable au journal), puis pour chaque bijou qui a des pièces libres :
+  une seule fiche prête (copie de l'annonce connue, sinon fiche express d'après le fournisseur) s'il n'y a ni brouillon complet ni exemplaire en ligne sur Vinted, Opla, Leboncoin ou Depop, à publier sur les plateformes de la dernière annonce du bijou ; toutes les autres pièces libres ajoutées à l'annonce eBay du bijou si elle est en ligne ; sinon réserve, relancée une à une après chaque vente. Compte rendu par bijou à la fin (annonce eBay épuisée signalée, brouillon fournisseur incomplet signalé).
+- Exemplaire suivant : une pièce déjà sur eBay seulement sert d'exemplaire suivant pour Vinted, Opla, Leboncoin et Depop quand la réserve est vide ; un brouillon sans texte ni prix ne bloque plus la relance.
+- Vérifié sur la sauvegarde du 21 déc. (non déposée) : collier tennis 46 cm, toutes les fiches vendues, annonce eBay ETAL-94 sans pièce en ligne ; plan attendu : une fiche prête (Vinted, Leboncoin), eBay à relancer, 10 en réserve.
+- Tests : 453 unitaires, 0 échec.

@@ -1,11 +1,12 @@
 # STATE
 
 ## État actuel
-- Version 1.76.4 (versionCode 171) sur la branche `feat/centre-1.76.1` (non fusionnée, suite de `feat/centre-1.76`) : série 1.75 plus la sortie du centre de commandement (1.74.0, 1.74.1).
+- Version 1.76.5 (versionCode 172) sur la branche `feat/centre-1.76.1` (non fusionnée, suite de `feat/centre-1.76`) : série 1.75 plus la sortie du centre de commandement (1.74.0, 1.74.1).
 - Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.76.5 : « Mettre en vente la commande » en une touche, lancé aussi à la réception.
 - 1.76.4 : « Créer la fiche » copie l'annonce connue ; exemplaire suivant préparé après chaque vente (eBay complété d'office).
 - 1.76.3 : réassort par référence toujours visible avec bilan ; fiche créée avant la commande de son lot ramenée au lot antérieur.
 - 1.76.2 : réassort par référence (fiches sans pièce ou en trop rattachées aux pièces libres du même bijou, lot le plus ancien d'abord, avec aperçu).

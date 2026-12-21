@@ -12,7 +12,7 @@ class NextPieceTest {
     private val nov = PurchaseOrder(1, "Nihaojewelry", "R1", 1_000, 0, 0, 0, listOf(item(10, 1, 2)))
     private val dec = PurchaseOrder(2, "Nihaojewelry", "R2", 2_000, 0, 0, 0, listOf(item(20, 2, 12)))
     private fun art(id: Long, item: Long, status: ArticleStatus, vinted: String = "") =
-        Article(id = id, title = "Collier tennis 45 cm", costCents = 96, priceCents = 1000, status = status, createdAt = id,
+        Article(id = id, title = "Collier tennis 45 cm", costCents = 96, priceCents = 1000, status = status, createdAt = id, description = "Collier tennis",
             purchaseItemId = item, vintedUrl = vinted)
     private fun row(article: Long, platform: String, live: Boolean, sku: String = "") =
         PlatformListing(article * 10 + platform.length, article, platform, publishedAt = 1, removedAt = if (live) null else 5, sku = sku)
@@ -26,7 +26,7 @@ class NextPieceTest {
         val p = NextPiece.plan(sold, stock, rows)!!
         assertEquals(listOf("Vinted", "Opla"), p.prepare)
         assertEquals("TEN46", p.ebaySku)
-        assertEquals(20L, p.lot.itemId)
+        assertEquals(20L, p.lot?.itemId)
     }
 
     @Test

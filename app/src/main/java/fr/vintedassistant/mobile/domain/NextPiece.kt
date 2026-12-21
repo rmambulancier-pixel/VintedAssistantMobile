@@ -12,12 +12,15 @@ package fr.vintedassistant.mobile.domain
 object NextPiece {
     data class Plan(
         val sold: Article,
-        val lot: StockLot,
+        /** Pièce en réserve à prendre ; null quand [reuse] sert d'exemplaire suivant. */
+        val lot: StockLot?,
         val product: StockProduct,
         /** Plateformes où préparer l'annonce de l'exemplaire suivant (publication par Mickael). */
         val prepare: List<String>,
         /** Annonce eBay à quantité où ajouter la pièce, null sinon. */
         val ebaySku: String?,
+        /** Pièce déjà en ligne sur eBay seulement, à publier aussi ailleurs (pas de nouvelle fiche). */
+        val reuse: Article? = null,
     )
 
     private val ONE_PIECE = setOf("Vinted", "Opla", "Leboncoin", "Depop")
@@ -29,9 +32,10 @@ object NextPiece {
     fun plan(sold: Article, overview: StockOverview, listings: List<PlatformListing>): Plan? {
         if (sold.status != ArticleStatus.SOLD) return null
         val product = overview.productOf(sold) ?: return null
-        val lot = product.nextLot ?: return null
+        val lot = product.nextLot
         val others = product.articles.filter { it.id != sold.id }
-        if (others.any { it.status == ArticleStatus.DRAFT }) return null
+        // Un brouillon complet (texte et prix) attend déjà : c'est l'exemplaire suivant. Un brouillon fournisseur vide ne compte pas.
+        if (others.any { it.status == ArticleStatus.DRAFT && it.priceCents > 0 && it.description.isNotBlank() }) return null
         val byArticle = listings.groupBy { it.articleId }
         fun platformsOf(a: Article, liveOnly: Boolean): Set<String> {
             val rows = byArticle[a.id].orEmpty().filter { !liveOnly || it.live }.map { SalePlatform.of(it.platform).label }
@@ -52,6 +56,16 @@ object NextPiece {
         val prepare = wasOn.filter { it in ONE_PIECE && it !in busy } +
             (if ("eBay" in wasOn && ebaySku == null && !soldStillOnEbay) listOf("eBay") else emptyList())
         if (prepare.isEmpty() && ebaySku == null) return null
+        if (lot == null) {
+            // Plus de pièce en réserve : toutes sont sur l'annonce eBay du bijou (mise en vente d'une commande, 1.76.5).
+            // La plus ancienne pièce présente sur eBay seulement est aussi publiée ailleurs ; eBay se met à jour à la vente.
+            val onlyEbay = others.filter { a -> a.status == ArticleStatus.ONLINE && a.vintedUrl.isBlank() &&
+                byArticle[a.id].orEmpty().filter { it.live }.let { rows -> rows.isNotEmpty() && rows.all { SalePlatform.of(it.platform) == SalePlatform.EBAY } } }
+                .minWithOrNull(compareBy({ it.createdAt }, { it.id })) ?: return null
+            val onePiece = prepare.filter { it != "eBay" }
+            if (onePiece.isEmpty()) return null
+            return Plan(sold, null, product, onePiece, null, reuse = onlyEbay)
+        }
         return Plan(sold, lot, product, prepare.sortedBy { listOf("Vinted", "Opla", "Leboncoin", "Depop", "eBay").indexOf(it) }, ebaySku)
     }
 }
