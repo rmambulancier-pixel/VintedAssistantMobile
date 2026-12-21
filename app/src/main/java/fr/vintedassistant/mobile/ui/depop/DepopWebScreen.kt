@@ -432,7 +432,8 @@ fun DepopWebScreen(
                     TextButton(onClick = { picking = true }) { Text("Changer") }
                 }
                 if (article != null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (betaAccepted) Button(onClick = { fill(article) }, enabled = !filling) { Text(if (filling) "Remplissage…" else "Remplir") }
+                    // 1.77.2 : toujours visible ; bêta coupée, il ouvre l'aide sur l'interrupteur.
+                    Button(onClick = { if (betaAccepted) fill(article) else help = true }, enabled = !filling) { Text(if (filling) "Remplissage…" else "Remplir") }
                     OutlinedButton(onClick = {
                         copy("Description", DepopSite.description(article), "Description copiée (titre en première ligne). Dans Depop, touche la description et colle.")
                     }) { Text("Description") }

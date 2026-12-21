@@ -1488,9 +1488,15 @@ private fun ColumnScope.SoldFooter(product: StockProduct, onRelaunch: () -> Unit
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun GroupCard(items: List<Article>, stock: StockOverview, dateFormat: DateFormat, actions: PieceMenuActions) {
-    val first = items.first()
-    var expanded by rememberSaveable(first.id) { mutableStateOf(false) }
     val live = LocalLivePlatforms.current
+    // 1.77.2 : une fiche par bijou à l'écran. Les pièces ajoutées à l'annonce eBay ont chacune une fiche technique
+    // (en ligne sur eBay seulement) : elles sont regroupées en une ligne au lieu d'une « Pièce » chacune.
+    val (ebayOnly, mains) = items.partition { a ->
+        a.status == ArticleStatus.ONLINE && a.vintedUrl.isBlank() && live[a.id].orEmpty().let { it.isNotEmpty() && it.all { p -> p == "eBay" } }
+    }.let { (tech, rest) -> if (rest.isEmpty()) tech.drop(1) to tech.take(1) else tech to rest }
+    val first = mains.firstOrNull { it.photos.isNotEmpty() } ?: items.firstOrNull { it.photos.isNotEmpty() } ?: mains.first()
+    var expanded by rememberSaveable(first.id) { mutableStateOf(false) }
+    var showTech by rememberSaveable(first.id) { mutableStateOf(false) }
     val platforms = items.flatMap { live[it.id].orEmpty() }.distinct()
     val costs = items.map { it.costCents }
     ElevatedCard(Modifier.fillMaxWidth()) {
@@ -1546,7 +1552,7 @@ private fun GroupCard(items: List<Article>, stock: StockOverview, dateFormat: Da
             )
         }
         if (expanded) {
-            items.forEachIndexed { i, a ->
+            mains.forEachIndexed { i, a ->
                 val product = stock.productOf(a)
                 HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 Row(
@@ -1555,7 +1561,7 @@ private fun GroupCard(items: List<Article>, stock: StockOverview, dateFormat: Da
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Pièce ${i + 1}", style = MaterialTheme.typography.labelLarge)
+                        Text(if (mains.size == 1) "Fiche du bijou" else "Fiche ${i + 1}", style = MaterialTheme.typography.labelLarge)
                         Text(
                             purchaseLine(a, product, dateFormat), style = MaterialTheme.typography.labelMedium,
                             color = if (product == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1563,6 +1569,33 @@ private fun GroupCard(items: List<Article>, stock: StockOverview, dateFormat: Da
                     }
                     live[a.id].orEmpty().distinct().forEach { fr.vintedassistant.mobile.ui.PlatformBadge(it) }
                     PieceMenu(a, product, actions)
+                }
+            }
+            if (ebayOnly.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                val c = ebayOnly.map { it.costCents }
+                Row(
+                    Modifier.fillMaxWidth().clickable { showTech = !showTech }.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${ebayOnly.size} pièce${if (ebayOnly.size > 1) "s" else ""} sur l'annonce eBay", style = MaterialTheme.typography.labelLarge)
+                        Text("coût " + (if (c.distinct().size == 1) Money.formatEuros(c.first()) else "${Money.formatEuros(c.min())} à ${Money.formatEuros(c.max())}") +
+                            " · même annonce que la fiche du bijou", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    fr.vintedassistant.mobile.ui.PlatformBadge("eBay")
+                    Text(if (showTech) "Masquer" else "Détail", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                if (showTech) ebayOnly.forEach { a ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { actions.open(a) }.padding(start = 28.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("n° ${a.id} · " + purchaseLine(a, stock.productOf(a), dateFormat), Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        PieceMenu(a, stock.productOf(a), actions)
+                    }
                 }
             }
         }

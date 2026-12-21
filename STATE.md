@@ -1,11 +1,12 @@
 # STATE
 
 ## État actuel
-- Version 1.77.1 (versionCode 175) sur la branche `feat/centre-1.76.1` (non fusionnée, suite de `feat/centre-1.76`) : série 1.75 plus la sortie du centre de commandement (1.74.0, 1.74.1).
+- Version 1.77.2 (versionCode 176) sur la branche `feat/centre-1.76.1` (non fusionnée, suite de `feat/centre-1.76`) : série 1.75 plus la sortie du centre de commandement (1.74.0, 1.74.1).
 - Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.77.2 : Stock regroupe les pièces de l'annonce eBay sous la fiche du bijou ; « Remplir » Depop toujours visible.
 - 1.77.1 : Depop intégré remplit tout le formulaire (catégorie, marque, état, type, couleurs, styles, SKU, prix, envoi), résultat par champ au diagnostic.
 - 1.77.0 : une fiche par bijou, réserve sans fiche, fusion des brouillons en double, coût moyen pondéré pour le plancher, carte bijou et lots sur la fiche.
 - 1.76.6 : une fiche par pièce pour un bijou connu, toute la commande en une fois ; brouillons fournisseur remplis depuis l'annonce.

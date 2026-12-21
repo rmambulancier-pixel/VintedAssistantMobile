@@ -1705,3 +1705,11 @@ Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou,
 - Script : listes ouvertes, libellé saisi, option exacte cliquée (catégorie choisie dans le groupe WOMEN ou MEN), champ déjà rempli gardé, résultat par champ ; jamais « Post » ni « Save as a draft ». Chaque champ est noté au journal du diagnostic.
 - Non vérifié : fonctionnement réel des listes de Depop (pas de compte ici) ; le compte rendu dit champ par champ ce qui a échoué.
 - Tests : 461 unitaires, 0 échec ; script vérifié par `node --check`.
+
+## 1.77.2 (21 déc 2026) · Stock : une fiche par bijou à l'écran (option A)
+
+- Constaté (capture de Mickaël, 18 h 37) : collier tennis affiché en 12 « Pièce », toutes « Pas de photo », 11 en ligne sur eBay seulement. Ce sont les fiches techniques des pièces ajoutées à l'annonce eBay (le code eBay compte la quantité en fiches) ; la fusion de la 1.77.0 ne touche que les brouillons jamais publiés.
+- Choix de Mickaël : A (affichage seulement), la refonte de la quantité eBay (B) reste à décider.
+- Carte du bijou : photo prise sur la fiche qui en a ; « Fiche du bijou » pour les fiches réelles ; les fiches en ligne sur eBay seulement regroupées en une ligne « N pièces sur l'annonce eBay » (coût, détail repliable avec numéro et menu). Rien ne change dans les données ni dans eBay.
+- Depop intégré : bouton « Remplir » toujours visible ; bêta coupée, il ouvre l'aide.
+- Tests : 461 unitaires, 0 échec ; affichage non capturé (données réelles nécessaires).
