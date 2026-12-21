@@ -69,4 +69,31 @@ class RestockPlanTest {
         val arts = listOf(art(1, 10, "Collier tennis"), art(5, 30, "Collier tennis"), art(6, null, "Collier tennis"))
         assertNull(RestockPlan.productForTitle(StockLedger.build(listOf(nov, dec, short), arts), "Collier tennis"))
     }
+
+    /** État relevé le 21 déc. (chiffres réels, titres raccourcis) : fiche du 7 nov. sur la commande du 4 déc. */
+    @Test
+    fun ficheCreeeAvantSaCommandeRevientAuLotAnterieurLibre() {
+        val day = 86_400_000L
+        val aug = order(1, 230 * day, item(358, 1, tennis46, 1, 40, "NH53575025"))
+        val oct = order(2, 286 * day, item(306, 2, tennis46, 5, 71, "NH53575025"))
+        val nov = order(3, 314 * day, item(347, 3, tennis46, 12, 81, "NH53575025"))
+        val dec = order(4, 338 * day, item(374, 4, tennis46, 12, 96, "NH53575025"))
+        val arts = listOf(art(33, 358)) + listOf(1L, 13, 41, 42, 75).map { art(it, 306) } +
+            (77L..87L).map { art(it, 347) } + listOf(art(30, 374).copy(createdAt = 311 * day))
+        val fixed = arts.map { if (it.id in 77L..87L) it.copy(createdAt = 328 * day) else if (it.id != 30L) it.copy(createdAt = 300 * day) else it }
+        val stock = StockLedger.build(listOf(aug, oct, nov, dec), fixed)
+        val moves = RestockPlan.plan(stock, orderId = 4)
+        assertEquals(listOf(30L), moves.map { it.article.id })
+        assertEquals(347L, moves.single().lot.itemId)
+        assertEquals(RestockPlan.Reason.BEFORE_ORDER, moves.single().reason)
+        // Bilan : 30 pièces en 4 commandes, 18 fiches, 12 en réserve dont 11 de la commande de décembre.
+        val k = RestockPlan.summaries(stock, 4).single()
+        assertEquals(listOf(4, 30, 18, 12, 11), listOf(k.orders, k.bought, k.fiches, k.reserve, k.reserveHere))
+    }
+
+    @Test
+    fun ficheBienPlaceeNeBougePas() {
+        val arts = listOf(art(1, 10), art(2, 20).copy(createdAt = 3_000))
+        assertTrue(RestockPlan.plan(StockLedger.build(listOf(nov, dec), arts)).isEmpty())
+    }
 }

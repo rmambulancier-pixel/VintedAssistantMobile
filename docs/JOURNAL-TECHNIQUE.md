@@ -1654,3 +1654,10 @@ Constats tirés de la liste « À valider » de Mickaël (18 h 28) : 9 cas réce
 - Une fiche vendue rattachée ainsi prend le coût du lot, sa vente aussi (bénéfice corrigé).
 - Remise en vente d'une fiche sans lot : la copie prend d'office la plus ancienne pièce libre du bijou reconnu, au lieu de rester sans rattachement.
 - Tests : 441 unitaires, 0 échec (6 pour le plan).
+
+## 1.76.3 (21 déc 2026) · Réassort par référence d'après l'état réel
+
+- Constaté sur la sauvegarde du 21 déc. (13 h 31, 1.76.2), non déposée : aucune fiche sans rattachement, aucun lot en trop. « Rattachés : 1 / 12 » est juste : 11 colliers tennis 46 cm et 11 pendentifs croix de la commande du 4 déc. n'ont pas encore de fiche (réserve). Deux anomalies : fiche n° 30 (créée le 7 nov.) et n° 61 (11 nov.) rattachées à la commande du 4 déc., alors que les lots de novembre (347) et d'octobre (311) ont chacun une pièce libre. La fiche n° 82 porte deux ventes, dont une annulée : une seule pièce, rien à corriger.
+- Le bouton de la 1.76.2 restait caché faute de cas : il s'affiche désormais dès qu'un produit de la commande a déjà été acheté ; sans rien à faire, il ouvre un bilan (pièces, commandes, fiches, réserve dont celle de la commande).
+- Plan : une fiche créée avant la commande de son lot va au plus ancien lot antérieur qui a une pièce libre (motif « créée avant cette commande ») ; la pièce libérée redevient disponible. Sur l'état réel : n° 30 → lot de novembre (coût 0,96 € → 0,81 €), n° 61 → lot d'octobre (1,63 € → environ 1,22 €).
+- Tests : 443 unitaires, 0 échec (dont l'état réel du collier tennis reproduit sans données personnelles).

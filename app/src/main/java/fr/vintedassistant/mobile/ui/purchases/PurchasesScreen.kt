@@ -194,6 +194,11 @@ fun PurchasesScreen(
 
     restockFor?.let { oid ->
         val moves = remember(overview, oid) { overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.plan(it, oid) }.orEmpty() }
+        val known = remember(overview, oid) { overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.summaries(it, oid) }.orEmpty() }
+        if (moves.isEmpty() && known.isNotEmpty()) {
+            RestockSummaryDialog(known) { restockFor = null }
+            return@let
+        }
         if (moves.isEmpty()) {
             // Juste après « J'ai reçu » le stock n'est pas encore relu : on attend un peu avant de renoncer.
             androidx.compose.runtime.LaunchedEffect(oid) { kotlinx.coroutines.delay(2_000); restockFor = null }
@@ -345,8 +350,13 @@ fun PurchasesScreen(
                     val restock = remember(overview, order.id) {
                         if (order.received) overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.plan(it, order.id) }.orEmpty() else emptyList()
                     }
-                    if (restock.isNotEmpty()) OutlinedButton(onClick = { restockFor = order.id }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Répartir par référence (${restock.size} fiche${if (restock.size > 1) "s" else ""})")
+                    val known = remember(overview, order.id) {
+                        if (order.received) overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.summaries(it, order.id) }.orEmpty() else emptyList()
+                    }
+                    // 1.76.3 : visible dès qu'un produit de la commande a déjà été acheté, même s'il n'y a rien à faire.
+                    if (restock.isNotEmpty() || known.isNotEmpty()) OutlinedButton(onClick = { restockFor = order.id }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (restock.isEmpty()) "Répartir par référence : rien à faire, voir le bilan"
+                            else "Répartir par référence (${restock.size} fiche${if (restock.size > 1) "s" else ""})")
                     }
                     order.items.forEach { item ->
                         HorizontalDivider()
@@ -545,7 +555,7 @@ private fun RestockDialog(
                         g.forEach { m ->
                             Text("• « ${m.article.title.take(40)} » ${m.article.status.label.lowercase()}, " +
                                 "coût ${Money.formatEuros(m.article.costCents)} → ${Money.formatEuros(lot.landedUnitCents)}" +
-                                (if (m.fromItemId == null) " (sans rattachement)" else " (lot épuisé)"),
+                                " (${m.reason.label})",
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -556,5 +566,26 @@ private fun RestockDialog(
         },
         confirmButton = { Button(onClick = onConfirm) { Text("Rattacher ${moves.size} fiche(s)") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Plus tard") } },
+    )
+}
+
+/** Bilan quand il n'y a rien à répartir : chaque fiche est à sa place, le reste est en réserve. */
+@Composable
+private fun RestockSummaryDialog(known: List<fr.vintedassistant.mobile.domain.RestockPlan.Summary>, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rien à répartir") },
+        text = {
+            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Chaque fiche de ces bijoux est déjà sur une pièce de la bonne commande. Les pièces sans fiche sont en réserve : " +
+                    "à mettre en vente quand tu veux, la nouvelle fiche prendra la plus ancienne.", style = MaterialTheme.typography.bodySmall)
+                known.forEach { k ->
+                    Text(k.product.name.take(70), style = MaterialTheme.typography.titleSmall)
+                    Text("${k.bought} pièces achetées en ${k.orders} commandes • ${k.fiches} fiches • ${k.reserve} en réserve, dont ${k.reserveHere} de cette commande",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Compris") } },
     )
 }
