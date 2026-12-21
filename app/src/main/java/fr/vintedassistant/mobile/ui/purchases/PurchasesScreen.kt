@@ -202,8 +202,8 @@ fun PurchasesScreen(
             text = {
                 Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    Text("Chaque pièce a sa fiche. Sur Vinted, Opla, Leboncoin et Depop, une annonce par exemplaire : la première est à publier, " +
-                        "les autres attendent en brouillon et te sont proposées une à une après chaque vente.", style = MaterialTheme.typography.bodySmall)
+                    Text("Une fiche par bijou. Sur Vinted, Opla, Leboncoin et Depop, une annonce par exemplaire : les autres pièces restent " +
+                        "en réserve et l'exemplaire suivant est préparé seul après chaque vente.", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = { TextButton(onClick = { launchReport = null }) { Text("Compris") } },
@@ -376,7 +376,7 @@ fun PurchasesScreen(
                             .sumOf { p -> fr.vintedassistant.mobile.domain.StockWhere.freePieces(p).size }
                     }
                     if (toLaunch > 0) Button(onClick = { run("Mise en vente impossible.") { launchReport = fr.vintedassistant.mobile.data.OrderLauncher.run(context, order.id) } }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Mettre en vente la commande ($toLaunch pièce${if (toLaunch > 1) "s" else ""} sans fiche)")
+                        Text("Mettre en vente la commande")
                     }
                     if (restock.isNotEmpty() || known.isNotEmpty()) OutlinedButton(onClick = { restockFor = order.id }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (restock.isEmpty()) "Répartir par référence : rien à faire, voir le bilan"
@@ -393,7 +393,8 @@ fun PurchasesScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 Text(
-                                    "Rattachés : ${item.linkedCount} / ${item.delivered}" +
+                                    // 1.77.0 : une fiche par bijou ; les autres pièces sont en réserve, sans fiche.
+                                    "${item.delivered} pièce(s) : ${item.linkedCount} avec fiche, ${(item.delivered - item.linkedCount).coerceAtLeast(0)} en réserve" +
                                         if (item.missing > 0) " • ${item.missing} jamais reçue(s)" else "",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (item.remaining > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,

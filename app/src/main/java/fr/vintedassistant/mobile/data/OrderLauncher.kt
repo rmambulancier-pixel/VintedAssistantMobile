@@ -14,6 +14,10 @@ import kotlinx.coroutines.flow.first
  * pour chaque bijou nouveau, pièces ajoutées à l'annonce eBay en ligne. Renvoie une ligne par bijou.
  */
 object OrderLauncher {
+    /** Fiche en ligne sur eBay à copier pour les pièces ajoutées (celle qui porte l'annonce du bijou). */
+    private fun OrderLaunch.Step.ebayTemplateId(): Long? = ebayTemplate
+
+
     suspend fun preview(ctx: Context, orderId: Long): List<OrderLaunch.Step> {
         val c = (ctx.applicationContext as VintedBoostApp).container
         val stock = StockLedger.build(c.purchaseRepository.orders.first(), c.articleRepository.articles.first())
@@ -36,23 +40,25 @@ object OrderLauncher {
             step.templateId?.let { t -> step.refill.forEach { c.purchaseRepository.refillFromTemplate(it, t) } }
             if (step.refill.isNotEmpty()) parts += "brouillon n° ${step.refill.joinToString(", n° ")} complété depuis ton annonce"
             val created = step.items.map { c.purchaseRepository.prepareExpress(it, sales) }
+            val reserve = fr.vintedassistant.mobile.domain.StockWhere.freePieces(step.product).size - created.size - step.ebayItemIds.size
             if (step.known) {
-                if (created.isNotEmpty()) parts += "${created.size} fiche(s) créée(s), une par pièce, rattachées"
-                val toEbay = if (step.firstForOnePiece) created.drop(1) else created
-                if (step.ebaySku != null && toEbay.isNotEmpty()) {
-                    val ok = runCatching { c.ebay.addPieces(step.ebaySku, toEbay.mapNotNull { c.articleRepository.getArticle(it) }) }
-                    parts += if (ok.isSuccess) "eBay : ${toEbay.size} pièce(s) ajoutée(s) à l'annonce"
+                val firstId = (step.refill + created).firstOrNull()
+                if (firstId != null) parts += "fiche du bijou n° $firstId prête" +
+                    (if (step.publishOn.isNotEmpty()) ", à publier sur ${step.publishOn.joinToString(", ")}" else "")
+                if (step.ebaySku != null && step.ebayTemplateId() != null && step.ebayItemIds.isNotEmpty()) {
+                    val pieces = step.ebayItemIds.map { c.purchaseRepository.duplicateForSale(step.ebayTemplateId()!!, it) }
+                    val ok = runCatching { c.ebay.addPieces(step.ebaySku, pieces.mapNotNull { c.articleRepository.getArticle(it) }) }
+                    parts += if (ok.isSuccess) "eBay : ${pieces.size} pièce(s) ajoutée(s) à l'annonce"
                         else "eBay non modifié (${ok.exceptionOrNull()?.message ?: "erreur"}), à refaire depuis « Tout sur eBay »"
                 }
-                val firstId = (step.refill + created).firstOrNull()
-                if (step.publishOn.isNotEmpty() && firstId != null) parts += "n° $firstId à publier sur ${step.publishOn.joinToString(", ")}, les autres attendent leur tour"
                 if (step.ebayEnded) parts += "eBay : l'annonce du bijou n'a plus de pièce en ligne, à relancer depuis « Tout sur eBay »"
             } else if (created.isNotEmpty()) {
-                parts += "bijou nouveau : fiche n° ${created.first()} créée, ajoute photos et prix, puis « Mettre en vente la commande » crée les fiches de ses autres pièces"
+                parts += "bijou nouveau : fiche n° ${created.first()} créée, photos et prix à vérifier avant publication"
             }
+            if (reserve > 0) parts += "$reserve pièce(s) en réserve, remises en vente une à une après chaque vente"
             if (parts.isNotEmpty()) lines += "$name : ${parts.joinToString(" ; ")}."
         }
-        if (lines.isEmpty()) lines += "Rien à faire : chaque pièce de cette commande a déjà sa fiche."
+        if (lines.isEmpty()) lines += "Rien à faire : chaque bijou de cette commande a déjà sa fiche."
         return lines
     }
 }

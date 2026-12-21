@@ -36,15 +36,16 @@ object NetMarginAlerts {
      * Estimation d'une fiche à son prix affiché : coût d'achat, sans frais vendeur (Vinted, eBay particulier et
      * Leboncoin n'en prennent pas au vendeur) ni emballage connus d'avance. Le détail le dit.
      */
-    fun ofArticle(a: Article, params: NetMargin.Params): NetMargin.Breakdown =
-        NetMargin.compute(a.priceCents, a.costCents, 0, params = params)
+    fun ofArticle(a: Article, params: NetMargin.Params, costCents: Long = a.costCents): NetMargin.Breakdown =
+        NetMargin.compute(a.priceCents, costCents, 0, params = params)
 
     /** Ventes comptées et fiches en stock avec un prix : ce qu'on surveille. */
-    fun subjects(sales: List<Sale>, articles: List<Article>, params: NetMargin.Params): List<Subject> =
+    /** [weighted] : coût moyen pondéré du stock restant par fiche (1.77.0), à la place du coût de son lot. */
+    fun subjects(sales: List<Sale>, articles: List<Article>, params: NetMargin.Params, weighted: Map<Long, Long> = emptyMap()): List<Subject> =
         sales.filter { it.counted && it.salePriceCents > 0 }.map {
             Subject(saleKey(it.id), it.title, NetMargin.ofSale(it, params), it.articleId, isSale = true)
         } + articles.filter { it.status.inStock && it.priceCents > 0 }.map {
-            Subject(articleKey(it.id), it.title, ofArticle(it, params), it.id, isSale = false)
+            Subject(articleKey(it.id), it.title, ofArticle(it, params, weighted[it.id] ?: it.costCents), it.id, isSale = false)
         }
 
     /**

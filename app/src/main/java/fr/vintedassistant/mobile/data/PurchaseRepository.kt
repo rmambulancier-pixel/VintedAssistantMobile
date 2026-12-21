@@ -537,6 +537,9 @@ class PurchaseRepository(
         val item = dao.getItem(itemId) ?: throw IllegalStateException("Achat introuvable")
         val key = StockLedger.productKey(item.name, item.imageUrl, item.sku)
         val same = dao.observeItems().first().filter { StockLedger.productKey(it.name, it.imageUrl, it.sku) == key }.map { it.id }.toSet()
+        // 1.77.0, règle 1 : une fiche par bijou ; s'il a déjà un brouillon, c'est lui qu'on ouvre.
+        articleDao.getAll().filter { it.purchaseItemId in same && it.status == ArticleStatus.DRAFT.label }
+            .minWithOrNull(compareBy({ it.createdAt }, { it.id }))?.let { return it.id }
         val template = articleDao.getAll()
             .filter { it.purchaseItemId in same && it.description.isNotBlank() && it.priceCents > 0 }
             .maxWithOrNull(compareBy({ it.createdAt }, { it.id }))

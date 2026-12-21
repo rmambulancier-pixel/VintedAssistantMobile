@@ -24,50 +24,48 @@ class OrderLaunchTest {
     }
 
     @Test
-    fun bijouConnuUneFicheParPiece() {
+    fun bijouConnuUneSeuleFicheLeResteEnReserve() {
         val arts = listOf(art(1, 10, ArticleStatus.SOLD), art(2, 10, ArticleStatus.SOLD, vinted = "https://v/2"))
         val rows = listOf(row(2, "Vinted", false), row(2, "Leboncoin", false), row(2, "eBay", false, "ETAL-94"))
         val tennis = plan(arts, rows).first { it.known }
-        assertEquals(12, tennis.items.size)
-        assertTrue(tennis.items.all { it.templateId == 2L })
+        assertEquals(listOf(20L), tennis.items.map { it.itemId })
+        assertEquals(2L, tennis.items.single().templateId)
         assertEquals(listOf("Vinted", "Leboncoin"), tennis.publishOn)
         assertTrue(tennis.ebayEnded)
+        assertTrue(tennis.ebayItemIds.isEmpty())
+    }
+
+    @Test
+    fun jamaisDeSecondBrouillon() {
+        val arts = listOf(art(1, 10, ArticleStatus.SOLD), art(2, 10, ArticleStatus.SOLD), art(7, 20, ArticleStatus.DRAFT))
+        assertFalse(plan(arts, emptyList()).any { it.known })
     }
 
     @Test
     fun bijouNouveauUneSeuleFicheExpress() {
         val hip = plan(listOf(art(1, 10, ArticleStatus.SOLD)), emptyList()).first { !it.known }
-        assertEquals(1, hip.items.size)
-        assertEquals(30L, hip.items.single().itemId)
+        assertEquals(listOf(30L), hip.items.map { it.itemId })
+        // Déjà en brouillon : rien de plus.
+        val again = plan(listOf(art(1, 10, ArticleStatus.SOLD), art(5, 30, ArticleStatus.DRAFT, desc = "", price = 0)), emptyList())
+        assertFalse(again.any { it.product.lots.any { l -> l.itemId == 30L } })
     }
 
     @Test
-    fun bijouNouveauCompleteDevientConnu() {
-        val arts = listOf(art(1, 10, ArticleStatus.SOLD), art(5, 30, ArticleStatus.DRAFT, desc = "Bracelet hip hop acier", price = 900))
-        val hip = plan(arts, emptyList()).first { it.product.lots.any { l -> l.itemId == 30L } }
-        assertTrue(hip.known)
-        assertEquals(9, hip.items.size)
-        // Pas encore complété : on attend, rien n'est créé.
-        val waiting = plan(listOf(art(1, 10, ArticleStatus.SOLD), art(5, 30, ArticleStatus.DRAFT, desc = "", price = 0)), emptyList())
-        assertFalse(waiting.any { it.product.lots.any { l -> l.itemId == 30L } })
-    }
-
-    @Test
-    fun annonceEbayEnLigneEtVintedDejaPris() {
+    fun annonceEbayEnLigneRecoitLaReserve() {
         val arts = listOf(art(1, 10, ArticleStatus.SOLD), art(2, 10, ArticleStatus.ONLINE, vinted = "https://v/2"))
         val tennis = plan(arts, listOf(row(2, "eBay", true, "ETAL-94"), row(2, "Vinted", true))).first { it.known }
         assertEquals("ETAL-94", tennis.ebaySku)
-        assertTrue(tennis.publishOn.isEmpty())
-        assertFalse(tennis.firstForOnePiece)
-        assertEquals(12, tennis.items.size)
+        assertTrue(tennis.items.isEmpty())
+        assertEquals(12, tennis.ebayItemIds.size)
+        assertEquals(2L, tennis.ebayTemplate)
     }
 
     @Test
-    fun brouillonFournisseurRempli() {
+    fun brouillonFournisseurRempliSansNouvelleFiche() {
         val arts = listOf(art(1, 10, ArticleStatus.SOLD), art(2, 10, ArticleStatus.SOLD), art(113, 20, ArticleStatus.DRAFT, desc = "", price = 0))
         val tennis = plan(arts, emptyList()).first { it.known }
         assertEquals(listOf(113L), tennis.refill)
-        assertEquals(11, tennis.items.size)
+        assertTrue(tennis.items.isEmpty())
         assertEquals(2L, tennis.templateId)
     }
 }

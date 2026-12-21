@@ -1686,3 +1686,14 @@ Constats tirés de la liste « À valider » de Mickaël (18 h 28) : 9 cas réce
 - Annonces : la première fiche est à publier sur Vinted, Opla, Leboncoin, Depop (plateformes de la dernière annonce du bijou, sauf si un exemplaire y est déjà en ligne) ; les autres attendent en brouillon. Si l'annonce eBay du bijou est en ligne, toutes les autres fiches y sont ajoutées.
 - Exemplaire suivant : après une vente, le plus ancien brouillon complet du bijou est proposé (pas de nouvelle fiche).
 - Tests : 454 unitaires, 0 échec.
+
+## 1.77.0 (21 déc 2026) · Une fiche par bijou, réserve sans fiche
+
+Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou, réserve sans fiche ». Défait la fiche par pièce de la 1.76.6.
+- Constat préalable : les lots d'achat existent déjà (ligne de commande : commande, date, coût rendu port et frais compris, quantité, historique par lot) et le bijou est déjà identifié par code fournisseur + variante normalisée ; rien n'est déplacé en base, aucune migration.
+- Règle 1 : jamais de second brouillon pour un bijou. « Créer la fiche » ouvre le brouillon existant ; « Mettre en vente la commande » ne prépare qu'une fiche par bijou (sauf pièces ajoutées à une annonce eBay en ligne, qui exigent une fiche par pièce publiée).
+- Fusion idempotente des brouillons en double, au démarrage : par bijou, brouillons jamais publiés, sans annonce ni vente, réduits au plus complet puis au plus ancien ; copie brute de la base avant (filesDir/avant-fusion, 3 gardées) ; lots inchangés, pièces revenues en réserve ; compte rendu dans Réglages › Diagnostic.
+- Coût moyen pondéré du stock restant par bijou, utilisé pour le plancher et la cible de bénéfice des fiches (alertes) ; les ventes gardent le coût de leur lot (FIFO, export compta inchangé).
+- Écran fiche : carte « Ce bijou, toutes commandes » (Achetées, Chez moi, Vendues ou parties, valeur d'achat chez moi, coût moyen pondéré) et historique des lots repliable.
+- Achats : « Rattachés x / y » remplacé par « y pièce(s) : x avec fiche, z en réserve ».
+- Tests : 457 unitaires, 0 échec.
