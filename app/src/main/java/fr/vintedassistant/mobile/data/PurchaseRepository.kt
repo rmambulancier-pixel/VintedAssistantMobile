@@ -528,6 +528,21 @@ class PurchaseRepository(
      * Avec [itemId], la fiche est rattachée à ce lot d'achat et prend son coût de revient ;
      * sans lot, elle garde le coût de la fiche d'origine. La fiche d'origine et sa vente ne changent pas.
      */
+    /**
+     * « Créer la fiche » d'une pièce (1.76.4) : si ce bijou (même code et même variante, toutes commandes) a déjà une
+     * fiche avec un texte, la nouvelle fiche en est une copie (titre, description, prix, détails, photos), rattachée à
+     * [itemId]. Sinon, brouillon tiré de la fiche fournisseur, comme avant.
+     */
+    suspend fun createFromKnown(itemId: Long): Long {
+        val item = dao.getItem(itemId) ?: throw IllegalStateException("Achat introuvable")
+        val key = StockLedger.productKey(item.name, item.imageUrl, item.sku)
+        val same = dao.observeItems().first().filter { StockLedger.productKey(it.name, it.imageUrl, it.sku) == key }.map { it.id }.toSet()
+        val template = articleDao.getAll()
+            .filter { it.purchaseItemId in same && it.description.isNotBlank() && it.priceCents > 0 }
+            .maxWithOrNull(compareBy({ it.createdAt }, { it.id }))
+        return if (template != null) duplicateForSale(template.id, itemId) else createDraft(itemId)
+    }
+
     suspend fun duplicateForSale(templateId: Long, itemId: Long?): Long {
         val template = articleDao.getById(templateId) ?: throw IllegalStateException("Fiche introuvable")
         val item = itemId?.let { dao.getItem(it) ?: throw IllegalStateException("Achat introuvable") }

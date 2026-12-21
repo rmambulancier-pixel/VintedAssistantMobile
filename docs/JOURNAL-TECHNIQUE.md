@@ -1661,3 +1661,11 @@ Constats tirés de la liste « À valider » de Mickaël (18 h 28) : 9 cas réce
 - Le bouton de la 1.76.2 restait caché faute de cas : il s'affiche désormais dès qu'un produit de la commande a déjà été acheté ; sans rien à faire, il ouvre un bilan (pièces, commandes, fiches, réserve dont celle de la commande).
 - Plan : une fiche créée avant la commande de son lot va au plus ancien lot antérieur qui a une pièce libre (motif « créée avant cette commande ») ; la pièce libérée redevient disponible. Sur l'état réel : n° 30 → lot de novembre (coût 0,96 € → 0,81 €), n° 61 → lot d'octobre (1,63 € → environ 1,22 €).
 - Tests : 443 unitaires, 0 échec (dont l'état réel du collier tennis reproduit sans données personnelles).
+
+## 1.76.4 (21 déc 2026) · Fiche copiée de l'annonce connue, exemplaire suivant après une vente
+
+- Constaté (capture de Mickaël, 13 h 48) : « Créer la fiche » sur une pièce du collier tennis a fait un brouillon tiré de la fiche fournisseur (fiche n° 113, titre Nihaojewelry, 0,00 €) au lieu de reprendre l'annonce existante.
+- « Créer la fiche » (Stock, Achats, pièce retrouvée) : copie de la dernière fiche du même bijou qui a un texte et un prix (titre, description, prix, détails, photos), rattachée à la pièce. Fiche fournisseur seulement pour un bijou jamais mis en vente.
+- Exemplaire suivant : à chaque vente nouvelle (comptée) d'un bijou qui a une pièce en réserve, et sans brouillon déjà prêt, Étal copie la fiche vendue sur la plus ancienne pièce libre. Vinted, Opla, Leboncoin, Depop : annonce à publier sur chaque plateforme où la pièce vendue était, sauf si un autre exemplaire y est déjà (une annonce = un exemplaire). eBay : pièce ajoutée d'office à l'annonce à quantité du bijou (API officielle), sauf si la pièce vendue y est encore comptée (synchronisation pas encore passée). Notification qui ouvre la fiche ; dernière relance dans Réglages › Diagnostic. Ventes antérieures à l'installation ignorées.
+- Choix faits par Claude à la demande de Mickaël (« Tu choisis le mieux ») : eBay sans confirmation ; préparation pour toutes les plateformes où la pièce vendue était en ligne.
+- Tests : 449 unitaires, 0 échec.

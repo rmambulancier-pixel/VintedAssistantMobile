@@ -509,7 +509,7 @@ class MainViewModel(
 
     /** Fiche brouillon vierge depuis un produit acheté (photo et nom du fournisseur). */
     fun draftFromPurchase(itemId: Long, onCreated: (Long) -> Unit) =
-        launchSafely("Création de la fiche impossible.") { onCreated(purchases.createDraft(itemId)) }
+        launchSafely("Création de la fiche impossible.") { onCreated(purchases.createFromKnown(itemId)) }
 
     /** Rattache une fiche à un lot d'achat : son coût d'achat devient le coût de revient du lot. */
     fun linkToPurchase(articleId: Long, itemId: Long, title: String, costCents: Long) =

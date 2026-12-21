@@ -46,6 +46,7 @@ class VintedBoostApp : Application() {
         runCatching { watchWidget() }
         runCatching { watchNetMargin() }
         runCatching { watchMuse() }
+        runCatching { watchNextPiece() }
         // eBay : synchronisation régulière, et immédiate après une vente enregistrée ailleurs.
         runCatching {
             container.articleRepository.onSaleRecorded = { fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.now(this) }
@@ -96,6 +97,17 @@ class VintedBoostApp : Application() {
                 .collect { (a, s, p) ->
                     runCatching { fr.vintedassistant.mobile.notifications.NetMarginNotifier.check(this@VintedBoostApp, s, a, p) }
                 }
+        }
+    }
+
+    /** Exemplaire suivant (1.76.4) : chaque vente nouvelle prépare la fiche de la pièce suivante en réserve. */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun watchNextPiece() {
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+        scope.launch {
+            container.articleRepository.sales.debounce(3_000).collect { sales ->
+                runCatching { fr.vintedassistant.mobile.data.NextPieceRunner.onSales(this@VintedBoostApp, sales) }
+            }
         }
     }
 

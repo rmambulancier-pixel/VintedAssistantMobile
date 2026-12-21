@@ -383,7 +383,7 @@ fun PurchasesScreen(
                                     Row {
                                         TextButton(onClick = { linkFor = item }) { Text("Rattacher") }
                                         TextButton(onClick = {
-                                            run("Création impossible.") { onOpenArticle(repo.createDraft(item.id)) }
+                                            run("Création impossible.") { onOpenArticle(repo.createFromKnown(item.id)) }
                                         }) { Text("Créer la fiche") }
                                     }
                                 }

@@ -522,6 +522,10 @@ private fun DiagnosticPage() {
         style = MaterialTheme.typography.bodyMedium,
         color = if (fundsStatus?.ok == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
     )
+    SectionTitle("Exemplaire suivant")
+    Text(fr.vintedassistant.mobile.data.NextPieceRunner.lastLog(context).ifBlank {
+        "Aucune relance depuis la 1.76.4 : la prochaine vente d'un bijou qui a une pièce en réserve préparera l'exemplaire suivant."
+    }, style = MaterialTheme.typography.bodyMedium)
     SectionTitle("Copies avant migration")
     val dbFile = context.getDatabasePath(fr.vintedassistant.mobile.data.local.VintedBoostDatabase.FILE_NAME)
     val dbVersion = remember { fr.vintedassistant.mobile.data.local.PreMigrationBackup.schemaVersion(dbFile) }

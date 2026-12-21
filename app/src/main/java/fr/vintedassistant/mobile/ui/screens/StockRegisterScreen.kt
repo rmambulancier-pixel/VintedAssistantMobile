@@ -370,7 +370,7 @@ fun StockSheetScreen(
                                     }) { Text("Je ne l'ai plus") }
                                     TextButton(onClick = {
                                         confirm = "Tu as bien cette pièce en main : une fiche brouillon est créée pour elle." to suspend {
-                                            onOpenArticle(purchases.createDraft(itemId))
+                                            onOpenArticle(purchases.createFromKnown(itemId))
                                         }
                                     }) { Text("Je l'ai : créer la fiche") }
                                 }
@@ -414,7 +414,7 @@ fun StockSheetScreen(
                                 State.NO_LISTING -> {
                                     TextButton(onClick = {
                                         scope.launch {
-                                            try { onOpenArticle(purchases.createDraft(p.lot.itemId)) } catch (e: CancellationException) { throw e } catch (e: Exception) { onMessage("Création impossible.") }
+                                            try { onOpenArticle(purchases.createFromKnown(p.lot.itemId)) } catch (e: CancellationException) { throw e } catch (e: Exception) { onMessage("Création impossible.") }
                                         }
                                     }) { Text("Créer la fiche") }
                                     TextButton(onClick = { confirm = "Cette pièce n'est pas chez toi : elle passera « manquante » (hors stock)." to suspend { purchases.pieceAbsent(p.lot.itemId, null); Unit } }) { Text("Absente") }
