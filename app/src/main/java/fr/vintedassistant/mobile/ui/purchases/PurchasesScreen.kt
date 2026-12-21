@@ -73,6 +73,12 @@ fun PurchasesScreen(
     var manual by remember { mutableStateOf(false) }
     var deleteOrder by remember { mutableStateOf<PurchaseOrder?>(null) }
     var dateFor by remember { mutableStateOf<PurchaseOrder?>(null) }
+    // Réassort par référence (1.76.2) : plan calculé sur le stock courant, commande par commande.
+    var restockFor by remember { mutableStateOf<Long?>(null) }
+    val overview = remember(orders, articles) {
+        val o = orders; val a = articles
+        if (o == null || a == null) null else fr.vintedassistant.mobile.domain.StockLedger.build(o, a)
+    }
     val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE) }
     var info by remember { mutableStateOf<String?>(null) }
     @Suppress("UNUSED_VARIABLE") val external = onMessage
@@ -186,6 +192,18 @@ fun PurchasesScreen(
         )
     }
 
+    restockFor?.let { oid ->
+        val moves = remember(overview, oid) { overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.plan(it, oid) }.orEmpty() }
+        if (moves.isEmpty()) {
+            // Juste après « J'ai reçu » le stock n'est pas encore relu : on attend un peu avant de renoncer.
+            androidx.compose.runtime.LaunchedEffect(oid) { kotlinx.coroutines.delay(2_000); restockFor = null }
+            return@let
+        }
+        RestockDialog(moves, dateFormat, onDismiss = { restockFor = null }) {
+            restockFor = null
+            run("Réassort impossible.") { onMessage("${repo.applyRestock(moves)} fiche(s) rattachée(s) au bon lot.") }
+        }
+    }
     linkFor?.let { item ->
         LinkDialog(
             item = item,
@@ -320,9 +338,15 @@ fun PurchasesScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        Button(onClick = { run("Mise à jour impossible.") { repo.setReceived(order.id, true); onMessage("Commande reçue.") } }) {
+                        Button(onClick = { run("Mise à jour impossible.") { repo.setReceived(order.id, true); onMessage("Commande reçue."); restockFor = order.id } }) {
                             Text("J'ai reçu cette commande")
                         }
+                    }
+                    val restock = remember(overview, order.id) {
+                        if (order.received) overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.plan(it, order.id) }.orEmpty() else emptyList()
+                    }
+                    if (restock.isNotEmpty()) OutlinedButton(onClick = { restockFor = order.id }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Répartir par référence (${restock.size} fiche${if (restock.size > 1) "s" else ""})")
                     }
                     order.items.forEach { item ->
                         HorizontalDivider()
@@ -489,4 +513,48 @@ internal fun OrderDateDialog(initial: Long, onDismiss: () -> Unit, onPick: (Long
     ) {
         androidx.compose.material3.DatePicker(state = state)
     }
+}
+
+/**
+ * Aperçu du réassort par référence : par bijou, les fiches qui prennent une pièce libre, lot le plus ancien d'abord.
+ * Rien ne change avant « Rattacher ». Chaque rattachement s'annule depuis le journal des achats.
+ */
+@Composable
+private fun RestockDialog(
+    moves: List<fr.vintedassistant.mobile.domain.RestockPlan.Move>,
+    dateFormat: DateFormat,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val byProduct = moves.groupBy { it.product.key }.values
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Répartir par référence") },
+        text = {
+            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Même code fournisseur et même variante : même bijou. Ces fiches n'avaient pas de pièce, ou étaient en trop " +
+                    "sur un lot épuisé ; elles prennent les pièces libres, le lot le plus ancien d'abord. Les pièces restantes restent en réserve.",
+                    style = MaterialTheme.typography.bodySmall)
+                byProduct.forEach { list ->
+                    val p = list.first().product
+                    Text(p.name.take(70), style = MaterialTheme.typography.titleSmall)
+                    list.groupBy { it.lot.itemId }.values.forEach { g ->
+                        val lot = g.first().lot
+                        Text("${g.size} fiche(s) → commande du ${dateFormat.format(Date(lot.orderedAt))}, coût ${Money.formatEuros(lot.landedUnitCents)} pièce",
+                            style = MaterialTheme.typography.bodyMedium)
+                        g.forEach { m ->
+                            Text("• « ${m.article.title.take(40)} » ${m.article.status.label.lowercase()}, " +
+                                "coût ${Money.formatEuros(m.article.costCents)} → ${Money.formatEuros(lot.landedUnitCents)}" +
+                                (if (m.fromItemId == null) " (sans rattachement)" else " (lot épuisé)"),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    val left = p.lots.filter { it.received }.sumOf { it.free } - list.size
+                    if (left > 0) Text("Ensuite : $left pièce(s) en réserve, sans fiche.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = { Button(onClick = onConfirm) { Text("Rattacher ${moves.size} fiche(s)") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Plus tard") } },
+    )
 }

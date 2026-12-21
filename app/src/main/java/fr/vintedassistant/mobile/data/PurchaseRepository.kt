@@ -183,6 +183,26 @@ class PurchaseRepository(
             link = article.purchaseItemId to itemId, costBefore = article.costCents)
     }
 
+    /**
+     * Réassort par référence (1.76.2) : rattache chaque fiche du plan à sa pièce, une action au journal par fiche
+     * (annulable). Une fiche vendue prend le coût du lot, sa vente aussi, qu'elle ait été rattachée ou non avant.
+     */
+    suspend fun applyRestock(moves: List<fr.vintedassistant.mobile.domain.RestockPlan.Move>): Int = db.withTransaction {
+        var n = 0
+        moves.forEach { m ->
+            val item = dao.getItem(m.lot.itemId) ?: return@forEach
+            val article = articleDao.getById(m.article.id) ?: return@forEach
+            if (article.purchaseItemId != m.fromItemId) return@forEach
+            if (articleDao.linkedToPurchase(item.id).size >= item.quantity - item.missing) return@forEach
+            articleDao.update(article.copy(costCents = item.landedUnitCents, purchaseItemId = item.id, updatedAt = clock()))
+            if (article.status == ArticleStatus.SOLD.label) saleDao.syncCost(article.id, item.landedUnitCents)
+            record(Kind.LINK, "Réassort : fiche n° ${article.id} rattachée à « ${item.name.take(60)} »", articleId = article.id,
+                link = article.purchaseItemId to item.id, costBefore = article.costCents)
+            n++
+        }
+        n
+    }
+
     private suspend fun applyLink(article: ArticleEntity, item: PurchaseItemEntity) {
         val moved = article.purchaseItemId != null && article.purchaseItemId != item.id
         articleDao.update(article.copy(costCents = item.landedUnitCents, purchaseItemId = item.id, updatedAt = clock()))

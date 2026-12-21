@@ -1645,3 +1645,12 @@ Constats tirés de la liste « À valider » de Mickaël (18 h 28) : 9 cas réce
 - Constaté (capture de Mickaël, 18 h 49) : « Reçu ce mois : 433,03 € (61) » pour des ventes étalées depuis le 16 septembre. Les ventes marquées « viré reçu » à la main portaient la date du marquage (décembre), et une saisie manuelle n'était jamais remplacée, même reliée à son virement.
 - Règle : vente reliée à un virement et date manuelle postérieure à ce virement → la date du virement la remplace (source MoneyPilot) ; la saisie est gardée dans `funds_sources` (`RECEIVED_MANUAL=…`) et revient telle quelle si l'appariement est annulé. Saisie antérieure ou égale au virement, ou vente sans virement : inchangée. Sans migration (colonne existante).
 - Tests : 435 unitaires, 0 échec (remplacement, retour à l'annulation, saisie antérieure intacte, conservation dans la vente).
+
+## 1.76.2 (21 déc 2026) · Réassort par référence
+
+- Constaté (capture de Mickaël, 21 déc.) : commande Nihaojewelry du 4 déc. « Rattachés : 1 / 12 » pour le collier tennis 46 cm, déjà acheté sous le même code NH53575025 dans trois commandes. Cause probable : fiches copiées quand aucun lot n'avait de pièce libre (« Copier quand même », ou commande pas encore marquée reçue), restées sans rattachement ou en trop sur un lot épuisé.
+- `RestockPlan` : pour un même bijou (code fournisseur + variante, toutes commandes), les fiches sans rattachement reconnues par leur titre (identique à celui d'une fiche rattachée à ce seul bijou) et les fiches en trop sur un lot épuisé prennent les pièces libres, lot le plus ancien d'abord, fiche la plus ancienne d'abord. Les autres longueurs (NH53575024, 41 cm) restent à part ; un titre partagé par deux bijoux n'est jamais rattaché.
+- Achats : bouton « Répartir par référence (N fiches) » sur chaque commande reçue concernée, et aperçu proposé juste après « J'ai reçu cette commande ». Aperçu par bijou et par lot (coût avant → après), puis « Rattacher » ; chaque rattachement passe au journal des achats et s'annule (le coût de la vente déjà enregistrée n'est pas rétabli par l'annulation).
+- Une fiche vendue rattachée ainsi prend le coût du lot, sa vente aussi (bénéfice corrigé).
+- Remise en vente d'une fiche sans lot : la copie prend d'office la plus ancienne pièce libre du bijou reconnu, au lieu de rester sans rattachement.
+- Tests : 441 unitaires, 0 échec (6 pour le plan).

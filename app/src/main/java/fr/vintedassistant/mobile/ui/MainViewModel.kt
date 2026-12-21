@@ -464,7 +464,13 @@ class MainViewModel(
      */
     fun relaunch(templateId: Long, itemId: Long?, onCreated: (Long) -> Unit) =
         launchSafely("Remise en vente impossible : plus de pièce libre pour ce bijou, ou fiche introuvable.") {
-            onCreated(purchases.duplicateForSale(templateId, itemId))
+            // 1.76.2 : copie d'une fiche sans rattachement (ou sans lot donné) : si son titre désigne un seul bijou acheté
+            // qui a une pièce libre, la copie prend la plus ancienne, au lieu de rester sans rattachement.
+            val lot = itemId ?: repository.getArticle(templateId)?.let { t ->
+                val stock = StockLedger.build(purchases.orders.first(), repository.articles.first())
+                (stock.productOf(t) ?: fr.vintedassistant.mobile.domain.RestockPlan.productForTitle(stock, t.title))?.nextLot?.itemId
+            }
+            onCreated(purchases.duplicateForSale(templateId, lot))
         }
 
     /** Mise en vente express : une fiche brouillon par bijou en stock jamais mis en vente. */
