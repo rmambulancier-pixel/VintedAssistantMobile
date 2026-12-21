@@ -1697,3 +1697,11 @@ Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou,
 - Écran fiche : carte « Ce bijou, toutes commandes » (Achetées, Chez moi, Vendues ou parties, valeur d'achat chez moi, coût moyen pondéré) et historique des lots repliable.
 - Achats : « Rattachés x / y » remplacé par « y pièce(s) : x avec fiche, z en réserve ».
 - Tests : 457 unitaires, 0 échec.
+
+## 1.77.1 (21 déc 2026) · Depop intégré : remplissage complet
+
+- Source : relevé du formulaire de vente Depop fait par Nuage le 21 déc. 2026, affichage mobile (libellés et options mot pour mot) ; sélecteurs techniques non relevés. Constat de Mickaël : « Remplir » ne posait que photos, description et prix ; le diagnostic ne gardait aucune trace des tentatives.
+- `DepopForm` : WOMEN ou MEN (fiche « homme ») puis Jewelry ; Brand « Other » ; Condition d'après l'état Vinted (neuf → Brand new, très bon → Like new, bon → Used - Good, satisfaisant → Used - Fair) ; Type d'après le titre (bracelet, collier ou pendentif, bague, boucles d'oreilles, broche, piercing) ; deux couleurs au plus d'après la couleur et le titre ; trois styles au plus d'après les mots de la fiche ; Occasion « Everyday » ; Age « Modern » ; SKU = code fournisseur du bijou ; prix de la fiche ; prix d'envoi fixé une fois dans l'aide de Depop intégré (vide : non rempli).
+- Script : listes ouvertes, libellé saisi, option exacte cliquée (catégorie choisie dans le groupe WOMEN ou MEN), champ déjà rempli gardé, résultat par champ ; jamais « Post » ni « Save as a draft ». Chaque champ est noté au journal du diagnostic.
+- Non vérifié : fonctionnement réel des listes de Depop (pas de compte ici) ; le compte rendu dit champ par champ ce qui a échoué.
+- Tests : 461 unitaires, 0 échec ; script vérifié par `node --check`.
