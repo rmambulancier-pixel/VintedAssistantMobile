@@ -34,8 +34,10 @@ object NextPiece {
         val product = overview.productOf(sold) ?: return null
         val lot = product.nextLot
         val others = product.articles.filter { it.id != sold.id }
-        // Un brouillon complet (texte et prix) attend déjà : c'est l'exemplaire suivant. Un brouillon fournisseur vide ne compte pas.
-        if (others.any { it.status == ArticleStatus.DRAFT && it.priceCents > 0 && it.description.isNotBlank() }) return null
+        // Un brouillon complet (texte et prix) attend déjà, créé à la mise en vente de la commande (1.76.6) : c'est
+        // l'exemplaire suivant, le plus ancien d'abord ; aucune nouvelle fiche.
+        val waiting = others.filter { it.status == ArticleStatus.DRAFT && it.priceCents > 0 && it.description.isNotBlank() }
+            .minWithOrNull(compareBy({ it.createdAt }, { it.id }))
         val byArticle = listings.groupBy { it.articleId }
         fun platformsOf(a: Article, liveOnly: Boolean): Set<String> {
             val rows = byArticle[a.id].orEmpty().filter { !liveOnly || it.live }.map { SalePlatform.of(it.platform).label }
@@ -56,6 +58,7 @@ object NextPiece {
         val prepare = wasOn.filter { it in ONE_PIECE && it !in busy } +
             (if ("eBay" in wasOn && ebaySku == null && !soldStillOnEbay) listOf("eBay") else emptyList())
         if (prepare.isEmpty() && ebaySku == null) return null
+        if (waiting != null) return Plan(sold, null, product, prepare.filter { it != "eBay" }, ebaySku, reuse = waiting)
         if (lot == null) {
             // Plus de pièce en réserve : toutes sont sur l'annonce eBay du bijou (mise en vente d'une commande, 1.76.5).
             // La plus ancienne pièce présente sur eBay seulement est aussi publiée ailleurs ; eBay se met à jour à la vente.

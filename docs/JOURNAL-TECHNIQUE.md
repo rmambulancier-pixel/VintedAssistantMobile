@@ -1678,3 +1678,11 @@ Constats tirés de la liste « À valider » de Mickaël (18 h 28) : 9 cas réce
 - Exemplaire suivant : une pièce déjà sur eBay seulement sert d'exemplaire suivant pour Vinted, Opla, Leboncoin et Depop quand la réserve est vide ; un brouillon sans texte ni prix ne bloque plus la relance.
 - Vérifié sur la sauvegarde du 21 déc. (non déposée) : collier tennis 46 cm, toutes les fiches vendues, annonce eBay ETAL-94 sans pièce en ligne ; plan attendu : une fiche prête (Vinted, Leboncoin), eBay à relancer, 10 en réserve.
 - Tests : 453 unitaires, 0 échec.
+
+## 1.76.6 (21 déc 2026) · Une fiche par pièce, toute la commande en une fois
+
+- Demande de Mickaël (capture de 14 h 25) : les fiches d'un bijou connu doivent s'ajouter seules ; un bijou nouveau, une fois sa fiche faite, doit pouvoir passer toute la commande en une fois ; jamais de rattachement bijou par bijou.
+- « Mettre en vente la commande (N pièces sans fiche) », lancé aussi à la réception : bijou connu (une fiche du même bijou a un texte et un prix) → une fiche par pièce libre, copie de l'annonce, rattachée ; brouillons fournisseur incomplets du même bijou remplis depuis l'annonce (texte, prix, détails, photos) ; bijou nouveau → une fiche express, puis toutes ses autres pièces dès qu'elle a texte et prix (nouvel appui sur le bouton).
+- Annonces : la première fiche est à publier sur Vinted, Opla, Leboncoin, Depop (plateformes de la dernière annonce du bijou, sauf si un exemplaire y est déjà en ligne) ; les autres attendent en brouillon. Si l'annonce eBay du bijou est en ligne, toutes les autres fiches y sont ajoutées.
+- Exemplaire suivant : après une vente, le plus ancien brouillon complet du bijou est proposé (pas de nouvelle fiche).
+- Tests : 454 unitaires, 0 échec.

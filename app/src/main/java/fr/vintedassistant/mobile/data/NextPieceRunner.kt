@@ -69,7 +69,7 @@ object NextPieceRunner {
         )
         val origin = plan.lot?.let { "Fiche n° $newId copiée de la pièce vendue, pièce de la commande du " +
             java.text.SimpleDateFormat("d MMM", java.util.Locale.FRANCE).format(java.util.Date(it.orderedAt)) }
-            ?: "Fiche n° $newId, déjà sur eBay"
+            ?: if (plan.reuse?.status == fr.vintedassistant.mobile.domain.ArticleStatus.DRAFT) "Fiche n° $newId, en attente en brouillon" else "Fiche n° $newId, déjà sur eBay"
         val text = "$origin : " + parts.joinToString(" ; ") + "."
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(K_LOG, "« $name » : $text").apply()

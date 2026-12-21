@@ -42,7 +42,11 @@ class NextPieceTest {
     @Test
     fun brouillonDejaPretOuPlusDeReserve() {
         val sold = art(1, 10, ArticleStatus.SOLD, vinted = "x")
-        assertNull(NextPiece.plan(sold, StockLedger.build(listOf(nov, dec), listOf(sold, art(2, 20, ArticleStatus.DRAFT))), emptyList()))
+        // 1.76.6 : brouillon complet en attente = exemplaire suivant, sans nouvelle fiche.
+        val waiting = NextPiece.plan(sold, StockLedger.build(listOf(nov, dec), listOf(sold, art(2, 20, ArticleStatus.DRAFT))), emptyList())!!
+        assertEquals(2L, waiting.reuse?.id)
+        assertNull(waiting.lot)
+        assertEquals(listOf("Vinted"), waiting.prepare)
         val full = StockLedger.build(listOf(nov), listOf(sold, art(2, 10, ArticleStatus.SOLD)))
         assertNull(NextPiece.plan(sold, full, emptyList()))
     }

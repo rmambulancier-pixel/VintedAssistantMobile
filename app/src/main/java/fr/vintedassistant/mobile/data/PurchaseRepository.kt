@@ -543,6 +543,38 @@ class PurchaseRepository(
         return if (template != null) duplicateForSale(template.id, itemId) else createDraft(itemId)
     }
 
+    /**
+     * Brouillon incomplet (fiche fournisseur sans texte ni prix) rempli depuis l'annonce connue du même bijou (1.76.6) :
+     * titre, description, prix, détails et photos de [templateId] ; son rattachement et son coût ne changent pas.
+     */
+    suspend fun refillFromTemplate(articleId: Long, templateId: Long) {
+        val template = articleDao.getById(templateId) ?: return
+        val target = articleDao.getById(articleId) ?: return
+        if (target.status != ArticleStatus.DRAFT.label) return
+        val copies = photoDao.forArticle(templateId).mapNotNull { photo ->
+            val store = photoStore ?: return@mapNotNull null
+            try {
+                val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.file(photo.fileName).readBytes() }
+                store.importBytes(bytes)
+            } catch (e: Exception) {
+                null
+            }
+        }
+        db.withTransaction {
+            val now = clock()
+            if (copies.isNotEmpty()) {
+                photoDao.forArticle(articleId).forEach { photoStore?.delete(it.fileName) }
+                photoDao.deleteForArticle(articleId)
+                copies.forEachIndexed { i, name -> photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = i, createdAt = now)) }
+            }
+            articleDao.update(template.copy(
+                id = target.id, status = target.status, costCents = target.costCents, purchaseItemId = target.purchaseItemId,
+                createdAt = target.createdAt, updatedAt = now, firstPublishedAt = null, lastPublishedAt = null,
+                vintedUrl = "", favoritesCount = null, viewsCount = null,
+            ))
+        }
+    }
+
     suspend fun duplicateForSale(templateId: Long, itemId: Long?): Long {
         val template = articleDao.getById(templateId) ?: throw IllegalStateException("Fiche introuvable")
         val item = itemId?.let { dao.getItem(it) ?: throw IllegalStateException("Achat introuvable") }

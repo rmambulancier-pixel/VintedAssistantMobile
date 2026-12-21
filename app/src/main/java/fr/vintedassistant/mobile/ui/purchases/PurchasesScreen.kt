@@ -202,8 +202,8 @@ fun PurchasesScreen(
             text = {
                 Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    Text("Une annonce par exemplaire sur Vinted, Opla, Leboncoin et Depop : les fiches prêtes sont dans Stock, en brouillon. " +
-                        "Après chaque vente, l'exemplaire suivant est préparé seul.", style = MaterialTheme.typography.bodySmall)
+                    Text("Chaque pièce a sa fiche. Sur Vinted, Opla, Leboncoin et Depop, une annonce par exemplaire : la première est à publier, " +
+                        "les autres attendent en brouillon et te sont proposées une à une après chaque vente.", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = { TextButton(onClick = { launchReport = null }) { Text("Compris") } },
@@ -372,12 +372,11 @@ fun PurchasesScreen(
                     }
                     // 1.76.3 : visible dès qu'un produit de la commande a déjà été acheté, même s'il n'y a rien à faire.
                     val toLaunch = remember(overview, order.id) {
-                        if (!order.received || overview == null) 0 else overview.products.count { p ->
-                            p.lots.any { it.orderId == order.id } && fr.vintedassistant.mobile.domain.StockWhere.freePieces(p).isNotEmpty()
-                        }
+                        if (!order.received || overview == null) 0 else overview.products.filter { p -> p.lots.any { it.orderId == order.id } }
+                            .sumOf { p -> fr.vintedassistant.mobile.domain.StockWhere.freePieces(p).size }
                     }
                     if (toLaunch > 0) Button(onClick = { run("Mise en vente impossible.") { launchReport = fr.vintedassistant.mobile.data.OrderLauncher.run(context, order.id) } }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Mettre en vente la commande")
+                        Text("Mettre en vente la commande ($toLaunch pièce${if (toLaunch > 1) "s" else ""} sans fiche)")
                     }
                     if (restock.isNotEmpty() || known.isNotEmpty()) OutlinedButton(onClick = { restockFor = order.id }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (restock.isEmpty()) "Répartir par référence : rien à faire, voir le bilan"
