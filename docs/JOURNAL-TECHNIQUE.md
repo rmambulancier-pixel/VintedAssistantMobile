@@ -1731,3 +1731,8 @@ Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou,
 
 - Pseudo acheteur Vinted rempli depuis la notification « colis en cours d'acheminement » (pseudo en titre + nom de l'article), seulement sans ambiguïté, sans écraser une saisie.
 - L'export Vinted ne donne pas l'acheteur : les ventes antérieures aux notifications restent vides.
+
+## 1.81.0 (22 décembre 2026)
+
+- `MarginAudit` : audit par exemplaire, référence et global ; cotisations 12,4 %, impôt 0, seuils du téléphone. Aucun acheteur exporté.
+- Données non enregistrées écrites « non connu ». Aucune migration.
