@@ -45,6 +45,7 @@ class AccountingBookTest {
         val b = AccountingBook.build(2026, emptyList(), listOf(order), listOf(supply), ZoneOffset.UTC)
         assertEquals(1550, b.purchasesCents)
         assertEquals(listOf("R1", "F7"), b.purchases.map { it.reference })
+        assertTrue(AccountingBook.purchasesCsv(b).contains("\"Carte bancaire en ligne\""))
     }
 
     @Test fun celluleJamaisPriseePourUneFormule() {

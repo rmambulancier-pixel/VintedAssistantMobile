@@ -1722,3 +1722,7 @@ Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou,
 - Accueil : « À faire » avant le bilan du mois, ligne « Virements à valider ».
 - Non vérifié : affichage sur le Pixel, restauration.
 - `BackupRestoreTest` (Robolectric) : sauvegarde, perte, restauration à l'identique ; fichier étranger refusé sans rien toucher.
+
+## 1.80.1 (22 décembre 2026)
+
+- Registre des achats : mode de paiement rempli (constante `PURCHASE_PAYMENT`).

@@ -10,6 +10,9 @@ import java.time.format.DateTimeFormatter
  * de travail, pas un logiciel de comptabilité certifié : rien n'y est inventé, ce qui manque reste vide.
  */
 object AccountingBook {
+    /** Tous les achats sont payés ainsi (indiqué le 22 décembre 2026). */
+    const val PURCHASE_PAYMENT = "Carte bancaire en ligne"
+
     data class Receipt(
         val date: LocalDate, val reference: String, val client: String, val nature: String,
         val amountCents: Long, val payment: String, val released: LocalDate?, val received: LocalDate?,
@@ -97,7 +100,7 @@ object AccountingBook {
 
     fun purchasesCsv(b: Book): String = csv(
         "Date;Fournisseur;Référence de la pièce;Nature;Montant;Mode de paiement",
-        b.purchases.map { listOf(d(it.date), cell(it.supplier), cell(it.reference), cell(it.nature), euros(it.amountCents), "").joinToString(";") }
+        b.purchases.map { listOf(d(it.date), cell(it.supplier), cell(it.reference), cell(it.nature), euros(it.amountCents), cell(PURCHASE_PAYMENT)).joinToString(";") }
             + "Total;;;;${euros(b.purchasesCents)};",
     )
 
@@ -107,7 +110,7 @@ object AccountingBook {
         appendLine("Achats : ${b.purchases.size} ligne(s), ${euros(b.purchasesCents)} €.")
         appendLine("Montant d'une recette : prix de vente, frais de plateforme non déduits.")
         appendLine("Date d'encaissement retenue : fonds libérés ou virement reçu, le premier des deux. Règle à confirmer avec l'URSSAF ou ton comptable.")
-        appendLine("Mode de paiement des achats : non saisi dans Étal, à compléter.")
+        appendLine("Mode de paiement des achats : $PURCHASE_PAYMENT, mode habituel déclaré par Mickael.")
         if (b.pending.isNotEmpty()) appendLine("Hors livre, argent non constaté : ${b.pending.size} vente(s), ${euros(b.pending.sumOf { it.salePriceCents })} € (${b.pending.joinToString { "V${it.id}" }}).")
         if (b.undated > 0) appendLine("Hors livre, date de vente inconnue : ${b.undated} vente(s).")
     }
