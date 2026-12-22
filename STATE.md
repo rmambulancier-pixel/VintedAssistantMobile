@@ -6,6 +6,7 @@
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- Coffre#39, première partie (sans numéro de version : rien de visible) : règles de remise en vente après une vente, sans écran ni enregistrement. `Relist` (exemplaire, retraits, prix par canal), `RelistPhotos` (jeu de photos, empreintes), `RelistQueue` (délai, plafond, arrêt au premier signal, reprise à la main, journal). Seuils toujours lus dans les réglages du téléphone. Sans migration.
 - 1.80.2 : pseudo acheteur Vinted rempli seul depuis les notifications.
 - 1.80.1 : mode de paiement des achats rempli dans le registre (carte bancaire en ligne).
 - 1.80.0 : CI manuelle ; export livre des recettes et registre des achats (Réglages › Données) ; copie de la base avant validation de virements ; accueil avec « À faire » en tête et les virements à valider.
@@ -62,6 +63,7 @@
 - Mesures batterie, mémoire et stabilité sur le Pixel (écran allumé et verrouillé) : à faire par l'utilisateur, avec le rapport du suivi des erreurs.
 
 ## Prochaine étape immédiate
+- Coffre#39, suite : enregistrement de la file et du journal (migration additive), texte vrai depuis la fiche modèle, écran « À remettre en vente », photos de la pièce vendue plus copiées. Seuils d'empreinte à étalonner sur de vraies photos.
 - Essai de la 1.80.0 sur le Pixel (accueil, export des livres).
 - Depop : corriger Catégorie, Marque, État, Occasion à partir du diagnostic pris après « Remplir ».
 - Restauration prouvée par test local (base, photos, réglages) ; 2.0 après une semaine sans anomalie.
