@@ -72,6 +72,7 @@ object LeboncoinAd {
     fun shippingLine(platform: SalePlatform): String = when (platform) {
         SalePlatform.LEBONCOIN -> "Envoi uniquement via la livraison Leboncoin, pas de remise en main propre."
         SalePlatform.EBAY -> "Envoi soigné sous pochette à bulles."
+        SalePlatform.FACEBOOK, SalePlatform.INSTAGRAM -> Showcase.SHIPPING
         else -> "Envoi soigné sous pochette à bulles, ou remise en main propre."
     }
 

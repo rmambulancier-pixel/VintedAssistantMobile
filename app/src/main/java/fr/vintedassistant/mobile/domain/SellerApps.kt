@@ -10,6 +10,10 @@ object SellerApps {
     const val OPLA = "co.opla.app"
     const val DEPOP = "com.depop"
 
+    /** Vitrine (Coffre#40) : applications ouvertes pour publier, notifications jamais lues (conversations privées). */
+    const val FACEBOOK = "com.facebook.katana"
+    const val INSTAGRAM = "com.instagram.android"
+
     val packages = setOf(VINTED, LEBONCOIN, EBAY, OPLA, DEPOP)
 
     /** Plateforme (libellé de [SalePlatform]) d'une application, null si elle n'est pas suivie. */
@@ -28,6 +32,8 @@ object SellerApps {
         SalePlatform.EBAY -> EBAY
         SalePlatform.OPLA -> OPLA
         SalePlatform.DEPOP -> DEPOP
+        SalePlatform.FACEBOOK -> FACEBOOK
+        SalePlatform.INSTAGRAM -> INSTAGRAM
         else -> VINTED
     }
 

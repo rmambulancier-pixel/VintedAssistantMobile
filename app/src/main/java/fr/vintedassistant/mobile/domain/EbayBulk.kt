@@ -109,12 +109,13 @@ object EbayBulk {
 
     /**
      * Pièces vendues encore en ligne ailleurs. Les annonces eBay publiées par l'API (avec SKU) n'y figurent pas
-     * quand eBay est connecté : la synchronisation baisse la quantité ou retire l'annonce toute seule.
+     * quand eBay est connecté : la synchronisation baisse la quantité ou retire l'annonce toute seule. Publication de
+     * vitrine : à retirer dès que l'exemplaire n'est plus en vente, même sans vente (voir [Showcase.toRemove]).
      */
     fun removals(articles: List<Article>, listings: List<PlatformListing>, ebayAutomatic: Boolean): List<Removal> {
         val byId = articles.associateBy { it.id }
         return listings.filter { it.live }
-            .mapNotNull { l -> byId[l.articleId]?.takeIf { it.status == ArticleStatus.SOLD }?.let { Removal(it, l) } }
+            .mapNotNull { l -> byId[l.articleId]?.takeIf { it.status == ArticleStatus.SOLD || Showcase.toRemove(l, it) }?.let { Removal(it, l) } }
             .filterNot { ebayAutomatic && SalePlatform.of(it.listing.platform) == SalePlatform.EBAY && it.listing.sku.isNotBlank() }
             .sortedBy { it.listing.platform }
     }

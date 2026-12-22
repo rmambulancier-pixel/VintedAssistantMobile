@@ -53,7 +53,7 @@ class VintedNotificationListener : NotificationListenerService() {
                     }.getOrNull()
                     // Encore en ligne ailleurs : rappel de retirer ces annonces (une pièce, un seul acheteur).
                     val elsewhere = runCatching {
-                        fr.vintedassistant.mobile.domain.MultiListing.toRemove(repository.platformListings.first(), sale.articleId, platform).map { it.platform }
+                        fr.vintedassistant.mobile.domain.MultiListing.toRemove(repository.allListings.first(), sale.articleId, platform).map { it.platform }
                     }.getOrDefault(emptyList())
                     val reminder = fr.vintedassistant.mobile.domain.PlatformTally.reminder(elsewhere)
                     // Modèle : exemplaires restants en réserve, annonce à remettre en ligne sur la plateforme de la vente.

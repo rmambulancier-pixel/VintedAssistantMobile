@@ -25,7 +25,7 @@ fun PlatformPicker(platform: SalePlatform, payment: String, onChange: (SalePlatf
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Vendu sur", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SalePlatform.entries.forEach { p ->
+            SalePlatform.FOR_SALE.forEach { p ->
                 FilterChip(selected = p == platform, onClick = { onChange(p, p.payment) }, label = { Text(p.label) })
             }
         }

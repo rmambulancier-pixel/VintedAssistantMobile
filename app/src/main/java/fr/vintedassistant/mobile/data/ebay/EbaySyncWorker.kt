@@ -34,7 +34,7 @@ class EbaySyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val repo = (applicationContext as VintedBoostApp).container.articleRepository
             if (service.lastNewSaleIds.isNotEmpty()) {
                 val articles = repo.articles.first().associateBy { it.id }
-                val listings = repo.platformListings.first()
+                val listings = repo.allListings.first()
                 for (id in service.lastNewSaleIds) {
                     val a = articles[id] ?: continue
                     val elsewhere = fr.vintedassistant.mobile.domain.MultiListing.toRemove(listings, id, "eBay").map { it.platform }.distinct()

@@ -107,11 +107,36 @@ class ArticleRepository(
         }
     }
 
-    /** Mises en vente par plateforme, Vinted compris (y compris les fiches publiées avant ce suivi). */
-    val platformListings: Flow<List<fr.vintedassistant.mobile.domain.PlatformListing>> =
+    /** Annonces de vente et publications de vitrine (Coffre#40) : pour ce qui est à retirer après une vente. */
+    val allListings: Flow<List<fr.vintedassistant.mobile.domain.PlatformListing>> =
         combine(listingDao.observeAll(), articles) { rows, arts ->
             fr.vintedassistant.mobile.domain.MultiListing.withVinted(rows.map { it.toDomain() }, arts)
         }
+
+    /**
+     * Mises en vente par plateforme, Vinted compris (y compris les fiches publiées avant ce suivi). Sans la vitrine : une
+     * publication Facebook ou Instagram n'est pas une annonce, elle ne compte ni dans le stock ni dans les prix.
+     */
+    val platformListings: Flow<List<fr.vintedassistant.mobile.domain.PlatformListing>> =
+        allListings.map { list -> list.filterNot { showcase(it.platform) } }
+
+    private fun showcase(platform: String) = fr.vintedassistant.mobile.domain.SalePlatform.of(platform).showcase
+
+    /** Annonces de vente encore en ligne d'une fiche, sans la vitrine. */
+    private suspend fun liveSaleRows(id: Long) = listingDao.forArticle(id).filter { it.removedAt == null && !showcase(it.platform) }
+
+    /** Appelé quand une publication de vitrine est notée retirée (journal). */
+    var onShowcaseRemoved: ((Long, fr.vintedassistant.mobile.domain.SalePlatform) -> Unit)? = null
+
+    /** Publication de vitrine faite à la main : l'état de la fiche ne change pas. [saleUrl] : annonce liée, gardée avec elle. */
+    suspend fun publishShowcase(id: Long, channel: fr.vintedassistant.mobile.domain.SalePlatform, url: String, saleUrl: String, priceCents: Long) = db.withTransaction {
+        require(channel.showcase && url.isNotBlank())
+        checkNotNull(articleDao.getById(id)) { "Fiche introuvable" }
+        listingDao.upsert(fr.vintedassistant.mobile.data.local.PlatformListingEntity(
+            id = listingDao.get(id, channel.label)?.id ?: 0, articleId = id, platform = channel.label, url = url,
+            priceCents = priceCents, publishedAt = clock(), externalId = saleUrl,
+        ))
+    }
 
     private fun fr.vintedassistant.mobile.data.local.PlatformListingEntity.toDomain() =
         fr.vintedassistant.mobile.domain.PlatformListing(id, articleId, platform, url, priceCents, publishedAt, removedAt, externalId, sku)
@@ -232,9 +257,14 @@ class ArticleRepository(
     suspend fun removeFrom(id: Long, platform: String) = db.withTransaction {
         val current = articleDao.getById(id) ?: return@withTransaction
         val now = clock()
+        if (showcase(platform)) {
+            listingDao.markRemoved(id, platform, now)
+            onShowcaseRemoved?.invoke(id, fr.vintedassistant.mobile.domain.SalePlatform.of(platform))
+            return@withTransaction
+        }
         persistVintedIfNeeded(current)
         listingDao.markRemoved(id, platform, now)
-        val stillLive = listingDao.forArticle(id).any { it.removedAt == null }
+        val stillLive = liveSaleRows(id).isNotEmpty()
         if (!stillLive && current.status != ArticleStatus.SOLD.label) {
             articleDao.update(current.copy(status = ArticleStatus.DRAFT.label, updatedAt = now))
         }
@@ -251,7 +281,7 @@ class ArticleRepository(
             val current = articleDao.getById(id) ?: continue
             persistVintedIfNeeded(current)
             listingDao.markRemoved(id, "Vinted", now)
-            val stillLive = listingDao.forArticle(id).any { it.removedAt == null }
+            val stillLive = liveSaleRows(id).isNotEmpty()
             val status = if (!stillLive && current.status != ArticleStatus.SOLD.label) ArticleStatus.DRAFT.label else current.status
             articleDao.update(current.copy(vintedUrl = "", status = status, favoritesCount = null, viewsCount = null, updatedAt = now))
         }
@@ -342,8 +372,8 @@ class ArticleRepository(
 
     suspend fun setStatus(id: Long, status: ArticleStatus) = db.withTransaction {
         val current = articleDao.getById(id) ?: return@withTransaction
-        // Retirée de la vente : toutes ses annonces sont considérées retirées.
-        if (status == ArticleStatus.WITHDRAWN) listingDao.markAllRemoved(id, clock())
+        // Retirée de la vente : toutes ses annonces sont considérées retirées, sauf la vitrine, à retirer à la main.
+        if (status == ArticleStatus.WITHDRAWN) clock().let { now -> liveSaleRows(id).forEach { listingDao.markRemoved(id, it.platform, now) } }
         articleDao.update(current.copy(status = status.label, updatedAt = clock()))
     }
 
@@ -533,7 +563,8 @@ class ArticleRepository(
      */
     suspend fun handOver(onlyFrom: Long? = null): Int = db.withTransaction {
         val articles = getAllArticles()
-        val rows = listingDao.getAll().map { it.toDomain() }
+        // La vitrine montre la pièce vendue : elle ne passe pas sur une autre, elle est à retirer.
+        val rows = listingDao.getAll().filterNot { showcase(it.platform) }.map { it.toDomain() }
         val moves = fr.vintedassistant.mobile.domain.ListingHandover.plan(articles, rows, onlyFrom)
         val now = clock()
         for (m in moves) {
@@ -567,7 +598,7 @@ class ArticleRepository(
 
     private suspend fun outcomeOf(articleId: Long): PieceOutcome? {
         val a = articleDao.getById(articleId) ?: return null
-        val live = listingDao.forArticle(articleId).filter { it.removedAt == null }.map { it.platform }
+        val live = liveSaleRows(articleId).map { it.platform }
         return PieceOutcome(a.title, ArticleStatus.fromLabel(a.status), live)
     }
 
@@ -589,7 +620,7 @@ class ArticleRepository(
         if (held) return outcomeOf(articleId)?.copy(stillSold = true)
         if (article.status != ArticleStatus.SOLD.label) return outcomeOf(articleId)
         if (reopen) listingDao.get(articleId, platform)?.let { row -> if (row.removedAt != null) listingDao.upsert(row.copy(removedAt = null)) }
-        val live = listingDao.forArticle(articleId).filter { it.removedAt == null }
+        val live = liveSaleRows(articleId)
         // Fiche Vinted d'avant le suivi par plateforme (lien sans ligne) : toujours en ligne.
         val legacyVinted = article.vintedUrl.isNotBlank() && listingDao.get(articleId, "Vinted") == null
         val back = if (live.isNotEmpty() || legacyVinted) ArticleStatus.ONLINE else ArticleStatus.DRAFT

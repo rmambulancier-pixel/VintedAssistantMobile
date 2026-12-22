@@ -266,6 +266,7 @@ fun ArticleEditorScreen(
                             else onOpenOpla(id)
                         },
                     )
+                    ShowcasePanel(current, current.description.trim(), netSettings.netMargin)
                 }
 
                 if (current != null && current.status != ArticleStatus.SOLD) {

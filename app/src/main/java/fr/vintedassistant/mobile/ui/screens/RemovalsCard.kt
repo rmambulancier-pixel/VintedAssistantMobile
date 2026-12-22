@@ -40,15 +40,15 @@ fun RemovalsCard(onOpenArticle: (Long) -> Unit, framed: Boolean = true) {
     val repo = remember { context.container().articleRepository }
     val ebay = remember { context.container().ebay }
     val articles by repo.articles.collectAsState(initial = emptyList())
-    val rows by repo.platformListings.collectAsState(initial = emptyList())
+    val rows by repo.allListings.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val items = EbayBulk.removals(articles, MultiListing.withVinted(rows, articles), ebayAutomatic = ebay.vault.connected)
     if (items.isEmpty()) {
-        if (!framed) Text("Plus rien à retirer : chaque pièce vendue est hors ligne partout.", style = MaterialTheme.typography.bodyMedium)
+        if (!framed) Text("Plus rien à retirer : chaque pièce vendue est hors ligne partout, vitrine comprise.", style = MaterialTheme.typography.bodyMedium)
         return
     }
     val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-            Text("Vendues, mais encore en ligne sur une autre plateforme : à retirer, à mettre en pause (Leboncoin) ou à repasser en brouillon (Opla), pour ne pas vendre deux fois la même pièce.",
+            Text("Vendues ou plus en vente, mais encore en ligne ailleurs : à retirer, à mettre en pause (Leboncoin) ou à repasser en brouillon (Opla), pour ne pas vendre deux fois la même pièce.",
                 style = MaterialTheme.typography.bodySmall)
             items.take(12).forEach { r ->
                 HorizontalDivider()

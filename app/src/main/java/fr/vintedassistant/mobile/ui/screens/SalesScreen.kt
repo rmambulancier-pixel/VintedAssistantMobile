@@ -90,7 +90,7 @@ fun SalesScreen(
     var duplicateFor by remember { mutableStateOf<fr.vintedassistant.mobile.domain.Coherence.Issue?>(null) }
     val platformScope = androidx.compose.runtime.rememberCoroutineScope()
     val platformContext = LocalContext.current
-    val listingFlow = remember { platformContext.container().articleRepository.platformListings }
+    val listingFlow = remember { platformContext.container().articleRepository.allListings }
     val allListings = listingFlow.collectAsStateWithLifecycle(initialValue = emptyList()).value
     val byArticle = remember(articles) { articles.associateBy { it.id } }
     platformFor?.let { sale ->

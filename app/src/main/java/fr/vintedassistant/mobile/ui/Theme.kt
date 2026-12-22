@@ -36,6 +36,8 @@ object EtalColors {
         SalePlatform.DEPOP -> Color(0xFFE5261F)
         SalePlatform.DIRECT -> Color(0xFF6E7F3C)
         SalePlatform.OTHER -> Color(0xFF7A7A7A)
+        SalePlatform.FACEBOOK -> Color(0xFF1877F2)
+        SalePlatform.INSTAGRAM -> Color(0xFFC13584)
     }
 }
 

@@ -17,6 +17,10 @@ object PlatformFormats {
         return t.take(max + 1).substringBeforeLast(' ').trimEnd(' ', '-', ',', '·').ifBlank { t.take(max) }
     }
 
+    /** Texte de plusieurs lignes coupé au dernier mot entier qui tient. */
+    fun fitText(text: String, max: Int): String =
+        if (text.length <= max) text else text.take(max + 1).dropLastWhile { !it.isWhitespace() }.trimEnd().ifBlank { text.take(max) }
+
     /** Catégorie équivalente sur chaque plateforme, à partir du type de bijou. */
     fun category(article: Article, platform: SalePlatform): String {
         val leaf = OplaChoices.leaf(article)

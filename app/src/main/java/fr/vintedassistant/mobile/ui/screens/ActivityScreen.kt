@@ -56,6 +56,8 @@ fun openSellerApp(context: Context, platform: String) {
         fr.vintedassistant.mobile.domain.SellerApps.OPLA -> "https://play.google.com/store/apps/details?id=co.opla.app"
         // Depop se vend depuis son appli ou son site : pas d'appli, le site.
         fr.vintedassistant.mobile.domain.SellerApps.DEPOP -> "https://www.depop.com/"
+        fr.vintedassistant.mobile.domain.SellerApps.FACEBOOK -> "https://www.facebook.com/"
+        fr.vintedassistant.mobile.domain.SellerApps.INSTAGRAM -> "https://www.instagram.com/"
         else -> "https://www.vinted.fr/"
     }
     val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: Intent(Intent.ACTION_VIEW, Uri.parse(site))

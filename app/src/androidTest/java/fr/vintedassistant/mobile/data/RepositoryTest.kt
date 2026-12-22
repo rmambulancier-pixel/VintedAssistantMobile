@@ -1075,6 +1075,33 @@ class RepositoryTest {
         assertEquals("Leboncoin", repo.sales.first().single().platform)
     }
 
+    /** Vitrine (Coffre#40) : hors des annonces de vente, à retirer après la vente même si un exemplaire identique reste. */
+    @Test
+    fun showcasePostStaysOnTheSoldPieceUntilRemoved() = runBlocking {
+        val facebook = fr.vintedassistant.mobile.domain.SalePlatform.FACEBOOK
+        val a = repo.create(fields())
+        val b = repo.create(fields())
+        val sale = "https://www.leboncoin.fr/ad/bijoux/1000001"
+        repo.publishOn(a, "Leboncoin", 2500, sale)
+        repo.publishShowcase(a, facebook, "https://www.facebook.com/boutique.test/posts/1", sale, 2500)
+        assertEquals(listOf("Leboncoin"), repo.platformListings.first().filter { it.live }.map { it.platform })
+        repo.recordSale(a, SaleValidation.Valid(2500, 0, "", platform = "Leboncoin"))
+        val post = repo.allListings.first().single { it.live && it.platform == "Facebook" }
+        assertEquals(a, post.articleId)
+        assertEquals(sale, post.externalId)
+        repo.removeFrom(a, "Facebook")
+        assertTrue(repo.allListings.first().none { it.live && it.platform == "Facebook" })
+        assertEquals(ArticleStatus.SOLD, repo.getArticle(a)!!.status)
+        // Retirer la vitrine ne change pas la fiche ; retirer la dernière annonce de vente la repasse en brouillon.
+        repo.publishOn(b, "Leboncoin", 2500, sale)
+        repo.publishShowcase(b, facebook, "https://www.facebook.com/boutique.test/posts/2", sale, 2500)
+        repo.removeFrom(b, "Leboncoin")
+        assertEquals(ArticleStatus.DRAFT, repo.getArticle(b)!!.status)
+        repo.setStatus(b, ArticleStatus.WITHDRAWN)
+        repo.removeFrom(b, "Facebook")
+        assertEquals(ArticleStatus.WITHDRAWN, repo.getArticle(b)!!.status)
+    }
+
     /** eBay : deux fiches identiques en une annonce ; une vente eBay n'est enregistrée qu'une fois, sur une seule fiche. */
     @Test
     fun ebayGroupedListingAndSaleOnce() = runBlocking {

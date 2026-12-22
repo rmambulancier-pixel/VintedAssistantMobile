@@ -171,6 +171,18 @@ class AppContainer(context: Context) {
         labelStore = labelStore,
     )
 
+    /** Vitrine Facebook et Instagram : file et journal (Coffre#40). */
+    val showcase = fr.vintedassistant.mobile.data.ShowcaseStore(
+        context.getSharedPreferences(fr.vintedassistant.mobile.data.ShowcaseStore.PREFS_NAME, Context.MODE_PRIVATE),
+    ).also { store ->
+        articleRepository.onShowcaseRemoved = { id, channel ->
+            store.update { s ->
+                s.log(fr.vintedassistant.mobile.domain.RelistQueue.Entry(
+                    System.currentTimeMillis(), fr.vintedassistant.mobile.domain.RelistQueue.Step.WITHDRAWAL, id, channel))
+            }
+        }
+    }
+
     val corrections = fr.vintedassistant.mobile.data.Corrections(articleRepository, purchaseRepository)
 
     val wishes = fr.vintedassistant.mobile.data.WishRepository(database, photoStore)

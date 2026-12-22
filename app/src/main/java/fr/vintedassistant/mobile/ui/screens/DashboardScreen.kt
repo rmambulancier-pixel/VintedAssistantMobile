@@ -225,8 +225,9 @@ private fun rememberHomeTodo(
     val context = LocalContext.current
     val c = remember { context.container() }
     val rows by remember { c.articleRepository.platformListings }.collectAsState(initial = emptyList())
-    val removals = remember(articles, rows, refresh) {
-        EbayBulk.removals(articles, MultiListing.withVinted(rows, articles), ebayAutomatic = c.ebay.vault.connected).size
+    val all by remember { c.articleRepository.allListings }.collectAsState(initial = emptyList())
+    val removals = remember(articles, all, refresh) {
+        EbayBulk.removals(articles, MultiListing.withVinted(all, articles), ebayAutomatic = c.ebay.vault.connected).size
     }
     val prefs = remember { snoozes(context) }
     val stale = remember(articles, rows, now / 3_600_000, refresh) {

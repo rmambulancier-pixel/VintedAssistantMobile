@@ -57,7 +57,4 @@ interface PlatformListingDao {
 
     @Query("UPDATE platform_listings SET removed_at = :at WHERE article_id = :articleId AND platform = :platform AND removed_at IS NULL")
     suspend fun markRemoved(articleId: Long, platform: String, at: Long)
-
-    @Query("UPDATE platform_listings SET removed_at = :at WHERE article_id = :articleId AND removed_at IS NULL")
-    suspend fun markAllRemoved(articleId: Long, at: Long)
 }

@@ -23,17 +23,24 @@ enum class ShippingStatus(val label: String) {
     }
 }
 
-/** Où la vente a été conclue. [payment] : mode d'encaissement habituel, proposé par défaut. */
-enum class SalePlatform(val label: String, val payment: String) {
+/**
+ * Où la vente a été conclue. [payment] : mode d'encaissement habituel, proposé par défaut. [showcase] : vitrine qui renvoie
+ * vers une annonce de vente (Coffre#40), jamais proposée comme lieu de vente.
+ */
+enum class SalePlatform(val label: String, val payment: String, val showcase: Boolean = false) {
     VINTED("Vinted", "Vinted (porte-monnaie)"),
     LEBONCOIN("Leboncoin", "Leboncoin (paiement sécurisé)"),
     EBAY("eBay", "eBay (paiements gérés)"),
     OPLA("Opla", "Opla (paiement sécurisé)"),
     DEPOP("Depop", "Depop (PayPal)"),
     DIRECT("Vente directe", "Espèces"),
-    OTHER("Autre", "Autre");
+    OTHER("Autre", "Autre"),
+    FACEBOOK("Facebook", "", showcase = true),
+    INSTAGRAM("Instagram", "", showcase = true);
 
     companion object {
+        /** Plateformes proposées à l'enregistrement d'une vente. */
+        val FOR_SALE: List<SalePlatform> = entries.filterNot { it.showcase }
         fun of(label: String): SalePlatform = entries.firstOrNull { it.label.equals(label, ignoreCase = true) } ?: OTHER
         /** Modes d'encaissement proposés pour une vente sur [p]. */
         fun payments(p: SalePlatform): List<String> =
