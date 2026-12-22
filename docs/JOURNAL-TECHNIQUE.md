@@ -1726,3 +1726,8 @@ Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou,
 ## 1.80.1 (22 décembre 2026)
 
 - Registre des achats : mode de paiement rempli (constante `PURCHASE_PAYMENT`).
+
+## 1.80.2 (22 décembre 2026)
+
+- Pseudo acheteur Vinted rempli depuis la notification « colis en cours d'acheminement » (pseudo en titre + nom de l'article), seulement sans ambiguïté, sans écraser une saisie.
+- L'export Vinted ne donne pas l'acheteur : les ventes antérieures aux notifications restent vides.

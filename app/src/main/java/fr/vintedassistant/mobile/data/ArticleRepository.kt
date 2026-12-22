@@ -1012,6 +1012,7 @@ class ArticleRepository(
     /** Notification Vinted reçue : vente enregistrée, ou réponse préparée pour un message, une offre, un favori. */
     suspend fun processNotification(key: String, postedAt: Long, title: String, text: String, priceDropPercent: Int, platform: String = "Vinted"): Handled {
         if (!recordNotification(key, postedAt, title, text, platform)) return Handled(null, null)
+        if (platform == "Vinted") runCatching { fillBuyers() }
         // Fonds libérés ou transfert demandé : chaîne de suivi des fonds (Coffre#33), sans toucher au reste.
         if (runCatching { fundsFromNotice(title, text, postedAt, platform) }.getOrDefault(emptyList()).isNotEmpty()) {
             noticeDao.markHandledByKey(key)
@@ -1024,6 +1025,17 @@ class ArticleRepository(
         val article = VintedNotificationClassifier.matchArticle("$title $text", getAllArticles().filter { it.status.inStock })
             ?: return Handled(null, null)
         return Handled(null, fr.vintedassistant.mobile.domain.QuickReply.prepare(kind, title, text, article, priceDropPercent))
+    }
+
+    /** Pseudos d'acheteurs retrouvés dans les notifications, sur les ventes Vinted qui n'en ont pas. */
+    suspend fun fillBuyers(): Int = db.withTransaction {
+        val sales = saleDao.getAll().filter { it.platform == "Vinted" }
+        val found = fr.vintedassistant.mobile.domain.BuyerNames.assign(
+            noticeDao.getAll().filter { it.platform == "Vinted" }.map { fr.vintedassistant.mobile.domain.BuyerNames.Notice(it.postedAt, it.title, it.text) },
+            sales.map { fr.vintedassistant.mobile.domain.BuyerNames.Sold(it.id, it.title, it.soldAt, it.buyer) },
+        )
+        sales.filter { it.id in found }.forEach { saleDao.update(it.copy(buyer = found.getValue(it.id))) }
+        found.size
     }
 
     private suspend fun saleFromNotice(key: String, title: String, text: String, platform: String = "Vinted"): AutoSale? {
