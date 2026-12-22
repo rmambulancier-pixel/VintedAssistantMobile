@@ -145,10 +145,10 @@ class MainViewModel(
             } catch (e: Exception) {
                 // Non bloquant.
             }
-            // Pièces vendues encore en ligne ailleurs : leur annonce passe sur une pièce identique encore en stock.
+            // Annonce eBay non groupée d'une pièce vendue ailleurs : elle passe sur une pièce identique encore en stock.
             try {
                 val n = repository.handOver()
-                if (n > 0) _message.value = "$n annonce(s) d'une pièce vendue passée(s) sur une pièce identique encore en stock : rien à retirer."
+                if (n > 0) _message.value = "$n annonce(s) eBay d'une pièce vendue passée(s) sur une pièce identique encore en stock : rien à retirer."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -493,7 +493,7 @@ class MainViewModel(
     fun addFreePiecesToEbay(templateId: Long, itemIds: List<Long>, sku: String) = viewModelScope.launch {
         val created = mutableListOf<Long>()
         try {
-            itemIds.forEach { created += purchases.duplicateForSale(templateId, it) }
+            itemIds.forEach { created += purchases.duplicateForSale(templateId, it, soldPhotos = true) }
             val pieces = created.mapNotNull { repository.getArticle(it) }
             appContext.container().ebay.addPieces(sku, pieces)
             _message.value = "${created.size} pièce(s) ajoutée(s) à l'annonce eBay : elle compte désormais " +

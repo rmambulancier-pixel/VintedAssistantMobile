@@ -195,7 +195,8 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             title = { Text("Fiche prête en brouillon") },
             text = {
                 Text(
-                    "La nouvelle fiche reprend le texte, le prix et les photos, avec le coût d'achat de ta commande. " +
+                    "La nouvelle fiche reprend le texte et le prix, avec le coût d'achat de ta commande. " +
+                        "Les photos d'une pièce vendue ne sont pas reprises : photographie cette pièce, fermoir compris. " +
                         "Rien n'est publié tant que tu ne publies pas toi-même (Vinted, Leboncoin).",
                 )
             },

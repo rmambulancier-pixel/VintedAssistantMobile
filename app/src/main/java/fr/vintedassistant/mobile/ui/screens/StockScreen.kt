@@ -1145,7 +1145,7 @@ private fun baseName(name: String): String =
 
 /**
  * Fiche modèle pour une nouvelle annonce : d'abord les fiches du même modèle fournisseur (toutes couleurs,
- * même vendues), puis les plus ressemblantes. La copie reprend texte, prix et photos ; on adapte ensuite la couleur.
+ * même vendues), puis les plus ressemblantes. La copie reprend texte et prix, et les photos si la fiche n'est pas vendue ; on adapte ensuite la couleur.
  */
 @Composable
 private fun TemplatePickerDialog(
@@ -1163,7 +1163,7 @@ private fun TemplatePickerDialog(
     }
     PickerDialog(
         title = "Partir de quelle fiche ?",
-        header = "${product.name}\nLa copie reprend texte, prix et photos ; change ensuite la couleur si besoin.",
+        header = "${product.name}\nLa copie reprend texte et prix (photos seulement si la fiche n'est pas vendue) ; change ensuite la couleur si besoin.",
         headerImage = product.imageFile,
         empty = "Aucune fiche à copier.",
         entries = sorted.map { a ->

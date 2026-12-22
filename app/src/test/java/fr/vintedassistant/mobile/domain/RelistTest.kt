@@ -192,4 +192,83 @@ class RelistTest {
         assertEquals(listOf(noon, noon + 1, noon + 2), s.journal.map { it.at })
         assertEquals("https://exemple.test/2", s.journal.last().url)
     }
+
+    // --- Enregistrement (partie 2) ---
+    private fun reload(s: RelistQueue.State) = fr.vintedassistant.mobile.data.RelistRepository.stateOf(
+        s.items.map { fr.vintedassistant.mobile.data.RelistRepository.entityOf(it) }, s.journal.map { fr.vintedassistant.mobile.data.RelistRepository.entityOf(it) })
+
+    @Test
+    fun etatReluIdentiqueDepuisLaBase() {
+        val withPhotos = draft.copy(photos = listOf("a.jpg", "b.jpg", "c.jpg"))
+        var s = RelistQueue.put(RelistQueue.State(), RelistQueue.Item(2, SalePlatform.VINTED, withPhotos, soldArticleId = 1), noon)
+        s = RelistQueue.put(s, RelistQueue.Item(3, SalePlatform.DEPOP, draft), noon)
+        s = RelistQueue.validate(s, 2, SalePlatform.VINTED, withPhotos, noon + 1)
+        s = RelistQueue.published(s, s.items.last(), "https://exemple.test/3", noon + 2)
+        s = RelistQueue.halt(s, SalePlatform.VINTED, RelistQueue.Signal.RESTRICTION, noon + 3)
+        s = RelistQueue.halt(s, SalePlatform.DEPOP, RelistQueue.Signal.WARNING, noon + 4)
+        assertEquals(s, reload(s))
+        assertEquals(SalePlatform.VINTED, reload(s).halt?.platform)
+        val resumed = RelistQueue.resumeConfirmed(s, noon + 5)
+        assertEquals(resumed, reload(resumed))
+        assertNull(reload(resumed).halt)
+        // Photos jamais présumées bonnes après relecture ; motif d'arrêt illisible : la file reste arrêtée.
+        assertFalse(reload(RelistQueue.State(items = listOf(item(4)))).items.single().photosReady)
+        assertNotNull(RelistQueue.restore(emptyList(), listOf(RelistQueue.Entry(noon, RelistQueue.Step.HALT, null, null, detail = "?"))).halt)
+    }
+
+    @Test
+    fun retoucheOuPhotoChangeeAValiderDeNouveau() {
+        var s = RelistQueue.put(RelistQueue.State(), item(2), noon)
+        assertFalse("Une validation ne s'importe pas", s.items.single().textValidated)
+        s = RelistQueue.validate(s, 2, SalePlatform.VINTED, draft, noon)
+        assertEquals("Même brouillon : rien ne change", s, RelistQueue.put(s, item(2), noon))
+        assertTrue(reload(s).items.single().textValidated)
+        val changed = RelistQueue.put(s, item(2).copy(draft = draft.copy(photos = listOf("autre.jpg"))), noon)
+        assertFalse(reload(changed).items.single().textValidated)
+        assertEquals(1, changed.items.size)
+    }
+
+    /** Migration 21 → 22 : deux nouvelles tables, le reste du schéma au caractère près. */
+    @Test
+    fun schema22Additif() {
+        val dir = java.io.File("schemas/fr.vintedassistant.mobile.data.local.VintedBoostDatabase")
+        fun tables(v: Int) = org.json.JSONObject(java.io.File(dir, "$v.json").readText()).getJSONObject("database").getJSONArray("entities")
+            .let { a -> (0 until a.length()).associate { a.getJSONObject(it).getString("tableName") to a.getJSONObject(it).toString() } }
+        val old = tables(21); val new = tables(22)
+        assertEquals(setOf("relist_items", "relist_events"), new.keys - old.keys)
+        assertEquals(old, new.filterKeys { it in old.keys })
+    }
+
+    // --- Texte vrai ---
+    private fun refused(text: String, supplier: String? = null) = RelistText.refusals("Collier test", text, supplier)
+
+    @Test
+    fun promessesInterditesRefusees() {
+        listOf("Bijou hypoallergénique.", "Garanti sans nickel", "Idéal peaux sensibles", "Résiste à l’eau et à la douche", "Waterproof",
+            "Se porte sous la douche", "Argent massif 925", "Pas cher, hypoallergénique").forEach { assertEquals(it, 1, refused(it).size) }
+        listOf("Ce n'est pas de l'argent massif.", "Non résistant à l'eau", "Évitez le contact avec l'eau", "À garder loin de l'eau",
+            "Couleur argent, alliage", "Déconseillé aux peaux sensibles").forEach { assertEquals(it, emptyList<String>(), refused(it)) }
+    }
+
+    @Test
+    fun acierSeulementSiLeFournisseurLAnnonce() {
+        assertEquals(emptyList<String>(), refused("Acier inoxydable", "Collier en acier inoxydable 304 (Argent)"))
+        assertTrue(refused("Acier inoxydable", "Collier en alliage (Argent)").single().contains("alliage"))
+        assertTrue(refused("Acier inoxydable", "Fermoir en acier, chaîne en alliage").single().contains("alliage"))
+        assertTrue(refused("Acier inoxydable").single().contains("non confirmé"))
+    }
+
+    @Test
+    fun brouillonDesSeulsFaitsConnusEtVarie() {
+        val facts = RelistText.Facts("collier test", material = "alliage", length = "45 cm", color = "doré", condition = "neuf")
+        val first = RelistText.draft(facts)
+        assertEquals("Collier test doré", first.title)
+        assertEquals(listOf("poids", "fermoir", "envoi"), first.missing)
+        assertFalse(first.description.contains("Poids"))
+        assertTrue(first.description.contains("Matière : alliage"))
+        val second = RelistText.draft(facts, listOf(first.title))
+        assertEquals("Collier test 45 cm", second.title)
+        assertFalse(first.description == second.description)
+        assertEquals(emptyList<String>(), RelistText.refusals(first.title, first.description, "Collier (alliage)"))
+    }
 }

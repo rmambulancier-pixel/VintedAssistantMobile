@@ -171,6 +171,9 @@ class AppContainer(context: Context) {
         labelStore = labelStore,
     )
 
+    /** File et journal des remises en vente (Coffre#39). */
+    val relist = fr.vintedassistant.mobile.data.RelistRepository(database)
+
     val corrections = fr.vintedassistant.mobile.data.Corrections(articleRepository, purchaseRepository)
 
     val wishes = fr.vintedassistant.mobile.data.WishRepository(database, photoStore)

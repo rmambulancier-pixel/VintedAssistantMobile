@@ -13,11 +13,14 @@ object RelistQueue {
     /** Réglages : délai minimal entre deux publications et plafond par jour, pour chaque plateforme. */
     data class Config(val minDelayMinutes: Int = 60, val dailyCap: Int = 5, val zone: ZoneId = ZoneId.of("Europe/Paris"))
 
-    data class Draft(val title: String, val description: String, val priceCents: Long)
+    /** [photos] : fichiers dans l'ordre d'envoi ; en changer une redemande aussi la validation. */
+    data class Draft(val title: String, val description: String, val priceCents: Long, val photos: List<String> = emptyList())
 
     /** [validated] : brouillon exact approuvé par Mickael ; la moindre retouche ensuite redemande une validation. */
     data class Item(
         val articleId: Long, val platform: SalePlatform, val draft: Draft, val validated: Draft? = null, val photosReady: Boolean = false,
+        /** Pièce vendue qui a déclenché la remise en vente. */
+        val soldArticleId: Long? = null,
     ) {
         val textValidated: Boolean get() = validated == draft
     }
@@ -63,6 +66,28 @@ object RelistQueue {
             return Decision.Wait(today.plusDays(1).atStartOfDay(config.zone).toInstant().toEpochMilli(), "plafond du jour atteint sur ${item.platform.label}")
         val next = (mine.maxOfOrNull { it.at } ?: return Decision.Ready) + config.minDelayMinutes * 60_000L
         return if (now >= next) Decision.Ready else Decision.Wait(next, "délai minimal entre deux publications sur ${item.platform.label}")
+    }
+
+    /**
+     * État relu de la base : publications et arrêt sont déduits du journal, seule source. Un arrêt au motif inconnu
+     * reste un arrêt.
+     */
+    fun restore(items: List<Item>, journal: List<Entry>): State {
+        val published = journal.filter { it.step == Step.PUBLICATION && it.articleId != null && it.platform != null }
+            .map { Published(it.articleId!!, it.platform!!, it.at) }
+        // Premier arrêt depuis la dernière reprise, comme dans [halt].
+        val stop = journal.drop(journal.indexOfLast { it.step == Step.RESUME } + 1).firstOrNull { it.step == Step.HALT }
+        val halt = stop?.let { Halt(it.platform ?: SalePlatform.VINTED, Signal.entries.firstOrNull { s -> s.label == it.detail } ?: Signal.WARNING, it.at) }
+        return State(items, published, halt, journal)
+    }
+
+    /** Brouillon ajouté, ou à la place du précédent pour le même exemplaire et la même plateforme : à valider de nouveau. */
+    fun put(state: State, item: Item, now: Long): State {
+        val old = state.items.firstOrNull { it.articleId == item.articleId && it.platform == item.platform }
+        if (old?.draft == item.draft) return state
+        val fresh = item.copy(validated = null)
+        return state.copy(items = if (old == null) state.items + fresh else state.items.map { if (it == old) fresh else it })
+            .log(Entry(now, Step.DRAFT, item.articleId, item.platform))
     }
 
     /** Brouillon approuvé tel qu'affiché ; un brouillon différent de [seen] n'est pas validé. */

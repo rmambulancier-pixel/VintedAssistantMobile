@@ -33,6 +33,7 @@ import androidx.room.RoomDatabase
  * - v18 (1.57.0) : journal annulable des corrections de stock (table stock_actions).
  * - v19 (1.60.0) : retours de ventes (litige cliente, colis non récupéré, réception, remboursement).
  * - v20 (1.61.0) : suivi des virements (livraison, libération des fonds, virement reçu, dates constatées).
+ * - v22 (Coffre#39) : file et journal des remises en vente (tables relist_items et relist_events).
  */
 @Database(
     entities = [
@@ -40,6 +41,7 @@ import androidx.room.RoomDatabase
         VintedNotificationEntity::class, PurchaseOrderEntity::class, PurchaseItemEntity::class,
         WishEntity::class, SupplyEntity::class, PlatformListingEntity::class, SchedulerStateEntity::class,
         ModelEntity::class, StockActionEntity::class, FundsDecisionEntity::class,
+        RelistItemEntity::class, RelistEventEntity::class,
     ],
     version = VintedBoostDatabase.VERSION,
     exportSchema = true,
@@ -76,6 +78,8 @@ import androidx.room.RoomDatabase
         // 21 : suivi des fonds (Coffre#33) : demande de transfert, sources des dates, journal des décisions
         // (ajouts seulement : colonne nullable, colonne avec défaut, nouvelle table). Copie de la base avant migration.
         AutoMigration(from = 20, to = 21),
+        // 22 : remises en vente (Coffre#39), deux nouvelles tables seulement. Copie de la base avant migration.
+        AutoMigration(from = 21, to = 22),
     ],
 )
 abstract class VintedBoostDatabase : RoomDatabase() {
@@ -92,10 +96,11 @@ abstract class VintedBoostDatabase : RoomDatabase() {
     abstract fun modelDao(): ModelDao
     abstract fun stockActionDao(): StockActionDao
     abstract fun fundsDecisionDao(): FundsDecisionDao
+    abstract fun relistDao(): RelistDao
 
     companion object {
         const val FILE_NAME = "vinted_boost.db"
-        const val VERSION = 21
+        const val VERSION = 22
 
         fun create(context: Context, name: String? = FILE_NAME): VintedBoostDatabase {
             val builder = if (name == null) {

@@ -123,8 +123,8 @@ object ModelStock {
     }
 
     /**
-     * Alerte après une vente (issue #5, étape 4), calculée une fois la vente enregistrée et les annonces passées sur
-     * une pièce identique ([ListingHandover]). Sur la plateforme de la vente, l'annonce est partie avec la pièce :
+     * Alerte après une vente (issue #5, étape 4), calculée une fois la vente enregistrée (les autres annonces
+     * de la pièce sont à retirer, voir [ListingHandover]). Sur la plateforme de la vente, l'annonce est partie avec la pièce :
      * s'il reste des exemplaires en réserve et qu'aucun autre n'y est en annonce, il faut en remettre un en ligne.
      * Une seule annonce par modèle et par plateforme : Vinted et Opla sanctionnent les doublons. Null hors modèle connu.
      */

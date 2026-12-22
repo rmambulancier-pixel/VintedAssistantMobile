@@ -1113,20 +1113,44 @@ class RepositoryTest {
         assertTrue(!repo.adoptEbaySale(group, "eBay commande 10/10#1", ordered, 1384))
     }
 
-    /** Pièce vendue sur eBay : son annonce Vinted passe sur un collier identique en stock, rien à retirer. */
+    /** Pièce vendue sur eBay : son annonce Vinted reste la sienne, à retirer, même avec un collier identique en stock (Coffre#39). */
     @Test
-    fun soldPieceHandsItsVintedListingToAnIdenticalPiece() = runBlocking {
+    fun soldPieceKeepsItsVintedListingToRemove() = runBlocking {
         val a = repo.add(fr.vintedassistant.mobile.domain.NewArticle("Collier tennis", 81, 1000))
         val b = repo.add(fr.vintedassistant.mobile.domain.NewArticle("Collier tennis", 81, 1000))
-        repo.publishOn(a, "Vinted", 1000, "https://www.vinted.fr/items/11096582228-collier")
+        val url = "https://www.vinted.fr/items/11096582228-collier"
+        repo.publishOn(a, "Vinted", 1000, url)
         repo.ebayPublished(listOf(a, b), "ETAL-$a", "offer", "https://www.ebay.fr/itm/801000829647", 1384)
         repo.recordSale(a, SaleValidation.Valid(925, 0, "acheteur", platform = "eBay"))
+        assertEquals(0, repo.handOver())
         val live = repo.platformListings.first().filter { it.live }
-        assertTrue(live.none { it.articleId == a && it.platform == "Vinted" })
-        assertTrue(live.any { it.articleId == b && it.platform == "Vinted" })
-        assertEquals("https://www.vinted.fr/items/11096582228-collier", repo.getArticle(b)!!.vintedUrl)
-        assertEquals("", repo.getArticle(a)!!.vintedUrl)
-        assertEquals(ArticleStatus.SOLD, repo.getArticle(a)!!.status)
+        assertEquals(listOf("Vinted"), fr.vintedassistant.mobile.domain.MultiListing.toRemove(live, a, "eBay").map { it.platform })
+        assertTrue(live.none { it.articleId == b && it.platform == "Vinted" })
+        assertEquals(url, repo.getArticle(a)!!.vintedUrl)
+        repo.removeFrom(a, "Vinted")
+        repo.removeFrom(a, "Vinted")
+        assertEquals(listOf("SALE", "WITHDRAWAL"), db.relistDao().events().map { it.step })
+    }
+
+    /** File et journal des remises en vente : enregistrés, texte interdit refusé, fiche supprimée sans perdre le journal. */
+    @Test
+    fun relistQueueIsStored() = runBlocking {
+        val relist = RelistRepository(db, clock = { now })
+        val vinted = fr.vintedassistant.mobile.domain.SalePlatform.VINTED
+        val id = repo.add(fr.vintedassistant.mobile.domain.NewArticle("Collier test", 81, 1000))
+        val bad = fr.vintedassistant.mobile.domain.RelistQueue.Draft("Collier test", "Hypoallergénique", 1000, listOf("a.jpg"))
+        relist.put(id, null, vinted, bad)
+        assertTrue(runCatching { relist.validate(id, vinted, bad) }.isFailure)
+        val good = bad.copy(description = "Alliage doré, 45 cm")
+        relist.put(id, null, vinted, good)
+        relist.validate(id, vinted, good)
+        val stored = relist.state.first()
+        assertTrue(stored.items.single().textValidated)
+        assertEquals(listOf("DRAFT", "DRAFT", "VALIDATION"), stored.journal.map { it.step.name })
+        repo.delete(id)
+        assertTrue(relist.state.first().items.isEmpty())
+        assertEquals(3, relist.state.first().journal.size)
+        assertTrue(runCatching { relist.put(id, null, vinted, good) }.isFailure)
     }
 
     /** Même annonce Vinted sur deux fiches (relevé du 4 décembre) : la vendue la garde, l'autre reste sur eBay seulement. */

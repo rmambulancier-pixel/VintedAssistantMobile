@@ -83,19 +83,18 @@ class ListingHandoverTest {
     private fun a(id: Long, status: ArticleStatus, title: String = "Collier tennis 45 cm") = Article(id, title, 150, 1000, status, id)
     private fun row(id: Long, articleId: Long, platform: String, sku: String = "") = PlatformListing(id, articleId, platform, "", null, id, null, "", sku)
 
+    /** Coffre#39 : hors eBay, l'annonce de la pièce vendue n'est plus jamais passée à une autre pièce, elle est à retirer. */
     @Test
-    fun soldPieceListingMovesToAnIdenticalPieceInStock() {
-        // Relevé du 6 décembre : collier vendu sur eBay, son annonce Vinted restait « à retirer » avec 4 colliers en stock.
+    fun onlyLooseEbayListingMovesToAnIdenticalPiece() {
         val articles = listOf(a(100, ArticleStatus.SOLD), a(87, ArticleStatus.ONLINE), a(90, ArticleStatus.ONLINE), a(5, ArticleStatus.ONLINE, "Bracelet"))
-        val rows = listOf(
-            row(1, 100, "Vinted"), row(2, 100, "eBay", sku = "ETAL-94"), row(3, 87, "eBay", sku = "ETAL-94"),
-            row(4, 90, "Leboncoin"), row(5, 100, "Leboncoin"),
-        )
+        val others = listOf(row(1, 100, "Vinted"), row(5, 100, "Leboncoin"), row(6, 100, "Opla"), row(7, 100, "Depop"), row(2, 100, "eBay", sku = "ETAL-94"))
+        assertEquals(emptyList<ListingHandover.Move>(), ListingHandover.plan(articles, others))
+        assertEquals(listOf("Vinted", "Leboncoin", "Opla", "Depop"), MultiListing.toRemove(others, 100, "eBay").map { it.platform })
+        // Annonce eBay hors annonce groupée : comme avant, vers une pièce identique pas encore sur eBay.
+        val rows = others.dropLast(1) + row(3, 87, "eBay") + row(4, 100, "eBay")
         val moves = ListingHandover.plan(articles, rows)
-        // Vinted vers 87 ; Leboncoin vers 87 aussi (90 y est déjà) ; l'annonce eBay groupée ne bouge pas.
-        assertEquals(listOf(Triple(1L, 100L, 87L), Triple(5L, 100L, 87L)), moves.map { Triple(it.listing.id, it.fromId, it.toId) })
+        assertEquals(listOf(Triple(4L, 100L, 90L)), moves.map { Triple(it.listing.id, it.fromId, it.toId) })
         assertEquals(emptyList<ListingHandover.Move>(), ListingHandover.plan(articles, rows, onlyFrom = 87))
-        // Plus de pièce identique : l'annonce reste à retirer.
         assertEquals(emptyList<ListingHandover.Move>(), ListingHandover.plan(articles.filter { it.id == 100L || it.id == 5L }, rows))
     }
 

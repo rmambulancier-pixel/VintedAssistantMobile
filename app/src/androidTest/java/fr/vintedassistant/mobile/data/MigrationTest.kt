@@ -66,6 +66,7 @@ class MigrationTest {
             assertNull(veste.modelId) // colonne v17 : rien n'est rattaché sans validation
             assertEquals(0, database.modelDao().observeAll().first().size)
             assertEquals(0, database.stockActionDao().observeRecent().first().size) // table v18, vide
+            assertEquals(0, database.relistDao().events().size + database.relistDao().items().size) // tables v22, vides
             // Copie intacte de la base v1 faite avant la migration.
             val copies = java.io.File(context.filesDir, PreMigrationBackup.DIR).listFiles().orEmpty().filter { it.name.startsWith("$name-v1-") }
             assertEquals(1, copies.size)

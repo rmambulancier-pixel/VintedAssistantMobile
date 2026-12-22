@@ -1731,3 +1731,11 @@ Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou,
 
 - Pseudo acheteur Vinted rempli depuis la notification « colis en cours d'acheminement » (pseudo en titre + nom de l'article), seulement sans ambiguïté, sans écraser une saisie.
 - L'export Vinted ne donne pas l'acheteur : les ventes antérieures aux notifications restent vides.
+
+## Coffre#39, partie 2 (22 décembre 2026)
+
+- `ListingHandover` : fin du transfert d'annonce vers une pièce identique, sauf annonce eBay non groupée. Remplace le choix du 6 décembre. Les transferts déjà faits ne sont pas annulés.
+- `duplicateForSale`, `refillFromTemplate` : photos d'une pièce vendue plus recopiées. Exception `soldPhotos` : pièces ajoutées à une annonce eBay à quantité. Une fiche encore en stock sert toujours de modèle avec ses photos.
+- Base v22 : `relist_items` (brouillon par exemplaire et plateforme, validation du texte, du prix et des photos exacts) et `relist_events` (journal, ajout seulement). Publications et arrêt de file déduits du journal.
+- `22.json` calculé hors Android : l'algorithme d'empreinte de Room a été vérifié sur les 21 schémas précédents. À confirmer par la première compilation, qui ne doit pas modifier ce fichier.
+- Non vérifié : compilation Android et tests instrumentés (SDK inaccessible).

@@ -233,6 +233,12 @@ class ArticleRepository(
         val current = articleDao.getById(id) ?: return@withTransaction
         val now = clock()
         persistVintedIfNeeded(current)
+        // Retrait de l'annonce d'une pièce vendue : inscrit au journal des remises en vente.
+        if (current.status == ArticleStatus.SOLD.label && listingDao.get(id, platform)?.let { it.removedAt == null } == true) {
+            db.relistDao().addEvent(fr.vintedassistant.mobile.data.local.RelistEventEntity(
+                at = now, step = fr.vintedassistant.mobile.domain.RelistQueue.Step.WITHDRAWAL.name, articleId = id, platform = platform,
+            ))
+        }
         listingDao.markRemoved(id, platform, now)
         val stillLive = listingDao.forArticle(id).any { it.removedAt == null }
         if (!stillLive && current.status != ArticleStatus.SOLD.label) {
@@ -517,7 +523,10 @@ class ArticleRepository(
             )
         )
         articleDao.update(article.copy(status = ArticleStatus.SOLD.label, updatedAt = now))
-        // Annonces encore en ligne ailleurs : elles passent sur une pièce identique encore en stock.
+        db.relistDao().addEvent(fr.vintedassistant.mobile.data.local.RelistEventEntity(
+            at = now, step = fr.vintedassistant.mobile.domain.RelistQueue.Step.SALE.name, articleId = articleId, platform = sale.platform,
+        ))
+        // Annonces encore en ligne ailleurs : à retirer (seule une annonce eBay non groupée passe sur une pièce identique).
         handOver(articleId)
         if (sale.platform != "eBay") onSaleRecorded?.invoke()
         id

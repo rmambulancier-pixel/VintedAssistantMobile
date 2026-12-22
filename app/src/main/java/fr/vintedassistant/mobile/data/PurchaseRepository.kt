@@ -549,20 +549,14 @@ class PurchaseRepository(
     /**
      * Brouillon incomplet (fiche fournisseur sans texte ni prix) rempli depuis l'annonce connue du même bijou (1.76.6) :
      * titre, description, prix, détails et photos de [templateId] ; son rattachement et son coût ne changent pas.
+     * Photos d'une pièce vendue jamais reprises (Coffre#39) : le brouillon garde les siennes.
      */
     suspend fun refillFromTemplate(articleId: Long, templateId: Long) {
         val template = articleDao.getById(templateId) ?: return
         val target = articleDao.getById(articleId) ?: return
         if (target.status != ArticleStatus.DRAFT.label) return
-        val copies = photoDao.forArticle(templateId).mapNotNull { photo ->
-            val store = photoStore ?: return@mapNotNull null
-            try {
-                val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.file(photo.fileName).readBytes() }
-                store.importBytes(bytes)
-            } catch (e: Exception) {
-                null
-            }
-        }
+        val sold = template.status == ArticleStatus.SOLD.label
+        val copies = if (sold) emptyList() else copyPhotos(templateId)
         db.withTransaction {
             val now = clock()
             if (copies.isNotEmpty()) {
@@ -578,7 +572,21 @@ class PurchaseRepository(
         }
     }
 
-    suspend fun duplicateForSale(templateId: Long, itemId: Long?): Long {
+    private suspend fun copyPhotos(articleId: Long): List<String> = photoDao.forArticle(articleId).mapNotNull { photo ->
+        val store = photoStore ?: return@mapNotNull null
+        try {
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.file(photo.fileName).readBytes() }
+            store.importBytes(bytes)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Fiche brouillon copiée de [templateId], rattachée au lot [itemId]. Les photos d'une pièce vendue ne sont pas reprises
+     * (Coffre#39) : chaque exemplaire a les siennes. [soldPhotos] : exception de l'annonce eBay à quantité, qui montre le bijou.
+     */
+    suspend fun duplicateForSale(templateId: Long, itemId: Long?, soldPhotos: Boolean = false): Long {
         val template = articleDao.getById(templateId) ?: throw IllegalStateException("Fiche introuvable")
         val item = itemId?.let { dao.getItem(it) ?: throw IllegalStateException("Achat introuvable") }
         if (item != null) check(dao.getOrder(item.orderId)?.received != false) { "Commande pas encore reçue" }
@@ -587,15 +595,7 @@ class PurchaseRepository(
             check(used < item.quantity - item.missing) { "Plus de pièce libre dans ce lot" }
         }
         val now = clock()
-        val copies = photoDao.forArticle(templateId).mapNotNull { photo ->
-            val store = photoStore ?: return@mapNotNull null
-            try {
-                val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.file(photo.fileName).readBytes() }
-                store.importBytes(bytes)
-            } catch (e: Exception) {
-                null
-            }
-        }
+        val copies = if (template.status == ArticleStatus.SOLD.label && !soldPhotos) emptyList() else copyPhotos(templateId)
         return db.withTransaction {
             val id = articleDao.insert(
                 template.copy(

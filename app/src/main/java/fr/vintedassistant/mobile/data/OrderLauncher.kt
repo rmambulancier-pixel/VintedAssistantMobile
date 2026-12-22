@@ -46,7 +46,7 @@ object OrderLauncher {
                 if (firstId != null) parts += "fiche du bijou n° $firstId prête" +
                     (if (step.publishOn.isNotEmpty()) ", à publier sur ${step.publishOn.joinToString(", ")}" else "")
                 if (step.ebaySku != null && step.ebayTemplateId() != null && step.ebayItemIds.isNotEmpty()) {
-                    val pieces = step.ebayItemIds.map { c.purchaseRepository.duplicateForSale(step.ebayTemplateId()!!, it) }
+                    val pieces = step.ebayItemIds.map { c.purchaseRepository.duplicateForSale(step.ebayTemplateId()!!, it, soldPhotos = true) }
                     val ok = runCatching { c.ebay.addPieces(step.ebaySku, pieces.mapNotNull { c.articleRepository.getArticle(it) }) }
                     parts += if (ok.isSuccess) "eBay : ${pieces.size} pièce(s) ajoutée(s) à l'annonce"
                         else "eBay non modifié (${ok.exceptionOrNull()?.message ?: "erreur"}), à refaire depuis « Tout sur eBay »"
