@@ -1721,3 +1721,4 @@ Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou,
 - `AccountingBook` : recettes à la date de libération ou de réception des fonds (la première), achats par commande et fourniture. Règle de date à confirmer. Mode de paiement des achats non saisi.
 - Accueil : « À faire » avant le bilan du mois, ligne « Virements à valider ».
 - Non vérifié : affichage sur le Pixel, restauration.
+- `BackupRestoreTest` (Robolectric) : sauvegarde, perte, restauration à l'identique ; fichier étranger refusé sans rien toucher.

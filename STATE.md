@@ -2,7 +2,7 @@
 
 ## État actuel
 - Version 1.80.0 (versionCode 180) sur la branche `feat/1.80`, PR vers `dev/reprise` non fusionnée.
-- Vérifié en local : 467 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Vérifié en local : 469 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
@@ -62,4 +62,4 @@
 ## Prochaine étape immédiate
 - Essai de la 1.80.0 sur le Pixel (accueil, export des livres).
 - Depop : corriger Catégorie, Marque, État, Occasion à partir du diagnostic pris après « Remplir ».
-- Essai de restauration sur émulateur (lancement manuel à valider), puis 2.0 après une semaine sans anomalie.
+- Restauration prouvée par test local (base, photos, réglages) ; 2.0 après une semaine sans anomalie.
