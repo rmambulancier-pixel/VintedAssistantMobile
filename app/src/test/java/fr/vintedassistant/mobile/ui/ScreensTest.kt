@@ -242,7 +242,7 @@ class ScreensTest {
                             val id = fr.vintedassistant.mobile.R.id::class.java
                             fun <T : android.view.View> f(name: String): T = v.findViewById(id.getField(name).getInt(null))
                             f<android.widget.ImageView>("ec_icon").setImageResource(fr.vintedassistant.mobile.R.drawable.ic_launcher_monochrome)
-                            f<android.widget.TextView>("ec_main").text = "Net du mois : 112,09 €"
+                            f<android.widget.TextView>("ec_main").text = "Bénéfice du mois : 1 112,09 €"
                             f<android.widget.TextView>("ec_status").text = fr.vintedassistant.mobile.widget.EtalCompactWidget.detail(
                                 "Aucun colis à déposer · CA 145,65 €", fr.vintedassistant.mobile.domain.EtalLine.Tone.GREEN)
                         }

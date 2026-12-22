@@ -99,7 +99,9 @@ object NetMargin {
         shippingCents = shippingCents,
         packagingCents = packagingCents,
         contributionsCents = Finance.contributionsCents(revenueCents, params.effectiveContributionBp),
-        taxCents = Finance.contributionsCents(revenueCents, params.effectiveTaxBp),
+        // Même arrondi que Finance.netCents (un seul taux) : l'accueil, Ventes et l'audit tombent au même centime.
+        taxCents = Finance.contributionsCents(revenueCents, params.effectiveContributionBp + params.effectiveTaxBp) -
+            Finance.contributionsCents(revenueCents, params.effectiveContributionBp),
         floorBp = params.floorBp,
         targetBp = params.targetBp,
     )
@@ -120,6 +122,9 @@ object NetMargin {
     /** « 62,7 % » : une décimale, virgule française. */
     fun formatPercent(bp: Int): String =
         tenthsText(BigDecimal.valueOf(bp.toLong()).divide(BigDecimal.TEN, 0, RoundingMode.HALF_UP).toLong())
+
+    /** « 62,7 % » de deux montants, arrondi une seule fois ; null sans chiffre d'affaires. */
+    fun percentOf(netCents: Long, revenueCents: Long): String? = Breakdown(revenueCents, revenueCents - netCents, 0, 0, 0, 0, 0, 0, 0).percentText
 
     private fun tenthsText(tenths: Long): String {
         val sign = if (tenths < 0) "-" else ""

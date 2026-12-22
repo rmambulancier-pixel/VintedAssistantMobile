@@ -49,6 +49,7 @@ import fr.vintedassistant.mobile.domain.CategoryStats
 import fr.vintedassistant.mobile.domain.Charts
 import fr.vintedassistant.mobile.domain.DashboardStats
 import fr.vintedassistant.mobile.domain.Money
+import fr.vintedassistant.mobile.domain.NetMargin
 import fr.vintedassistant.mobile.domain.Restock
 import fr.vintedassistant.mobile.domain.StockBoard
 import fr.vintedassistant.mobile.ui.PhotoThumb
@@ -125,7 +126,7 @@ private fun Ring(fraction: Float, label: String, sub: String, color: Color, trac
  * marge, délai de vente, anneau d'objectif, projection et cumul depuis le début. Tout ce qui concerne l'argent est ici.
  */
 @Composable
-fun HeroCard(stats: DashboardStats, goalEuros: Int, sales: List<fr.vintedassistant.mobile.domain.Sale>, now: Long) {
+fun HeroCard(stats: DashboardStats, goalEuros: Int, sales: List<fr.vintedassistant.mobile.domain.Sale>, now: Long, doubt: Boolean = false) {
     val (cur, prev) = remember(sales, now / 3_600_000) { Charts.monthToDate(sales, now) }
     val projection = remember(sales, now / 3_600_000) { Restock.projection(sales, now) }
     val on = Color.White
@@ -147,9 +148,9 @@ fun HeroCard(stats: DashboardStats, goalEuros: Int, sales: List<fr.vintedassista
                 }
             }
             Row(Modifier.fillMaxWidth()) {
-                Kpi("Bénéfice net", Money.formatEuros(stats.monthNetCents), Color(0xFF8FF0C4), Modifier.weight(1f), on.copy(alpha = 0.75f))
+                Kpi("Bénéfice net", if (doubt) "à vérifier" else Money.formatEuros(stats.monthNetCents), Color(0xFF8FF0C4), Modifier.weight(1f), on.copy(alpha = 0.75f))
                 Kpi("Ventes", stats.monthSalesCount.toString(), on, Modifier.weight(0.7f), on.copy(alpha = 0.75f))
-                Kpi("Marge", if (stats.monthRevenueCents > 0) "${stats.monthNetCents * 100 / stats.monthRevenueCents} %" else "—", on, Modifier.weight(0.7f), on.copy(alpha = 0.75f))
+                Kpi("Marge", NetMargin.percentOf(stats.monthNetCents, stats.monthRevenueCents)?.takeIf { !doubt } ?: "—", on, Modifier.weight(0.7f), on.copy(alpha = 0.75f))
                 Kpi("Vendu en", stats.averageDaysToSell?.let { String.format(Locale.FRANCE, "%.0f j", it) } ?: "—", on, Modifier.weight(0.7f), on.copy(alpha = 0.75f))
             }
             if (stats.monthSalesCount > 0) {
@@ -166,8 +167,11 @@ fun HeroCard(stats: DashboardStats, goalEuros: Int, sales: List<fr.vintedassista
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(on.copy(alpha = 0.15f)))
             Text(
-                "Depuis le début : ${stats.totalSalesCount} ventes • ${Money.formatEuros(stats.totalRevenueCents)} • ${Money.formatEuros(stats.totalNetCents)} de bénéfice" +
-                    (if (stats.totalSuppliesCents > 0) " (fournitures déduites : ${Money.formatEuros(stats.totalSuppliesCents)})" else ""),
+                "Depuis le début : ${stats.totalSalesCount} ventes • ${Money.formatEuros(stats.totalRevenueCents)} • " +
+                    (if (doubt) "bénéfice à vérifier" else "${Money.formatEuros(stats.totalNetCents)} de bénéfice net" +
+                        (NetMargin.percentOf(stats.totalNetCents, stats.totalRevenueCents)?.let { " ($it)" } ?: "")) +
+                    "\nNet de l'achat, des frais, de l'envoi, de l'emballage et des cotisations." +
+                    (if (stats.totalSuppliesCents > 0) " Fournitures hors colis, à part : ${Money.formatEuros(stats.totalSuppliesCents)}." else ""),
                 style = MaterialTheme.typography.labelMedium, color = on.copy(alpha = 0.8f),
             )
         }
@@ -402,7 +406,9 @@ fun TopProductsCard(top: List<Charts.Top>, totalNetCents: Long, restock: List<Re
 @Composable
 fun HomeStockCard(
     board: StockBoard,
-    potentialMarginCents: Long,
+    /** Bénéfice projeté des pièces en stock ; null tant que le contrôle des chiffres n'est pas fini. */
+    upcomingCents: Long?,
+    unpriced: Int,
     tallies: List<fr.vintedassistant.mobile.domain.PlatformTally.Tally>,
     onOpenStock: () -> Unit,
     onCompare: ((fr.vintedassistant.mobile.domain.SalePlatform) -> Unit)? = null,
@@ -448,63 +454,16 @@ fun HomeStockCard(
             Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
             Row(Modifier.fillMaxWidth()) {
                 Kpi("Valeur d'achat", Money.formatEuros(board.inHandCostCents), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                Kpi("Marge à venir", Money.formatEuros(potentialMarginCents), Viz.GREEN, Modifier.weight(1f))
+                Kpi("Bénéfice à venir", upcomingCents?.let(Money::formatEuros) ?: "—", Viz.GREEN, Modifier.weight(1f))
                 Kpi("Colis en route", board.shipping.toString(), MaterialTheme.colorScheme.onSurface, Modifier.weight(0.8f))
             }
-        }
-    }
-}
-
-/**
- * Stock en une barre : chaque pièce chez moi par état, puis réassort et colis en route.
- * Un seul coup d'œil ; le détail est dans l'onglet Stock.
- */
-@Composable
-fun StockBar(board: StockBoard, potentialMarginCents: Long, stagnant: Int, onOpenStock: () -> Unit) {
-    val parts = listOf(
-        Triple("À mettre en vente", board.toList + board.drafts, Viz.AMBER),
-        Triple("En vente", board.online + board.reserved, Viz.BLUE),
-        Triple("Colis à préparer", board.toShip, Viz.ROSE),
-    )
-    val total = board.inHand.coerceAtLeast(1)
-    ElevatedCard(onClick = onOpenStock, modifier = Modifier.fillMaxWidth(), shape = CARD) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f)) {
-                    Text("Mon stock", style = MaterialTheme.typography.titleMedium)
-                    Text("${board.inHand} pièce(s) chez moi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text("Voir ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            }
-            Row(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                parts.filter { it.second > 0 }.forEach { (_, n, c) ->
-                    Box(Modifier.weight(n.toFloat() / total).height(22.dp).background(c), contentAlignment = Alignment.Center) {
-                        Text("$n", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Viz.INK)
-                    }
-                }
-            }
-            parts.forEach { (label, n, c) ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(c))
-                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text("$n", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                    Text(pct(n * 100.0 / total), Modifier.width(48.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End)
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
-            Row(Modifier.fillMaxWidth()) {
-                Kpi("Achat en main", Money.formatEuros(board.inHandCostCents), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                Kpi("Marge à venir", Money.formatEuros(potentialMarginCents), Viz.GREEN, Modifier.weight(1f))
-                Kpi("En réassort", board.restocking.toString(), MaterialTheme.colorScheme.onSurface, Modifier.weight(0.8f))
-            }
             Text(
-                listOfNotNull(
-                    board.shipping.takeIf { it > 0 }?.let { "$it colis en route vers les acheteurs" },
-                    board.orders.firstOrNull()?.let { "prochain réassort : ${StockBoard.etaLabel(it, java.time.LocalDate.now())}" },
-                    stagnant.takeIf { it > 0 }?.let { "$it annonce(s) qui stagnent" },
-                ).joinToString(" • "),
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                "À venir : au prix affiché, toutes charges déduites, si tout se vend." +
+                    (if (unpriced > 0) " ${plural(unpriced, "pièce")} sans prix, non comptée(s)." else "") +
+                    (if (board.neverReceived > 0) " ${plural(board.neverReceived, "manquante")}, hors stock et hors calcul." else ""),
+                style = MaterialTheme.typography.labelSmall, color = muted,
             )
         }
     }
 }
+

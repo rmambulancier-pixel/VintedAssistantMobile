@@ -141,10 +141,10 @@ class FundsSuiteTest {
         val r = FundsTracking.reconcile(listOf(b, a), listOf(t2, t1), emptyList(), 1, historyBefore = d(30))
         assertEquals(mapOf("t1" to listOf(1L), "t2" to listOf(2L)), r.links)
         assertTrue(r.reviews.isEmpty())
-        // Récent (1.75.4) : même règle, appariements notés « chronologique ».
+        // Récent (1.82.0) : file manuelle.
         val recent = FundsTracking.reconcile(listOf(b, a), listOf(t2, t1), emptyList(), 1, historyBefore = d(0))
-        assertEquals(mapOf("t1" to listOf(1L), "t2" to listOf(2L)), recent.links)
-        assertEquals(Kind.CHRONO, recent.newDecisions.first().kind)
+        assertTrue(recent.links.isEmpty())
+        assertEquals(2, recent.reviews.count { it.issue == Issue.SAME_AMOUNT })
     }
 
     @Test
@@ -174,8 +174,9 @@ class FundsSuiteTest {
         val sales = (1..5L).map { fs(it, 1000).copy(soldOn = d(it.toInt())) }
         val ts = listOf(Transfer("a", d(14), 1000, "Vinted"), Transfer("b", d(15), 1000, "Vinted"), Transfer("c", d(15), 1000, "Vinted"))
         val r = FundsTracking.reconcile(sales, ts, emptyList(), 1)
-        assertEquals(mapOf("a" to listOf(1L), "b" to listOf(2L), "c" to listOf(3L)), r.links)
-        assertTrue(r.reviews.isEmpty())
+        assertTrue(r.links.isEmpty())
+        assertEquals(3, r.reviews.size)
+        assertTrue(r.reviews.all { it.issue == Issue.SAME_AMOUNT && it.proposal == listOf(1L) })
     }
 
     @Test

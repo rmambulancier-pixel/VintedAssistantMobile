@@ -26,6 +26,8 @@ class EbayService(
     private val repository: ArticleRepository,
     private val photoStore: PhotoStore,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Mentions d'annonce déjà validées à la main (contrôle des annonces). */
+    private val wordingChecked: () -> Set<String> = { emptySet() },
 ) {
     /** Dates de suivi (offres, baisses, remises en ligne) et remises en ligne en attente, gardées sur le téléphone. */
     interface Marks {
@@ -168,7 +170,42 @@ class EbayService(
     }
 
     /**
-     * Passage des automatismes activés, dans cet ordre : remises en ligne en attente (toujours), offres aux acheteurs
+     * Ce que le passage ferait, sans rien changer chez eBay : le passage quotidien s'arrête là et attend une validation.
+     * Vide : rien à valider.
+     */
+    suspend fun preview(offers: Boolean, drops: Boolean, publish: Boolean, relist: Boolean, marks: Marks): List<String> {
+        if (!vault.ready) return emptyList()
+        val now = clock()
+        val out = mutableListOf<String>()
+        marks.pending().size.takeIf { it > 0 }?.let { out += "$it annonce(s) terminée(s) à remettre en ligne." }
+        val eligible = if (offers || drops || relist) client.eligibleListings() else emptyList()
+        if (offers) {
+            val n = fr.vintedassistant.mobile.domain.EbayAutopilot.offers(eligible, forEbay(repository.articles.first()), repository.ebayRows(), marks::lastOffer, now).size
+            if (n > 0) out += "$n offre(s) à envoyer aux acheteurs intéressés."
+        }
+        if (drops || relist) {
+            val ins = insight(interested = eligible, withLimits = relist)
+            EbayBoost.plan(advice(ins, now, marks), relistOn = relist && ins.interested != null, dropOn = drops, budget = budget(ins.limits, marks, now)).forEach { a ->
+                val title = "« ${a.group.lead.title.take(40)} »"
+                val held = a.action == EbayBoost.Action.RELIST && wordingHits(a.group.pieces).isNotEmpty()
+                out += when {
+                    held -> "$title : retenue, mention à vérifier (Stock, points à vérifier)."
+                    a.action == EbayBoost.Action.RELIST -> "$title : remise en ligne, ${a.days} jours sans vente."
+                    else -> "$title : ${fr.vintedassistant.mobile.domain.Money.formatEuros(a.group.priceCents)} → ${fr.vintedassistant.mobile.domain.Money.formatEuros(a.dropTo ?: a.group.priceCents)}, ${a.days} jours sans vente."
+                }
+            }
+        }
+        if (publish) {
+            val n = fr.vintedassistant.mobile.domain.EbayBulk.plan(repository.articles.first(), repository.platformListings.first()).size
+            if (n > 0) out += "$n annonce(s) à publier ou à compléter en quantité."
+        }
+        return out
+    }
+
+    private fun wordingHits(pieces: List<Article>) = wordingChecked().let { ok -> pieces.flatMap { fr.vintedassistant.mobile.domain.WordingCheck.open(it, ok) }.distinctBy { it.term } }
+
+    /**
+     * Passage validé à la main des automatismes activés, dans cet ordre : remises en ligne en attente (toujours), offres aux acheteurs
      * intéressés, relance des annonces qui stagnent (baisse et/ou remise en ligne, voir [EbayBoost]), publication des
      * fiches complètes. Rien que des fonctions officielles d'eBay ; une erreur sur une annonce n'arrête pas les autres,
      * une limite de vente arrête les publications et les remises en ligne.
@@ -444,6 +481,12 @@ class EbayService(
     suspend fun relist(sku: String, marks: Marks): String = listingLock.withLock {
         val rows = repository.ebayRows().filter { it.live && it.sku == sku }
         val head = rows.firstOrNull { it.externalId.isNotBlank() } ?: throw EbayException("Annonce eBay $sku introuvable dans Étal.")
+        // Une annonce de moins de 7 jours, ou dont une mention reste à vérifier, n'est jamais terminée.
+        val last = maxOf(rows.minOf { it.publishedAt }, marks.lastRelist(sku))
+        if (last > 0 && clock() - last < fr.vintedassistant.mobile.domain.RepublishPlanner.MIN_AGE_DAYS * DAY_MS) throw EbayException("en ligne depuis moins de 7 jours : laissée telle quelle.")
+        val ids = rows.map { it.articleId }.toSet()
+        val hits = wordingHits(repository.articles.first().filter { it.id in ids })
+        if (hits.isNotEmpty()) throw EbayException("mention à vérifier avant la remise en ligne. " + fr.vintedassistant.mobile.domain.WordingCheck.line(hits))
         val price = head.priceCents ?: repository.articles.first().firstOrNull { it.id == head.articleId }?.priceCents ?: 0L
         retrying { client.withdraw(head.externalId) }
         marks.markRelist(EbayBoost.Relist(sku, clock(), rows.size, price * rows.size))
@@ -454,7 +497,7 @@ class EbayService(
         } catch (e: EbayException) {
             marks.addPending(EbayBoost.Pending(sku, head.externalId, rows.map { it.articleId }, price))
             rows.forEach { repository.removeFrom(it.articleId, "eBay") }
-            throw EbayException("annonce terminée, mais eBay a refusé de la remettre en ligne (${Ebay.explain(e.message) ?: e.message}). Étal réessaiera à chaque passage.", e.code)
+            throw EbayException("annonce terminée, mais eBay a refusé de la remettre en ligne (${Ebay.explain(e.message) ?: e.message}). Elle attend ta validation dans Republier › eBay.", e.code)
         }
         val url = Ebay.listingUrl(listingId)
         repository.ebayRelisted(sku, url)
@@ -584,13 +627,15 @@ class EbayService(
             )
         }
         if (vault.bestOffer) {
-            // Offre directe active : prix et seuils changés ensemble (un seuil au-dessus du nouveau prix serait refusé).
-            val terms = EbayBoost.bestOffer(priceCents, pieces, vault.bestOfferPct)
+            // Offre directe active : le prix seul change, les seuils d'eBay restent ceux que tu as validés.
             client.reviseOffer(row.externalId) { o ->
+                val accept = o.optJSONObject("listingPolicies")?.optJSONObject("bestOfferTerms")?.optJSONObject("autoAcceptPrice")?.optString("value")?.toBigDecimalOrNull()
+                if (accept != null && accept >= Ebay.price(priceCents).toBigDecimal()) throw EbayException(
+                    "le seuil d'acceptation automatique (${fr.vintedassistant.mobile.domain.Money.formatEuros(accept.movePointRight(2).toLong())}) dépasse le nouveau prix. " +
+                        "Prix laissé tel quel : revois d'abord le seuil dans Republier › eBay, « Offre directe ».",
+                )
                 val ps = o.optJSONObject("pricingSummary") ?: JSONObject().also { o.put("pricingSummary", it) }
                 ps.put("price", JSONObject().put("value", Ebay.price(priceCents)).put("currency", "EUR"))
-                val lp = o.optJSONObject("listingPolicies") ?: JSONObject().also { o.put("listingPolicies", it) }
-                lp.put("bestOfferTerms", Ebay.bestOfferJson(terms))
             }
         } else {
             client.setPrice(row.sku, row.externalId, group.size, priceCents)

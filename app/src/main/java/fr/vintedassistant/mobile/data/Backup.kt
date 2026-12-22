@@ -239,6 +239,7 @@ class Backup(
             tmp.delete()
         }
         manifest.optJSONObject("settings")?.let { jsonToPrefs(it, settingsPrefs) }
+        Freshness.restored(context)
         staged.deleteRecursively()
     }
 

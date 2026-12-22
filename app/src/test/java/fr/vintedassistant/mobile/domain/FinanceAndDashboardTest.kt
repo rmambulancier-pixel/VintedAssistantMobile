@@ -79,7 +79,7 @@ class FinanceAndDashboardTest {
     }
 
     @Test
-    fun suppliesAreDeductedFromNetProfit() {
+    fun suppliesStayApartFromNetProfit() {
         val now = at(2026, 11, 15)
         val sales = listOf(sale(2000, 500, at(2026, 11, 2)))
         val supplies = listOf(
@@ -87,9 +87,9 @@ class FinanceAndDashboardTest {
             Supply(2, at(2026, 10, 3), "Fond photo", SupplyKind.PHOTO, "", 1, 500, perParcel = false),
         )
         val stats = computeDashboard(emptyList(), sales, DashboardSettings(0, 21, 10), now, zone, supplies)
-        // Pochettes « une par colis » : comptées vente par vente, pas à l'achat ; le fond photo, lui, à l'achat.
+        // Pochettes « une par colis » : comptées vente par vente ; le fond photo est montré à part (1.82.0).
         assertEquals(1500L, stats.monthNetCents)
-        assertEquals(1500L - 500, stats.totalNetCents)
+        assertEquals(1500L, stats.totalNetCents)
         assertEquals(0L, stats.monthSuppliesCents)
         assertEquals(500L, stats.totalSuppliesCents)
         val packed = computeDashboard(emptyList(), listOf(sale(2000, 500, at(2026, 11, 2)).copy(packagingCents = 9)), DashboardSettings(0, 21, 10), now, zone)

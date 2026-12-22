@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import fr.vintedassistant.mobile.domain.AccountingBook
+import fr.vintedassistant.mobile.domain.Figures
 import fr.vintedassistant.mobile.domain.MarginAudit
 import fr.vintedassistant.mobile.ui.SectionTitle
 import fr.vintedassistant.mobile.ui.container
@@ -67,6 +68,7 @@ fun AccountingSection(onMessage: (String) -> Unit) {
 
 private suspend fun exportBooks(context: Context, year: Int): File = withContext(Dispatchers.IO) {
     val c = context.container()
+    refuseIfWrong(loadFigures(context))
     val book = AccountingBook.build(
         year, c.articleRepository.sales.first(), c.purchaseRepository.orders.first(), c.supplies.items.first(),
     )
@@ -82,20 +84,25 @@ private suspend fun exportBooks(context: Context, year: Int): File = withContext
 
 private suspend fun exportMarginAudit(context: Context): File = withContext(Dispatchers.IO) {
     val c = context.container()
-    val params = MarginAudit.prudent(c.settingsStore.current().netMargin)
+    val params = c.settingsStore.current().netMargin
     val ebay = c.ebay.vault.let { MarginAudit.EbayRules(it.freeShippingCents, it.bestOffer, it.bestOfferPct) }
-    val report = MarginAudit.build(
-        c.articleRepository.articles.first(), c.articleRepository.sales.first(), c.articleRepository.platformListings.first(),
-        c.purchaseRepository.orders.first(), c.supplies.items.first(), params, System.currentTimeMillis(), ebay,
-    )
+    val figures = loadFigures(context)
+    refuseIfWrong(figures)
+    val report = figures.audit
+    val control = if (figures.mismatches.isEmpty()) "Accueil, Ventes, Stock et audit donnent les mêmes chiffres." else Figures.text(figures.mismatches)
     zipExport(
         context, "etal-audit-marge.zip",
         listOf(
-            "audit-marge.md" to MarginAudit.summary(report, params, ebay),
+            "audit-marge.md" to MarginAudit.summary(report, params, ebay) + "\n## Contrôle des chiffres\n\n$control\n",
             "exemplaires.csv" to MarginAudit.piecesCsv(report),
             "references.csv" to MarginAudit.referencesCsv(report),
         ),
     )
+}
+
+/** Un écart sur les ventes ou l'argent : rien ne sort, le message dit lequel. */
+private fun refuseIfWrong(figures: Figures.State) {
+    if (figures.blocking.isNotEmpty()) throw IllegalStateException("chiffres incohérents. " + Figures.text(figures.blocking))
 }
 
 private fun zipExport(context: Context, name: String, entries: List<Pair<String, String>>): File {

@@ -44,6 +44,7 @@ class VintedBoostApp : Application() {
         runCatching { fr.vintedassistant.mobile.reminders.ShippingReminder.schedule(this) }
         runCatching { fr.vintedassistant.mobile.reminders.AutoBackup.schedule(this) }
         runCatching { watchWidget() }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { container.watchFreshness(this@VintedBoostApp) } }
         runCatching { watchNetMargin() }
         runCatching { watchMuse() }
         runCatching { watchNextPiece() }
@@ -133,7 +134,7 @@ class VintedBoostApp : Application() {
                 container.articleRepository.sales,
                 container.purchaseRepository.orders,
                 container.settingsStore.settings,
-                container.supplies.items,
+                kotlinx.coroutines.flow.combine(container.supplies.items, container.articleRepository.platformListings) { _, _ -> Unit },
             ) { _, _, _, _, _ -> Unit }
                 .debounce(2_000)
                 .collect {
@@ -179,8 +180,12 @@ class AppContainer(context: Context) {
 
     val ebay: fr.vintedassistant.mobile.data.ebay.EbayService by lazy {
         val vault = fr.vintedassistant.mobile.data.ebay.EbayVault(context)
-        fr.vintedassistant.mobile.data.ebay.EbayService(vault, fr.vintedassistant.mobile.data.ebay.EbayClient(vault), articleRepository, photoStore)
+        fr.vintedassistant.mobile.data.ebay.EbayService(vault, fr.vintedassistant.mobile.data.ebay.EbayClient(vault), articleRepository, photoStore,
+            // Même liste que l'écran Stock : une mention validée là-bas ne retient plus la remise en ligne.
+            wordingChecked = { context.getSharedPreferences("coherence", Context.MODE_PRIVATE).getStringSet("ignored", emptySet()).orEmpty() })
     }
+
+    fun watchFreshness(context: Context) = fr.vintedassistant.mobile.data.Freshness.watch(context, database)
 
     val incidents = fr.vintedassistant.mobile.data.IncidentStore(context)
     /** Cadencement des tâches automatiques (HumanScheduler). */

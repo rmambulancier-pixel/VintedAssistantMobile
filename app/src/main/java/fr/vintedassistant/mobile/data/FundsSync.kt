@@ -118,6 +118,8 @@ object FundsSync {
     suspend fun decide(ctx: Context, kind: FundsTracking.Kind, transferId: String, saleIds: List<Long>): State {
         if (saleIds.isNotEmpty()) backupBeforeValidation(ctx)
         val repo = (ctx.applicationContext as VintedBoostApp).container.articleRepository
+        // Second appui sur « Laisser en attente » : déjà noté, pas de deuxième ligne au journal.
+        if (kind == FundsTracking.Kind.LEFT_PENDING && FundsTracking.isParked(repo.fundsJournal(), transferId)) return readAndReconcile(ctx)
         repo.addFundsDecisions(FundsTracking.record(repo.fundsJournal(), kind, transferId, saleIds, System.currentTimeMillis()).takeLast(1))
         return readAndReconcile(ctx)
     }

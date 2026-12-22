@@ -146,15 +146,15 @@ fun SalesScreen(
             .flatMap { it.proposal + it.alternatives.flatten() }.toSet()
         val status = sales.associate { it.id to FT.mainStatus(FT.fromSale(it), it.id in inReview) }
         val lists = mapOf(
-            SalesFilter.ALL to sales,
+            SalesFilter.ALL to sales.filter { it.counted },
             SalesFilter.TO_SHIP to sales.filter { it.shippingStatus == ShippingStatus.TO_SHIP }
                 .sortedBy { ShippingDeadline.due(it, now)?.lastDay?.toEpochDay() ?: Long.MAX_VALUE },
-            SalesFilter.SHIPPED to sales.filter { status[it.id] == FT.MainStatus.ON_THE_WAY },
+            SalesFilter.SHIPPED to sales.filter { it.onTheWay },
             // Fonds en attente : livrées, argent pas encore arrivé ; plus anciennes d'abord.
             SalesFilter.FUNDS to sales.filter { status[it.id] == FT.MainStatus.FUNDS_PENDING }.sortedBy { it.soldAt },
             SalesFilter.RECEIVED to sales.filter { status[it.id] == FT.MainStatus.RECEIVED },
             SalesFilter.REVIEW to sales.filter { status[it.id] == FT.MainStatus.REVIEW },
-            SalesFilter.DELIVERED to sales.filter { it.shippingStatus == ShippingStatus.DELIVERED },
+            SalesFilter.DELIVERED to sales.filter { it.counted && (it.shippingStatus == ShippingStatus.DELIVERED || (it.shippingStatus == ShippingStatus.SHIPPED && !it.onTheWay)) },
             SalesFilter.RETURNS to sales.filter { it.inReturn },
             SalesFilter.CANCELLED to sales.filter { it.shippingStatus == ShippingStatus.CANCELLED },
             SalesFilter.LOST to sales.filter { it.shippingStatus == ShippingStatus.LOST },
@@ -166,7 +166,7 @@ fun SalesScreen(
                     val n = lists[f].orEmpty().size
                     val visible = if (f == SalesFilter.DELIVERED) f == filter
                         else n > 0 || f == SalesFilter.ALL || f == SalesFilter.TO_SHIP || f == filter ||
-                            (f == SalesFilter.REVIEW && inReviewCount(funds) > 0)
+                            (f == SalesFilter.REVIEW && funds?.reviews.orEmpty().isNotEmpty())
                     if (visible) item {
                         FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text("${f.label} ($n)") })
                     }
@@ -203,6 +203,7 @@ fun SalesScreen(
                 "MoneyPilot les passent « Reçue » d'office quand l'appariement est sûr ; sinon ils attendent dans « À valider »."
             SalesFilter.REVIEW -> "Virements qu'Étal n'a pas appariés sans doute. Rien n'est marqué reçu sans ta décision."
             SalesFilter.FIX -> "Ventes sans fiche (coût inconnu) et ventes qui ressemblent à une même vente enregistrée deux fois."
+            SalesFilter.ALL -> lists[SalesFilter.CANCELLED].orEmpty().size.takeIf { it > 0 }?.let { "$it vente(s) annulée(s), à part et hors total." }
             else -> null
         }
         if (filter == SalesFilter.ALL && sales.any { it.counted }) item { NetMarginPeriodCard(sales, netParams, now) }

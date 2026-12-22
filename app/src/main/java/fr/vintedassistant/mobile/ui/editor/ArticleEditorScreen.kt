@@ -332,9 +332,7 @@ private fun SaleDialog(defaultPrice: String, onDismiss: () -> Unit, onConfirm: (
                     Text(fr.vintedassistant.mobile.domain.DepopFees.HINT, style = MaterialTheme.typography.labelSmall)
                 }
                 Field("Emballage (€) : pochette…", shown, { packaging = it }, decimal = true)
-                if (auto == 0L && packaging == null && p != fr.vintedassistant.mobile.domain.SalePlatform.DIRECT) {
-                    Text("Aucune pochette en stock dans « Fournitures » : emballage à 0 €.", style = MaterialTheme.typography.labelSmall)
-                }
+                if (packaging == null) Text(fr.vintedassistant.mobile.domain.Supplies.origin(supplies, allSales, p.label), style = MaterialTheme.typography.labelSmall)
                 Field("Pseudo de l'acheteur (facultatif)", buyer, { buyer = it })
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }

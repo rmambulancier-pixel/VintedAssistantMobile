@@ -89,7 +89,7 @@ object QuickActions {
         val others = items - ebay.toSet()
         val text = items.take(5).joinToString("\n") { QuickPicks.line(it) } + (if (items.size > 5) "\n… et ${items.size - 5} autre(s)." else "")
         val b = base(c, "${items.size} annonce(s) sans vente depuis longtemps", text, STALE_ID)
-        if (ebay.isNotEmpty()) b.addAction(0, "Baisser sur eBay (${ebay.size})", action(c, STALE_ID + 1, Intent(EBAY_DROP)
+        if (ebay.isNotEmpty()) b.addAction(0, "Valider la baisse eBay (${ebay.size})", action(c, STALE_ID + 1, Intent(EBAY_DROP)
             .putExtra("ids", ebay.map { it.article.id }.toLongArray())
             .putExtra("prices", ebay.map { it.suggestedCents ?: it.priceCents }.toLongArray())))
         if (others.any { SalePlatform.of(it.listing.platform) == SalePlatform.LEBONCOIN }) {

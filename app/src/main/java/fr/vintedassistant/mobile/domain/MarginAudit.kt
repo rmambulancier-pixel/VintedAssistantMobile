@@ -276,7 +276,7 @@ object MarginAudit {
         val target = NetMargin.formatPercent(params.targetBp)
         appendLine("# Étal, audit de marge")
         appendLine()
-        appendLine("Cotisations prudentes ${Finance.formatRate(params.effectiveContributionBp)}, impôt ${Finance.formatRate(params.effectiveTaxBp)}.")
+        appendLine("Cotisations ${Finance.formatRate(params.effectiveContributionBp)}, impôt ${Finance.formatRate(params.effectiveTaxBp)}.")
         if (params.floorBp > 0 || params.targetBp > 0) appendLine("Rouge sous ${NetMargin.formatPercent(params.floorBp)}, vert au-dessus de $target, orange entre les deux.")
         else appendLine("Seuils non réglés sur le téléphone : pas de couleur.")
 

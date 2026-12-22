@@ -509,6 +509,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     onOpenGrowth = { overlayIndex = Overlay.GROWTH.ordinal },
                     articles = articles.orEmpty(),
                     issues = issues.size,
+                    checkFigures = true,
                 )
                 Tab.STOCK -> StockScreen(
                     compareRequest = stockCompare,
@@ -561,6 +562,8 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     stagnant = dashboard?.stagnant.orEmpty(),
                     settings = settings,
                     modifier = modifier,
+                    wordingChecked = ignored,
+                    onWordingOk = ignoreIssue,
                     onRepublished = vm::markRepublished,
                     onApplyPrice = vm::applyPrice,
                     onApplyAllPrices = vm::applyPrices,

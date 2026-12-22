@@ -1749,3 +1749,16 @@ Demande de Mickaël : compléter l'audit sans toucher aux recettes, aux cotisati
 - Prix pour la cible par référence, au coût déduit et au coût du lot.
 - Pourcentage affiché arrondi une seule fois (`Breakdown.percentText`) : 25,647 % donnait « 25,7 % ».
 - Seuils eBay lus dans les réglages, jamais écrits.
+
+## 1.82.0 (23 décembre 2026)
+
+Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, automatismes sous validation ; et message de Centre (ligne d'Étal). Aucun montant réel ici.
+- Bénéfice : l'accueil et les widgets ne déduisaient pas les cotisations (ancien réglage à 0), Ventes et l'audit si. `AppSettings.contributionRateBp` est maintenant déduit de `netMargin` ; ancien champ retiré. Fournitures hors colis montrées à part.
+- `Figures` : accueil, Ventes, Stock et audit comparés avant affichage et avant export. Écart sur les ventes ou l'argent : bénéfice masqué, exports refusés.
+- Colis en route : `Sale.onTheWay` partout ; un colis Vinted déjà payé est arrivé. « Toutes » ne compte plus les ventes annulées.
+- Virements : lot ou même montant récent en file manuelle (remplace l'appariement chronologique de la 1.75.4) ; ventes déjà marquées reçues proposées ; « Laisser en attente » sort de « à valider » et n'est plus noté deux fois.
+- `WordingCheck` : mentions de matière, de pierre ou de tenue à vérifier ; republication Vinted et remise en ligne eBay retenues jusqu'à validation. Règle des 3 microns : fiche DGCCRF « Étiquetage des bijoux ».
+- eBay : le passage quotidien prépare et prévient, rien ne part sans « Valider et lancer » ; seuils d'offre jamais réécrits par une baisse de prix. Ancienneté minimale de 7 jours, non réglable en dessous.
+- Emballage prérempli selon l'origine (offerte 0,00 €, achetée à son prix) ; ventes passées intactes.
+- Centre : `principal` porte le chiffre d'affaires, `benefice` le seul bénéfice, en euros et en pourcentage ; `donneesDu` (`Freshness`) et `details` ajoutés, contrat toujours en version 1 (docs/publication-centre.md). Empreinte de Centre déjà renseignée depuis la 1.74.1, vérifiée par test ; une empreinte vide refuse désormais tout le monde.
+- Aucune migration. Tests : 501 unitaires, 0 échec. Non vérifié : affichage et lecture par Centre sur le Pixel, passage eBay réel.

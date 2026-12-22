@@ -92,6 +92,11 @@ data class Sale(
 ) {
     val inReturn: Boolean get() = shippingStatus == ShippingStatus.RETURN_DISPUTE ||
         shippingStatus == ShippingStatus.RETURN_TRANSIT || shippingStatus == ShippingStatus.UNCLAIMED
+    /**
+     * Colis expédié, pas encore chez l'acheteur. Vinted ne verse l'argent qu'après réception : une vente Vinted
+     * encaissée est donc arrivée, même si sa livraison n'a pas été notée. eBay paie avant : l'argent n'y prouve rien.
+     */
+    val onTheWay: Boolean get() = shippingStatus == ShippingStatus.SHIPPED && !(onVinted && payoutReceivedAt != null)
     val counted: Boolean get() = shippingStatus != ShippingStatus.CANCELLED
     val paymentLabel: String get() = payment.ifBlank { SalePlatform.of(platform).payment }
     val onVinted: Boolean get() = SalePlatform.of(platform) == SalePlatform.VINTED

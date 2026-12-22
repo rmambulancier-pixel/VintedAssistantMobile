@@ -16,8 +16,8 @@ android {
         applicationId = "fr.vintedassistant.mobile"
         minSdk = 26
         targetSdk = 37
-        versionCode = 184
-        versionName = "1.81.1"
+        versionCode = 185
+        versionName = "1.82.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Seuils du bénéfice net et estimation d'impôt : valeurs personnelles, lues dans local.properties (jamais
         // versionné). Absentes : 0, l'alerte reste éteinte jusqu'à saisie dans Réglages.

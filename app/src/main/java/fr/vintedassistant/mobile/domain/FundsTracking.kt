@@ -11,6 +11,7 @@ import java.time.ZoneId
  * Moteur pur, sans base ni écran : chaîne d'états datée de chaque vente, appariement des virements, exceptions à
  * valider, journal des décisions annulable et totaux. Principes :
  * - « Virement reçu » n'est posé que sur preuve bancaire (MoneyPilot) ou correction manuelle, jamais sur une notification ;
+ * - lot (plusieurs ventes) ou doublon (même montant) récent : file manuelle, avec une proposition ;
  * - appariement automatique seulement sans ambiguïté (même plateforme, montant à quelques centimes près, fenêtre de
  *   dates, aucun autre candidat ni autre virement concurrent) ; sinon une exception avec proposition et raisons ;
  * - le journal ne fait qu'ajouter : annuler, c'est ajouter une décision qui en annule une autre. Prix, coût, bénéfice
@@ -96,6 +97,15 @@ object FundsTracking {
         val target = journal.firstOrNull { it.seq == seq && it.kind != Kind.UNDONE } ?: return journal
         return journal + Decision((journal.maxOf { it.seq }) + 1, Kind.UNDONE, target.transferId, target.saleIds, at, undoes = seq)
     }
+
+    /** Décisions à montrer : une remise en attente répétée du même virement ne compte qu'une fois, la dernière. */
+    fun shown(journal: List<Decision>): List<Decision> {
+        val list = live(journal)
+        val lastPark = list.filter { it.kind == Kind.LEFT_PENDING }.associate { it.transferId to it.seq }
+        return list.filter { it.kind != Kind.LEFT_PENDING || lastPark[it.transferId] == it.seq }
+    }
+
+    fun isParked(journal: List<Decision>, transferId: String): Boolean = live(journal).any { it.kind == Kind.LEFT_PENDING && it.transferId == transferId }
 
     private fun live(journal: List<Decision>): List<Decision> {
         val undone = journal.mapNotNull { it.undoes }.toSet()
@@ -216,7 +226,7 @@ object FundsTracking {
                 // Vente déjà marquée reçue à la main : plateforme, net et ordre chronologique concordent.
                 val m = marked(t)
                 val mSingles = m.filter { close(it.netCents, t.amountCents) }
-                if (mSingles.isNotEmpty() && t.id !in parked) { link(listOf(mSingles.first().id)); continue }
+                if (mSingles.isNotEmpty() && t.id !in parked && (historic || mSingles.size == 1)) { link(listOf(mSingles.first().id)); continue }
                 if (historic) {
                     // Historique : un seul regroupement possible parmi les ventes en attente ou marquées → apparié.
                     val pool = (sales.filter { it.active && it.id !in used && !it.chain.received && it.soldOn != null &&
@@ -227,6 +237,21 @@ object FundsTracking {
                     if (g.size == 1 && g.single().size <= MAX_AUTO_GROUP) { link(g.single()); continue }
                     reviews += Review(t.id, Issue.HISTORY, emptyList(), emptyList(),
                         listOf("$base : ancien virement sans vente sûre, sans doute reçu avant le suivi des fonds."))
+                    continue
+                }
+                // Doublon ou lot parmi les ventes en attente et celles marquées reçues à la main : file manuelle.
+                val manual = mSingles.map { listOf(it.id) }.ifEmpty {
+                    groups((cands + m).distinctBy { it.id }.sortedWith(compareBy({ it.soldOn }, { it.id })).take(MAX_GROUP_CANDIDATES), t.amountCents, tolerance)
+                        .filter { it.size <= MAX_AUTO_GROUP }
+                }
+                if (manual.isNotEmpty()) {
+                    reviews += Review(t.id, if (t.id in parked) Issue.LEFT_PENDING else if (mSingles.isNotEmpty()) Issue.SAME_AMOUNT else Issue.GROUPED,
+                        manual.first(), manual.drop(1),
+                        listOf("$base : ${manual.size} possibilité(s), avec des ventes déjà marquées reçues à la main. Rien n'est rattaché sans toi."))
+                    continue
+                }
+                if (t.id in parked) {
+                    reviews += Review(t.id, Issue.LEFT_PENDING, emptyList(), emptyList(), listOf("$base : aucune vente ni combinaison de ce montant."))
                     continue
                 }
                 val fees = cands.filter { it.netCents > t.amountCents && it.grossCents > 0 &&
@@ -246,15 +271,15 @@ object FundsTracking {
                 t.id in parked -> Issue.LEFT_PENDING
                 options.size == 1 && (t.id to options[0].toSet()) in blocked -> Issue.PREVIOUSLY_UNDONE
                 options.size > 1 || rivals.isNotEmpty() -> if (singles.isEmpty()) Issue.GROUPED else Issue.SAME_AMOUNT
-                options[0].size > MAX_AUTO_GROUP -> Issue.GROUPED
+                // Lot : jamais apparié d'office, même avec une seule combinaison (coïncidence possible sur de petits montants).
+                options[0].size > 1 && (!historic || options[0].size > MAX_AUTO_GROUP) -> Issue.GROUPED
                 else -> null
             }
             if (issue == null) {
                 link(options[0])
-            } else if (singles.isNotEmpty() && issue == Issue.SAME_AMOUNT &&
-                (historic || rivals.none { o -> compareValuesBy(o, t, { it.date }, { it.id }) < 0 })) {
-                // Même montant : ventes interchangeables. Le plus ancien des virements en concurrence prend la vente
-                // la plus ancienne (livraison, puis vente) ; les suivants passent ensuite, un par un.
+            } else if (singles.isNotEmpty() && issue == Issue.SAME_AMOUNT && historic) {
+                // Ancien virement, même montant : ventes interchangeables, attribuées dans l'ordre chronologique.
+                // Récent : file manuelle, la plus ancienne vente proposée.
                 link(options[0], Kind.CHRONO)
             } else if (historic) {
                 reviews += Review(t.id, Issue.HISTORY, options[0], options.drop(1),

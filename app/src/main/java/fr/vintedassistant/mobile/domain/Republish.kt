@@ -19,6 +19,9 @@ data class RepublishPlan(
 )
 
 object RepublishPlanner {
+    /** Ancienneté minimale, non réglable en dessous. */
+    const val MIN_AGE_DAYS = 7
+
     /**
      * Plan du jour : articles en ligne dont la dernière mise en avant date d'au moins
      * [RepublishSettings.minAgeDays] jours, les plus anciens d'abord, dans la limite du quota restant.

@@ -65,6 +65,8 @@ fun FundsBanner(state: FundsSync.State?, sales: List<Sale>, onReview: () -> Unit
             if (reviews > 0) Button(onClick = onReview, modifier = Modifier.fillMaxWidth()) {
                 Text(if (reviews == 1) "1 virement à valider" else "$reviews virements à valider")
             }
+            val parked = state?.reviews.orEmpty().count { it.issue == FundsTracking.Issue.LEFT_PENDING }
+            if (parked > 0) TextButton(onClick = onReview) { Text(if (parked == 1) "1 virement laissé en attente" else "$parked virements laissés en attente") }
             if (history > 0) OutlinedButton(onClick = onReview, modifier = Modifier.fillMaxWidth()) {
                 Text("$history ancien(s) virement(s) à valider en lot")
             }
@@ -151,8 +153,7 @@ fun FundsReviewSection(state: FundsSync.State?, sales: List<Sale>, onState: (Fun
                 }
             }
         }
-        val undone = journal.mapNotNull { it.undoes }.toSet()
-        val liveAll = journal.filter { it.kind != FundsTracking.Kind.UNDONE && it.seq !in undone }
+        val liveAll = FundsTracking.shown(journal)
         val batches = liveAll.filter { it.kind == FundsTracking.Kind.HISTORY }.groupBy { it.at }
         val live = liveAll.filter { it.kind != FundsTracking.Kind.HISTORY }.sortedByDescending { it.seq }.take(10)
         if (live.isNotEmpty() || batches.isNotEmpty()) {
