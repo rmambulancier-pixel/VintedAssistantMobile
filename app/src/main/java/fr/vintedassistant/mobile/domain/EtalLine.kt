@@ -53,14 +53,14 @@ object EtalLine {
 
     /** Bénéfice net du mois (Coffre#25), avec la couleur de ses seuils ; null sans vente ce mois-ci. */
     fun netProfit(b: NetMargin.Breakdown): Pair<String, Tone>? {
-        val bp = b.percentBp ?: return null
+        val percent = b.percentText ?: return null
         val tone = when (b.level) {
             NetMargin.Level.GREEN -> Tone.GREEN
             NetMargin.Level.ORANGE -> Tone.ORANGE
             NetMargin.Level.RED -> Tone.RED
             NetMargin.Level.NONE -> return null
         }
-        return "Bénéfice net du mois ${NetMargin.formatPercent(bp)}" to tone
+        return "Bénéfice net du mois $percent" to tone
     }
 
     /**

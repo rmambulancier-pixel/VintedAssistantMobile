@@ -1736,3 +1736,16 @@ Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou,
 
 - `MarginAudit` : audit par exemplaire, référence et global ; cotisations 12,4 %, impôt 0, seuils du téléphone. Aucun acheteur exporté.
 - Données non enregistrées écrites « non connu ». Aucune migration.
+
+## 1.81.1 (22 décembre 2026)
+
+Demande de Mickaël : compléter l'audit sans toucher aux recettes, aux cotisations simulées ni aux seuils eBay. Aucun montant réel ici.
+- Emballage : une vente à 0,00 € conclue avant le premier emballage payé est notée « pochette offerte » (coût réel nul, validé). Une vente plus récente sans emballage reste à vérifier.
+- Correction de la 1.81.0 : sur une vente eBay, `feesCents` est l'envoi payé par le vendeur (`freeShippingCents`), pas une commission. L'audit le compte en envoi ; le bénéfice ne change pas.
+- Écart registre et références ventilé : fournitures, pièces payées jamais reçues, pièces offertes jamais reçues, pièces sans achat, arrondi au centime.
+- Coût d'une vente comparé à celui de son lot : écarts signalés, marge au coût des lots donnée à côté, rien n'est corrigé. Une vente ancienne peut garder un coût antérieur à l'import de sa commande et déclencher une fausse alerte sous le plancher.
+- Pièces sans fiche : rattachées à leur référence et à leur lot, projetées au prix de la fiche du même bijou. Aucune fiche créée (règle de la 1.77.0).
+- Projection : une pièce en ligne sur eBay seulement est calculée au prix eBay, envoi compris. Marge par canal, ventes et annonces.
+- Prix pour la cible par référence, au coût déduit et au coût du lot.
+- Pourcentage affiché arrondi une seule fois (`Breakdown.percentText`) : 25,647 % donnait « 25,7 % ».
+- Seuils eBay lus dans les réglages, jamais écrits.

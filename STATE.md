@@ -1,11 +1,12 @@
 # STATE
 
 ## État actuel
-- Version 1.81.0 (versionCode 183) sur la branche `feat/1.80`, PR vers `dev/reprise` non fusionnée.
+- Version 1.81.1 (versionCode 184) sur la branche `feat/1.80`, PR vers `dev/reprise` non fusionnée.
 - Vérifié en local : 469 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.81.1 : audit de marge complété (écart registre et références, marge par canal, coût des lots, réserve sans fiche, prix pour la cible, seuils eBay en lecture seule).
 - 1.81.0 : export « Audit de marge » (par exemplaire, par référence, global).
 - 1.80.2 : pseudo acheteur Vinted rempli seul depuis les notifications.
 - 1.80.1 : mode de paiement des achats rempli dans le registre (carte bancaire en ligne).

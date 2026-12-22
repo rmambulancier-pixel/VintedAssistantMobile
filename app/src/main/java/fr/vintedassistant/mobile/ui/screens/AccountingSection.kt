@@ -49,7 +49,7 @@ fun AccountingSection(onMessage: (String) -> Unit) {
             },
         ) { Text("Recettes et achats $year") }
     }
-    Text("Marge par bijou, par référence et au global. Aucun nom d'acheteur.", style = MaterialTheme.typography.bodySmall)
+    Text("Marge par bijou, par référence et par canal, écarts d'achat et prix cible. Lecture seule, aucun nom d'acheteur.", style = MaterialTheme.typography.bodySmall)
     OutlinedButton(
         enabled = !busy,
         modifier = Modifier.fillMaxWidth(),
@@ -83,14 +83,15 @@ private suspend fun exportBooks(context: Context, year: Int): File = withContext
 private suspend fun exportMarginAudit(context: Context): File = withContext(Dispatchers.IO) {
     val c = context.container()
     val params = MarginAudit.prudent(c.settingsStore.current().netMargin)
+    val ebay = c.ebay.vault.let { MarginAudit.EbayRules(it.freeShippingCents, it.bestOffer, it.bestOfferPct) }
     val report = MarginAudit.build(
         c.articleRepository.articles.first(), c.articleRepository.sales.first(), c.articleRepository.platformListings.first(),
-        c.purchaseRepository.orders.first(), c.supplies.items.first(), params, System.currentTimeMillis(),
+        c.purchaseRepository.orders.first(), c.supplies.items.first(), params, System.currentTimeMillis(), ebay,
     )
     zipExport(
         context, "etal-audit-marge.zip",
         listOf(
-            "audit-marge.md" to MarginAudit.summary(report, params),
+            "audit-marge.md" to MarginAudit.summary(report, params, ebay),
             "exemplaires.csv" to MarginAudit.piecesCsv(report),
             "references.csv" to MarginAudit.referencesCsv(report),
         ),
