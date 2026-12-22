@@ -143,7 +143,7 @@ fun IncidentJournalDialog(onDismiss: () -> Unit) {
                     }
                 }
                 if (r.byField.isNotEmpty()) {
-                    item { FieldCard(r.byField) }
+                    item { FieldCard(r.byField, r.fieldFills) }
                 }
                 item {
                     Text(
@@ -197,10 +197,12 @@ private fun Stat(value: String, label: String, modifier: Modifier, color: Color?
 
 /** Réussite de chaque champ, du plus fragile au plus sûr. */
 @Composable
-private fun FieldCard(byField: Map<String, Pair<Int, Int>>) {
+private fun FieldCard(byField: Map<String, Pair<Int, Int>>, fills: Int) {
     Card(shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Réussite par champ", style = MaterialTheme.typography.titleMedium)
+            Text("${fr.vintedassistant.mobile.domain.IncidentLog.FIELD_DAYS} derniers jours, $fills remplissage(s)",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             byField.entries.sortedBy { (_, v) -> v.first.toDouble() / v.second }.forEach { (name, v) ->
                 val rate = v.first.toFloat() / v.second
                 val c = when { rate >= 0.95f -> GREEN; rate >= 0.8f -> AMBER; else -> ROSE }

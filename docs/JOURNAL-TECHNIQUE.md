@@ -1570,3 +1570,164 @@ Aucune migration, aucune donnée modifiée. Tests : 363 unitaires (`DepopSiteTes
 - Constaté (captures et diagnostic MesHeures de 18 h 25) : MesHeures publiait la journée terminée à 18 h 30, le widget montrait encore « En service depuis 9h30 » et des totaux estimés vers 18 h 00. Cause : Étal ne relisait les lignes des autres applications qu'à ses propres changements ou toutes les 30 minutes.
 - Étal relit maintenant à chaque déverrouillage et allumage de l'écran (récepteur enregistré dans l'application, actif tant qu'Étal tourne) et dès qu'une application source envoie `fr.vintedassistant.mobile.action.CENTRE_REFRESH` (récepteur ouvert : la seule action est une relecture). Relectures espacées d'au moins 5 s.
 - Reste à faire côté MesHeures, MoneyPilot et Coffre : envoyer cette diffusion à chaque changement de leur ligne (contrat dans docs/centre-commandement.md).
+
+## 1.73.1 (18 déc 2026) · Centre de commandement : Coffre ne disparaît plus sur une lecture ratée, présentation resserrée à 5 × 3
+
+- Constaté (captures de 19 h 03 et 19 h 04) : la ligne Coffre « Délai dans 4 jours · J-4 » a disparu une minute plus tard (« 3 applis »). La règle masquait Coffre aussi quand la lecture échouait. Désormais, une lecture ratée reprend la dernière ligne lue avec succès le même jour ; une ligne vide publiée par Coffre (« rien à signaler ») la remplace toujours. La raison de l'échec (fournisseur introuvable, signature, accès refusé, réponse vide, document illisible…) et son heure sont visibles dans Réglages › Diagnostic › Centre de commandement. Cause exacte non établie d'ici : à lire dans le diagnostic au prochain échec.
+- Constaté aussi : à 5 × 3, la ligne Coffre était coupée en bas quand le titre MesHeures passe sur deux lignes. À cette taille, le widget prend une présentation resserrée sans les noms des applications (l'icône suffit) ; à partir d'environ 330 dp de haut (5 × 4), les noms reviennent. Vérifié en capture à 314 dp.
+
+## 1.74.0 (18 déc 2026) · Centre de commandement sorti d'Étal
+
+- Décision de Mickaël : le centre de commandement devient une application dédiée, Centre (`fr.centre.app`), suivie dans une autre discussion. Raisons : chaque retouche du widget imposait de réinstaller Étal ; Étal portait du code sans rapport avec la revente ; plusieurs sessions modifiaient le même widget.
+- Retiré : widget « Centre de commandement » et sa mise en page, lecture des lignes de MesHeures, MoneyPilot et Coffre, cache des lectures, diffusion entrante `CENTRE_REFRESH`, relecture au déverrouillage, carrés et pastilles propres au centre, section de diagnostic correspondante, tests et captures du centre.
+- Gardé ou ajouté pour parler avec Centre : `CentreProvider` publie la ligne d'Étal (contrat version 1, avec le bénéfice net du mois), lisible par le seul paquet `fr.centre.app` (certificat à renseigner dès que Centre a sa clé) ; diffusion `fr.centre.app.action.REFRESH` à chaque changement des données d'Étal ; dernière lecture par Centre visible dans Réglages › Diagnostic.
+- `domain/CommandCenter.kt` devient `domain/EtalLine.kt` (ligne Étal, « À suivre », compact, bénéfice, document publié). Widgets « Étal » et « Étal · À suivre » inchangés.
+- Effet sur le téléphone : à l'installation, le widget « Centre de commandement » posé sur l'écran d'accueil disparaît. Installer cette version quand Centre est prêt.
+- Tests : 395, 0 échec.
+
+## 1.74.1 (18 déc 2026) · Ligne d'Étal réservée à Centre signé par sa clé
+
+- Empreinte du certificat de Centre communiquée par Mickaël : `C67076FD165E1AE765CA0247A96CB2677C80CC564584C7105E153B48F1CADF49`, renseignée dans `CentreExchange.CENTRE_CERT_SHA256`. La ligne d'Étal n'est plus lisible que par `fr.centre.app` signé par cette clé (vérification `hasSigningCertificate`, SHA-256) ; tout autre appelant est refusé et noté au diagnostic.
+- À installer seulement après validation du widget de Centre : cette version retire l'ancien widget d'Étal (comme 1.74.0).
+## 1.75.0 (20 déc 2026) · Fonds et virements branchés, écran Ventes compact (Coffre#33, parties 2 et 3)
+
+Base : branche `claude/coffre-33-fonds-virements` (moteur, partie 1) plus la 1.73.1. Compilé, testé et signé en local, sans GitHub Actions.
+
+- Migration 20 → 21 additive (AutoMigration) : ventes `transfer_requested_at` (nullable) et `funds_sources` (défaut vide), table `funds_decisions` (journal des appariements, ajout seul). Copie de la base avant migration par `PreMigrationBackup` (3 copies gardées). Test : aucune table ni colonne retirée ou changée entre 20.json et 21.json.
+- Rapprochement à chaque lecture MoneyPilot (`FundsSync`) : écran Ventes, accueil, carte MoneyPilot. Appariements sûrs inscrits au journal (AUTO) et ventes passées « Reçue » à la date du virement ; une saisie manuelle n'est jamais écrasée.
+- Historique : un virement déjà marqué reçu à la main sur une seule vente du même net, à 3 jours près, est relié sans exception (sinon chaque ancien virement serait revenu « Aucune vente correspondante »).
+- Notifications Vinted et eBay : « fonds disponibles / porte-monnaie » → fonds libérés, « virement en cours » → transfert demandé, seulement si la vente est identifiable (pièce reconnue, ou montant unique, ou somme exacte des ventes libérées). Jamais « reçu » par notification. Mots-clés larges : textes réels des plateformes non vérifiés.
+- Notification « N virements à valider », une seule, mise à jour, une fois par exception ; le tap ouvre Ventes, « À valider ».
+- Écran Ventes : lignes compactes (statut, titre sur une ligne, date, plateforme, net), un tap déplie la fiche complète. Filtres Toutes, À expédier, En route, Fonds en attente, Reçues, À valider, Retours, Annulées, Colis perdus, À corriger (« Livrées » seulement depuis Stock). Bandeau des fonds du mois. Exceptions avec Confirmer, propositions alternatives, Laisser en attente ; journal avec Annuler. Proposition FIFO retirée.
+- Dates de virement : champ « Transfert demandé » ajouté ; les dates modifiées à la main sont marquées manuelles.
+- Tests : 428 unitaires, 0 échec (dont FundsSuiteTest, 7 tests). Pas de capture de l'écran Ventes : il exige l'application réelle (conteneur), à vérifier sur le Pixel.
+
+## 1.75.1 (20 déc 2026) · Copies avant migration visibles dans le Diagnostic
+
+- Constaté (capture de Mickaël, 18 h 01) : Réglages › Diagnostic ne montrait aucune copie avant migration. Le livrable 1.75.0 annonçait le contraire à tort : la copie existait dans le dossier privé, aucun écran ne l'affichait.
+- Ajout d'une section « Copies avant migration » : version d'Étal, version de la base sur le téléphone et version attendue, puis chaque copie (version copiée, date, taille).
+- Tests : 429 unitaires, 0 échec (liste des copies testée).
+
+## 1.75.2 (20 déc 2026) · Diagnostic : rapprochement visible, statistiques justes
+
+Constats tirés des exports de Mickaël (20 déc, 18 h 09, 1.75.1).
+- Rapprochement des virements : une erreur était avalée sans trace. Désormais chaque lecture garde son état (heure, virements lus, appariés, ventes mises à jour, à valider, ou l'erreur), affiché dans Réglages › Diagnostic et dans le rapport du suivi des erreurs ; un échec est inscrit au suivi des erreurs.
+- Cadencement : la synchronisation eBay (API officielle) ignore les plages par choix, mais notait « attente hors plage » avant de s'exécuter, d'où un taux d'exécution affiché de 57 %. Elle ne consulte plus que la pause après erreur (`Pacer.backoffOnly`) ; les anciennes attentes hors plage ne comptent plus dans le rapport, qui précise « plages ignorées ».
+- Vinted intégré : réussite par champ sur les 30 derniers jours (le prix cumulé à 57 % venait des échecs d'avant la 1.39 ; 20 sur 20 depuis).
+- Tests : 431 unitaires, 0 échec.
+
+## 1.75.3 (20 déc 2026) · Historique des virements : rapprochement chronologique et validation en lot
+
+- Constaté (capture de Mickaël, 18 h 20) : une longue liste « Aucune vente correspondante » pour des virements Vinted de septembre à novembre, une touche par virement. Cause probable : ces ventes étaient déjà marquées « viré reçu » à la main (souvent à la date du marquage), donc exclues des candidates, et la règle de la 1.75.0 exigeait 3 jours d'écart au plus.
+- Moteur : une vente marquée reçue à la main reste appariable si plateforme et net concordent, le virement entre la vente et 60 jours après ; la plus ancienne d'abord. La date saisie n'est pas modifiée.
+- Historique (virements antérieurs de 30 jours au premier rapprochement, soit avant le 20 nov. 2026 pour ce téléphone) : même montant sur plusieurs ventes, la plus ancienne d'abord (ventes interchangeables) ; regroupement unique apparié ; le reste passe en « Ancien virement, avant le suivi ».
+- Écran : ces anciens virements forment une seule carte avec total, détail repliable et « Valider les N en lot » (aucune vente touchée, journal « Lot de N anciens virements », « Annuler le lot »). Jamais notifiés. Les virements récents ambigus restent des exceptions une par une.
+- Tests : 434 unitaires, 0 échec.
+
+## 1.75.4 (20 déc 2026) · Rapprochement : ordre chronologique pour tous, hors vente, regroupements bornés
+
+Constats tirés de la liste « À valider » de Mickaël (18 h 28) : 9 cas récents, dont 5 réglables par règle.
+- Même montant (virements récents aussi) : le plus ancien des virements en concurrence prend la vente la plus ancienne, par date de livraison puis de vente ; journal « Apparié par ordre chronologique », annulable. Cas réglés : trois virements Vinted à 10,00 € pour cinq ventes ; deux virements à 7,00 € pour une vente (le premier la prend, le second reste à trancher).
+- Virement de moins de 1 € : « Hors vente » d'office (dépôt de vérification bancaire, eBay 0,01 € du 4 déc.).
+- Regroupement de plus de 3 ventes : jamais apparié d'office (exception, ou lot d'historique). Un appariement déjà fait reste au journal, annulable.
+- Écran : propositions avec la date de vente (deux exemplaires d'un même modèle se distinguent) ; dans « Fonds en attente », « À valider » et « Reçues », la ligne affiche le virement attendu, le même montant que les cartes.
+- Tests : 437 unitaires, 0 échec.
+
+## 1.76.0 (20 déc 2026) · Série 1.75 et sortie du centre de commandement réunies
+
+- Constaté : la 1.75.4 (partie de la 1.73.1) installée par-dessus la 1.74.1 a retiré la publication pour Centre ; Centre ne lisait plus la ligne d'Étal.
+- Fusion de `feat/centre-certificat` (1.74.0 et 1.74.1) dans la série 1.75 : `content://fr.vintedassistant.mobile.resume/ligne` (bénéfice net du mois compris), lecture réservée à `fr.centre.app` signé C67076FD…ADF49, diffusion `fr.centre.app.action.REFRESH` à chaque changement des données, ancien widget « Centre de commandement » et ses lectures retirés. Tout le suivi des fonds de la 1.75.4 est gardé (base v21, aucune migration nouvelle).
+- Garde : `CentrePublicationGuardTest` échoue si le fournisseur, l'adresse, la réservation, le certificat, la diffusion ou le bénéfice net disparaissent, ou si l'ancien widget revient. Vérifié en retirant le fournisseur du manifeste : le test échoue.
+- Installable par-dessus la 1.75.4 (versionCode 167, même signature). L'ancien widget posé sur l'écran d'accueil, s'il y est encore, devient « Impossible de charger » : à retirer à la main.
+
+## 1.76.1 (20 déc 2026) · Date de réception : celle du virement quand la saisie est un marquage tardif
+
+- Constaté (capture de Mickaël, 18 h 49) : « Reçu ce mois : 433,03 € (61) » pour des ventes étalées depuis le 16 septembre. Les ventes marquées « viré reçu » à la main portaient la date du marquage (décembre), et une saisie manuelle n'était jamais remplacée, même reliée à son virement.
+- Règle : vente reliée à un virement et date manuelle postérieure à ce virement → la date du virement la remplace (source MoneyPilot) ; la saisie est gardée dans `funds_sources` (`RECEIVED_MANUAL=…`) et revient telle quelle si l'appariement est annulé. Saisie antérieure ou égale au virement, ou vente sans virement : inchangée. Sans migration (colonne existante).
+- Tests : 435 unitaires, 0 échec (remplacement, retour à l'annulation, saisie antérieure intacte, conservation dans la vente).
+
+## 1.76.2 (21 déc 2026) · Réassort par référence
+
+- Constaté (capture de Mickaël, 21 déc.) : commande Nihaojewelry du 4 déc. « Rattachés : 1 / 12 » pour le collier tennis 46 cm, déjà acheté sous le même code NH53575025 dans trois commandes. Cause probable : fiches copiées quand aucun lot n'avait de pièce libre (« Copier quand même », ou commande pas encore marquée reçue), restées sans rattachement ou en trop sur un lot épuisé.
+- `RestockPlan` : pour un même bijou (code fournisseur + variante, toutes commandes), les fiches sans rattachement reconnues par leur titre (identique à celui d'une fiche rattachée à ce seul bijou) et les fiches en trop sur un lot épuisé prennent les pièces libres, lot le plus ancien d'abord, fiche la plus ancienne d'abord. Les autres longueurs (NH53575024, 41 cm) restent à part ; un titre partagé par deux bijoux n'est jamais rattaché.
+- Achats : bouton « Répartir par référence (N fiches) » sur chaque commande reçue concernée, et aperçu proposé juste après « J'ai reçu cette commande ». Aperçu par bijou et par lot (coût avant → après), puis « Rattacher » ; chaque rattachement passe au journal des achats et s'annule (le coût de la vente déjà enregistrée n'est pas rétabli par l'annulation).
+- Une fiche vendue rattachée ainsi prend le coût du lot, sa vente aussi (bénéfice corrigé).
+- Remise en vente d'une fiche sans lot : la copie prend d'office la plus ancienne pièce libre du bijou reconnu, au lieu de rester sans rattachement.
+- Tests : 441 unitaires, 0 échec (6 pour le plan).
+
+## 1.76.3 (21 déc 2026) · Réassort par référence d'après l'état réel
+
+- Constaté sur la sauvegarde du 21 déc. (13 h 31, 1.76.2), non déposée : aucune fiche sans rattachement, aucun lot en trop. « Rattachés : 1 / 12 » est juste : 11 colliers tennis 46 cm et 11 pendentifs croix de la commande du 4 déc. n'ont pas encore de fiche (réserve). Deux anomalies : fiche n° 30 (créée le 7 nov.) et n° 61 (11 nov.) rattachées à la commande du 4 déc., alors que les lots de novembre (347) et d'octobre (311) ont chacun une pièce libre. La fiche n° 82 porte deux ventes, dont une annulée : une seule pièce, rien à corriger.
+- Le bouton de la 1.76.2 restait caché faute de cas : il s'affiche désormais dès qu'un produit de la commande a déjà été acheté ; sans rien à faire, il ouvre un bilan (pièces, commandes, fiches, réserve dont celle de la commande).
+- Plan : une fiche créée avant la commande de son lot va au plus ancien lot antérieur qui a une pièce libre (motif « créée avant cette commande ») ; la pièce libérée redevient disponible. Sur l'état réel : n° 30 → lot de novembre (coût 0,96 € → 0,81 €), n° 61 → lot d'octobre (1,63 € → environ 1,22 €).
+- Tests : 443 unitaires, 0 échec (dont l'état réel du collier tennis reproduit sans données personnelles).
+
+## 1.76.4 (21 déc 2026) · Fiche copiée de l'annonce connue, exemplaire suivant après une vente
+
+- Constaté (capture de Mickaël, 13 h 48) : « Créer la fiche » sur une pièce du collier tennis a fait un brouillon tiré de la fiche fournisseur (fiche n° 113, titre Nihaojewelry, 0,00 €) au lieu de reprendre l'annonce existante.
+- « Créer la fiche » (Stock, Achats, pièce retrouvée) : copie de la dernière fiche du même bijou qui a un texte et un prix (titre, description, prix, détails, photos), rattachée à la pièce. Fiche fournisseur seulement pour un bijou jamais mis en vente.
+- Exemplaire suivant : à chaque vente nouvelle (comptée) d'un bijou qui a une pièce en réserve, et sans brouillon déjà prêt, Étal copie la fiche vendue sur la plus ancienne pièce libre. Vinted, Opla, Leboncoin, Depop : annonce à publier sur chaque plateforme où la pièce vendue était, sauf si un autre exemplaire y est déjà (une annonce = un exemplaire). eBay : pièce ajoutée d'office à l'annonce à quantité du bijou (API officielle), sauf si la pièce vendue y est encore comptée (synchronisation pas encore passée). Notification qui ouvre la fiche ; dernière relance dans Réglages › Diagnostic. Ventes antérieures à l'installation ignorées.
+- Choix faits par Claude à la demande de Mickaël (« Tu choisis le mieux ») : eBay sans confirmation ; préparation pour toutes les plateformes où la pièce vendue était en ligne.
+- Tests : 449 unitaires, 0 échec.
+
+## 1.76.5 (21 déc 2026) · Mise en vente d'une commande en une fois
+
+- Demande de Mickaël : ne plus créer les fiches une par une ; automatiser tout ce qui peut l'être.
+- « Mettre en vente la commande » (commande reçue) et lancement automatique à « J'ai reçu cette commande » : réassort par référence appliqué d'office (annulable au journal), puis pour chaque bijou qui a des pièces libres :
+  une seule fiche prête (copie de l'annonce connue, sinon fiche express d'après le fournisseur) s'il n'y a ni brouillon complet ni exemplaire en ligne sur Vinted, Opla, Leboncoin ou Depop, à publier sur les plateformes de la dernière annonce du bijou ; toutes les autres pièces libres ajoutées à l'annonce eBay du bijou si elle est en ligne ; sinon réserve, relancée une à une après chaque vente. Compte rendu par bijou à la fin (annonce eBay épuisée signalée, brouillon fournisseur incomplet signalé).
+- Exemplaire suivant : une pièce déjà sur eBay seulement sert d'exemplaire suivant pour Vinted, Opla, Leboncoin et Depop quand la réserve est vide ; un brouillon sans texte ni prix ne bloque plus la relance.
+- Vérifié sur la sauvegarde du 21 déc. (non déposée) : collier tennis 46 cm, toutes les fiches vendues, annonce eBay ETAL-94 sans pièce en ligne ; plan attendu : une fiche prête (Vinted, Leboncoin), eBay à relancer, 10 en réserve.
+- Tests : 453 unitaires, 0 échec.
+
+## 1.76.6 (21 déc 2026) · Une fiche par pièce, toute la commande en une fois
+
+- Demande de Mickaël (capture de 14 h 25) : les fiches d'un bijou connu doivent s'ajouter seules ; un bijou nouveau, une fois sa fiche faite, doit pouvoir passer toute la commande en une fois ; jamais de rattachement bijou par bijou.
+- « Mettre en vente la commande (N pièces sans fiche) », lancé aussi à la réception : bijou connu (une fiche du même bijou a un texte et un prix) → une fiche par pièce libre, copie de l'annonce, rattachée ; brouillons fournisseur incomplets du même bijou remplis depuis l'annonce (texte, prix, détails, photos) ; bijou nouveau → une fiche express, puis toutes ses autres pièces dès qu'elle a texte et prix (nouvel appui sur le bouton).
+- Annonces : la première fiche est à publier sur Vinted, Opla, Leboncoin, Depop (plateformes de la dernière annonce du bijou, sauf si un exemplaire y est déjà en ligne) ; les autres attendent en brouillon. Si l'annonce eBay du bijou est en ligne, toutes les autres fiches y sont ajoutées.
+- Exemplaire suivant : après une vente, le plus ancien brouillon complet du bijou est proposé (pas de nouvelle fiche).
+- Tests : 454 unitaires, 0 échec.
+
+## 1.77.0 (21 déc 2026) · Une fiche par bijou, réserve sans fiche
+
+Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou, réserve sans fiche ». Défait la fiche par pièce de la 1.76.6.
+- Constat préalable : les lots d'achat existent déjà (ligne de commande : commande, date, coût rendu port et frais compris, quantité, historique par lot) et le bijou est déjà identifié par code fournisseur + variante normalisée ; rien n'est déplacé en base, aucune migration.
+- Règle 1 : jamais de second brouillon pour un bijou. « Créer la fiche » ouvre le brouillon existant ; « Mettre en vente la commande » ne prépare qu'une fiche par bijou (sauf pièces ajoutées à une annonce eBay en ligne, qui exigent une fiche par pièce publiée).
+- Fusion idempotente des brouillons en double, au démarrage : par bijou, brouillons jamais publiés, sans annonce ni vente, réduits au plus complet puis au plus ancien ; copie brute de la base avant (filesDir/avant-fusion, 3 gardées) ; lots inchangés, pièces revenues en réserve ; compte rendu dans Réglages › Diagnostic.
+- Coût moyen pondéré du stock restant par bijou, utilisé pour le plancher et la cible de bénéfice des fiches (alertes) ; les ventes gardent le coût de leur lot (FIFO, export compta inchangé).
+- Écran fiche : carte « Ce bijou, toutes commandes » (Achetées, Chez moi, Vendues ou parties, valeur d'achat chez moi, coût moyen pondéré) et historique des lots repliable.
+- Achats : « Rattachés x / y » remplacé par « y pièce(s) : x avec fiche, z en réserve ».
+- Tests : 457 unitaires, 0 échec.
+
+## 1.77.1 (21 déc 2026) · Depop intégré : remplissage complet
+
+- Source : relevé du formulaire de vente Depop fait par Nuage le 21 déc. 2026, affichage mobile (libellés et options mot pour mot) ; sélecteurs techniques non relevés. Constat de Mickaël : « Remplir » ne posait que photos, description et prix ; le diagnostic ne gardait aucune trace des tentatives.
+- `DepopForm` : WOMEN ou MEN (fiche « homme ») puis Jewelry ; Brand « Other » ; Condition d'après l'état Vinted (neuf → Brand new, très bon → Like new, bon → Used - Good, satisfaisant → Used - Fair) ; Type d'après le titre (bracelet, collier ou pendentif, bague, boucles d'oreilles, broche, piercing) ; deux couleurs au plus d'après la couleur et le titre ; trois styles au plus d'après les mots de la fiche ; Occasion « Everyday » ; Age « Modern » ; SKU = code fournisseur du bijou ; prix de la fiche ; prix d'envoi fixé une fois dans l'aide de Depop intégré (vide : non rempli).
+- Script : listes ouvertes, libellé saisi, option exacte cliquée (catégorie choisie dans le groupe WOMEN ou MEN), champ déjà rempli gardé, résultat par champ ; jamais « Post » ni « Save as a draft ». Chaque champ est noté au journal du diagnostic.
+- Non vérifié : fonctionnement réel des listes de Depop (pas de compte ici) ; le compte rendu dit champ par champ ce qui a échoué.
+- Tests : 461 unitaires, 0 échec ; script vérifié par `node --check`.
+
+## 1.77.2 (21 déc 2026) · Stock : une fiche par bijou à l'écran (option A)
+
+- Constaté (capture de Mickaël, 18 h 37) : collier tennis affiché en 12 « Pièce », toutes « Pas de photo », 11 en ligne sur eBay seulement. Ce sont les fiches techniques des pièces ajoutées à l'annonce eBay (le code eBay compte la quantité en fiches) ; la fusion de la 1.77.0 ne touche que les brouillons jamais publiés.
+- Choix de Mickaël : A (affichage seulement), la refonte de la quantité eBay (B) reste à décider.
+- Carte du bijou : photo prise sur la fiche qui en a ; « Fiche du bijou » pour les fiches réelles ; les fiches en ligne sur eBay seulement regroupées en une ligne « N pièces sur l'annonce eBay » (coût, détail repliable avec numéro et menu). Rien ne change dans les données ni dans eBay.
+- Depop intégré : bouton « Remplir » toujours visible ; bêta coupée, il ouvre l'aide.
+- Tests : 461 unitaires, 0 échec ; affichage non capturé (données réelles nécessaires).
+
+## 1.80.0 (22 décembre 2026)
+
+- CI : `workflow_dispatch` seul, émulateur sur demande (`emulateur`).
+- PR 30 fermée sans fusion (partie de la 1.73.0) ; son idée de sauvegarde avant validation est reprise (`filesDir/avant-validation`, 3 gardées, échec = rien n'est appliqué).
+- `AccountingBook` : recettes à la date de libération ou de réception des fonds (la première), achats par commande et fourniture. Règle de date à confirmer. Mode de paiement des achats non saisi.
+- Accueil : « À faire » avant le bilan du mois, ligne « Virements à valider ».
+- Non vérifié : affichage sur le Pixel, restauration.
+- `BackupRestoreTest` (Robolectric) : sauvegarde, perte, restauration à l'identique ; fichier étranger refusé sans rien toucher.
+
+## 1.80.1 (22 décembre 2026)
+
+- Registre des achats : mode de paiement rempli (constante `PURCHASE_PAYMENT`).
+
+## 1.80.2 (22 décembre 2026)
+
+- Pseudo acheteur Vinted rempli depuis la notification « colis en cours d'acheminement » (pseudo en titre + nom de l'article), seulement sans ambiguïté, sans écraser une saisie.
+- L'export Vinted ne donne pas l'acheteur : les ventes antérieures aux notifications restent vides.

@@ -458,6 +458,7 @@ private fun RepublishPage(settings: AppSettings, onUpdate: ((AppSettings) -> App
 private fun DataPage(onMessage: (String) -> Unit) {
     val context = LocalContext.current
     BackupSection(onMessage)
+    AccountingSection(onMessage)
     SectionTitle("Export")
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
@@ -507,6 +508,48 @@ private fun DiagnosticPage() {
     var pacingOpen by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { pacingOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Cadencement des tâches automatiques") }
     if (pacingOpen) SchedulerDialog(onDismiss = { pacingOpen = false })
+    SectionTitle("Centre")
+    val centre = fr.vintedassistant.mobile.exchange.CentreExchange.lastRead(context)
+    Text(
+        if (centre.isBlank()) "Ligne d'Étal publiée pour l'application Centre ; pas encore lue."
+        else "Ligne d'Étal publiée pour l'application Centre ; dernière lecture : $centre.",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    SectionTitle("Rapprochement des virements")
+    val fundsStatus = remember { fr.vintedassistant.mobile.data.FundsSync.lastStatus(context) }
+    val fundsStamp = remember { java.text.SimpleDateFormat("d MMM 'à' HH'h'mm", java.util.Locale.FRANCE) }
+    Text(
+        fundsStatus?.line { fundsStamp.format(java.util.Date(it)) } ?: "Pas encore de rapprochement : il se lance à l'ouverture de l'accueil ou de Ventes.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (fundsStatus?.ok == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+    )
+    SectionTitle("Exemplaire suivant")
+    Text(fr.vintedassistant.mobile.data.NextPieceRunner.lastLog(context).ifBlank {
+        "Aucune relance depuis la 1.76.4 : la prochaine vente d'un bijou qui a une pièce en réserve préparera l'exemplaire suivant."
+    }, style = MaterialTheme.typography.bodyMedium)
+    SectionTitle("Fusion des brouillons en double")
+    Text(fr.vintedassistant.mobile.data.DraftMergeRunner.lastLog(context).ifBlank {
+        "Aucune fusion : chaque bijou a au plus un brouillon. Vérifié à chaque démarrage."
+    }, style = MaterialTheme.typography.bodyMedium)
+    SectionTitle("Copies avant migration")
+    val dbFile = context.getDatabasePath(fr.vintedassistant.mobile.data.local.VintedBoostDatabase.FILE_NAME)
+    val dbVersion = remember { fr.vintedassistant.mobile.data.local.PreMigrationBackup.schemaVersion(dbFile) }
+    val copies = remember {
+        fr.vintedassistant.mobile.data.local.PreMigrationBackup.list(java.io.File(context.filesDir, fr.vintedassistant.mobile.data.local.PreMigrationBackup.DIR))
+    }
+    val stamp = remember { java.text.SimpleDateFormat("d MMM yyyy 'à' HH'h'mm", java.util.Locale.FRANCE) }
+    Text(
+        "Étal ${appVersion(context)} • base en version ${dbVersion ?: "?"} (attendue ${fr.vintedassistant.mobile.data.local.VintedBoostDatabase.VERSION})",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Text(
+        if (copies.isEmpty()) "Aucune copie : aucune migration n'a eu lieu depuis la 1.75, ou la copie a échoué."
+        else copies.joinToString("\n") { c ->
+            "Base v${c.version} copiée le ${stamp.format(java.util.Date(c.at))} • ${"%.1f".format(java.util.Locale.FRANCE, c.bytes / 1_048_576.0)} Mo"
+        },
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Hint("Copie brute faite juste avant chaque migration, dans le dossier privé d'Étal ; les 3 plus récentes sont gardées.")
     Hint("Depop intégré a son propre « Diagnostic » dans sa barre du haut.")
 }
 

@@ -56,6 +56,15 @@ class IncidentLogTest {
         assertFalse(f.containsKey("Pour qui"))
     }
 
+    @Test fun `reussite par champ sur trente jours seulement`() {
+        val bad = """{"priceOk":false}"""; val good = """{"priceOk":true}"""
+        val entries = (1..5).map { fill(now - 40 * day + it, ok = false, data = bad) } + (1..3).map { fill(now - 2 * day + it, ok = true, data = good) }
+        val r = IncidentLog.readiness(entries, now)
+        assertEquals(3 to 3, r.byField["Prix"])
+        assertEquals(3, r.fieldFills)
+        assertEquals(8, r.fills)
+    }
+
     @Test fun `aller-retour JSON`() {
         val e = Entry(now, Kind.REPORT, false, "1.6.0", "/items/new", "Un bouton ne répond pas", """{"a":1}""", "Supprimer muet")
         val back = Entry.fromJson(e.toJson())!!

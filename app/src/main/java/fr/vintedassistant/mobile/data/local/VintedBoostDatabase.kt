@@ -39,7 +39,7 @@ import androidx.room.RoomDatabase
         ArticleEntity::class, PhotoEntity::class, SaleEntity::class, ListingEventEntity::class,
         VintedNotificationEntity::class, PurchaseOrderEntity::class, PurchaseItemEntity::class,
         WishEntity::class, SupplyEntity::class, PlatformListingEntity::class, SchedulerStateEntity::class,
-        ModelEntity::class, StockActionEntity::class,
+        ModelEntity::class, StockActionEntity::class, FundsDecisionEntity::class,
     ],
     version = VintedBoostDatabase.VERSION,
     exportSchema = true,
@@ -73,6 +73,9 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 18, to = 19),
         // 20 : colonnes suivi des virements sur les ventes (ajouts nullables seulement).
         AutoMigration(from = 19, to = 20),
+        // 21 : suivi des fonds (Coffre#33) : demande de transfert, sources des dates, journal des décisions
+        // (ajouts seulement : colonne nullable, colonne avec défaut, nouvelle table). Copie de la base avant migration.
+        AutoMigration(from = 20, to = 21),
     ],
 )
 abstract class VintedBoostDatabase : RoomDatabase() {
@@ -88,10 +91,11 @@ abstract class VintedBoostDatabase : RoomDatabase() {
     abstract fun schedulerStateDao(): SchedulerStateDao
     abstract fun modelDao(): ModelDao
     abstract fun stockActionDao(): StockActionDao
+    abstract fun fundsDecisionDao(): FundsDecisionDao
 
     companion object {
         const val FILE_NAME = "vinted_boost.db"
-        const val VERSION = 20
+        const val VERSION = 21
 
         fun create(context: Context, name: String? = FILE_NAME): VintedBoostDatabase {
             val builder = if (name == null) {

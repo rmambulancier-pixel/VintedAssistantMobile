@@ -90,8 +90,10 @@ data class HomeTodo(
     val checks: Int = 0,
     /** Écarts relevés par MoneyPilot (achats payés absents d'Étal, montants différents, échange coupé). */
     val bank: Int = 0,
+    /** Virements reçus à rattacher à leurs ventes. */
+    val funds: Int = 0,
 ) {
-    val empty: Boolean get() = toShip + toList + removals + stale + checks + bank == 0
+    val empty: Boolean get() = toShip + toList + removals + stale + checks + bank + funds == 0
 }
 
 private enum class HomeDialog { REMOVALS, STALE, CHECKS, BANK }
@@ -111,6 +113,8 @@ fun DashboardScreen(
     findings: List<DataAudit.Finding> = emptyList(),
     sales: List<Sale> = emptyList(),
     onOpenSales: () -> Unit = {},
+    /** Ouvre Ventes sur « À valider ». */
+    onOpenFunds: () -> Unit = {},
     onOpenRepublish: () -> Unit = {},
     restock: List<Restock.Advice> = emptyList(),
     onOpenPurchases: () -> Unit = {},
@@ -161,7 +165,6 @@ fun DashboardScreen(
             return@LazyColumn
         }
         item { fr.vintedassistant.mobile.ui.GreetingHeader(now, toShip = t.toShip) }
-        item { HeroCard(stats, monthlyGoalEuros, sales, now) }
         item {
             TodoCard(
                 t,
@@ -171,8 +174,10 @@ fun DashboardScreen(
                 onStale = { dialog = HomeDialog.STALE },
                 onChecks = { if (actionable.isNotEmpty()) dialog = HomeDialog.CHECKS else onOpenStock() },
                 onBank = { dialog = HomeDialog.BANK },
+                onFunds = onOpenFunds,
             )
         }
+        item { HeroCard(stats, monthlyGoalEuros, sales, now) }
         item {
             val daily = remember(sales, now / 3_600_000) { Charts.daily(sales, 30, now) }
             val monthly = remember(sales, contributionRateBp, now / 3_600_000) { Charts.monthly(sales, contributionRateBp, 6, now) }
@@ -233,10 +238,13 @@ private fun rememberHomeTodo(
     val orders by remember { c.purchaseRepository.orders }.collectAsState(initial = emptyList())
     val supplies by remember { c.supplies.items }.collectAsState(initial = emptyList())
     var bank by remember { mutableIntStateOf(0) }
+    var funds by remember { mutableIntStateOf(0) }
     LaunchedEffect(sales.size, orders.size, supplies.size, refresh) {
         bank = withContext(Dispatchers.IO) {
             runCatching {
-                val l = MoneyPilotExchange.read(context)
+                val state = fr.vintedassistant.mobile.data.FundsSync.readAndReconcile(context)
+                funds = state.reviews.count { it.issue != fr.vintedassistant.mobile.domain.FundsTracking.Issue.LEFT_PENDING }
+                val l = state.lecture
                 when {
                     l.etat == "absent" -> 0
                     l.banque == null -> 1
@@ -256,6 +264,7 @@ private fun rememberHomeTodo(
         stale = stale + stagnantVinted,
         checks = findings.sumOf { it.lines.size } + issues,
         bank = bank,
+        funds = funds,
     )
 }
 
@@ -269,6 +278,7 @@ private fun TodoCard(
     onStale: () -> Unit,
     onChecks: () -> Unit,
     onBank: () -> Unit,
+    onFunds: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
@@ -299,6 +309,7 @@ private fun TodoCard(
                     },
                     if (t.late > 0 || t.urgent > 0) scheme.error else scheme.secondary, onShip,
                 ).takeIf { t.toShip > 0 },
+                Item(t.funds, "Virements à valider", "reçus, à rattacher à leurs ventes", scheme.primary, onFunds).takeIf { t.funds > 0 },
                 Item(t.removals, "À retirer ailleurs", "vendues, encore en ligne sur une autre plateforme", scheme.error, onRemovals).takeIf { t.removals > 0 },
                 Item(t.toList, "À mettre en vente", "reçues ou en brouillon, pas encore en ligne", scheme.primary, onList).takeIf { t.toList > 0 },
                 Item(t.stale, "Annonces qui stagnent", "en ligne depuis longtemps sans vendre", scheme.tertiary, onStale).takeIf { t.stale > 0 },

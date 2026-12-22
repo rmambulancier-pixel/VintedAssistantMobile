@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import android.net.Uri
 import fr.vintedassistant.mobile.domain.Finance
+import fr.vintedassistant.mobile.domain.FundsTracking as FT
 import fr.vintedassistant.mobile.domain.Money
 import fr.vintedassistant.mobile.domain.Sale
 import fr.vintedassistant.mobile.domain.ShippingStatus
@@ -53,9 +54,13 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Filtres de l'écran Ventes, un par état du colis, plus ce qui est à corriger. */
+/**
+ * Filtres de l'écran Ventes (Coffre#33) : un par statut principal de la vente, puis retours, annulées, colis perdus et
+ * ventes à corriger. « Livrées » ne s'affiche que demandé depuis Stock (« Terminées »).
+ */
 enum class SalesFilter(val label: String) {
-    ALL("Toutes"), TO_SHIP("À expédier"), SHIPPED("En route"), DELIVERED("Livrées"), PAYOUTS("Virements"), RETURNS("Retours"), CANCELLED("Annulées"), LOST("Colis perdus"), FIX("À corriger"),
+    ALL("Toutes"), TO_SHIP("À expédier"), SHIPPED("En route"), FUNDS("Fonds en attente"), RECEIVED("Reçues"), REVIEW("À valider"),
+    DELIVERED("Livrées"), RETURNS("Retours"), CANCELLED("Annulées"), LOST("Colis perdus"), FIX("À corriger"),
 }
 
 @Composable
@@ -111,6 +116,14 @@ fun SalesScreen(
     androidx.compose.runtime.LaunchedEffect(requestedFilter) {
         if (requestedFilter != null) { filter = requestedFilter; onFilterConsumed() }
     }
+    // Rapprochement des virements à chaque arrivée sur l'écran et à chaque changement des ventes (Coffre#33).
+    var funds by remember { mutableStateOf<fr.vintedassistant.mobile.data.FundsSync.State?>(null) }
+    androidx.compose.runtime.LaunchedEffect(sales?.size, sales?.hashCode()) {
+        if (sales != null) runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { fr.vintedassistant.mobile.data.FundsSync.readAndReconcile(context) }
+        }.onSuccess { funds = it }
+    }
+    var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
     var labelForSale by rememberSaveable { mutableStateOf<Long?>(null) }
     val pickLabel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val saleId = labelForSale
@@ -118,6 +131,7 @@ fun SalesScreen(
         labelForSale = null
     }
     val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE) }
+    val shortDate = remember { java.text.SimpleDateFormat("d MMM", Locale.FRANCE) }
 
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         message?.let { msg -> item { Column(Modifier.padding(top = 8.dp)) { fr.vintedassistant.mobile.ui.MessageCard(msg, onDismissMessage) } } }
@@ -128,14 +142,19 @@ fun SalesScreen(
         val now = System.currentTimeMillis()
         val dupOf = duplicates.flatMap { i -> listOfNotNull(i.otherId, i.pairId).map { it to i } }.toMap()
         val orphans = sales.filter { it.counted && it.articleId == null }
+        val inReview = funds?.reviews.orEmpty().filter { it.issue != FT.Issue.LEFT_PENDING && it.issue != FT.Issue.HISTORY }
+            .flatMap { it.proposal + it.alternatives.flatten() }.toSet()
+        val status = sales.associate { it.id to FT.mainStatus(FT.fromSale(it), it.id in inReview) }
         val lists = mapOf(
             SalesFilter.ALL to sales,
             SalesFilter.TO_SHIP to sales.filter { it.shippingStatus == ShippingStatus.TO_SHIP }
                 .sortedBy { ShippingDeadline.due(it, now)?.lastDay?.toEpochDay() ?: Long.MAX_VALUE },
-            SalesFilter.SHIPPED to sales.filter { it.shippingStatus == ShippingStatus.SHIPPED },
+            SalesFilter.SHIPPED to sales.filter { status[it.id] == FT.MainStatus.ON_THE_WAY },
+            // Fonds en attente : livrées, argent pas encore arrivé ; plus anciennes d'abord.
+            SalesFilter.FUNDS to sales.filter { status[it.id] == FT.MainStatus.FUNDS_PENDING }.sortedBy { it.soldAt },
+            SalesFilter.RECEIVED to sales.filter { status[it.id] == FT.MainStatus.RECEIVED },
+            SalesFilter.REVIEW to sales.filter { status[it.id] == FT.MainStatus.REVIEW },
             SalesFilter.DELIVERED to sales.filter { it.shippingStatus == ShippingStatus.DELIVERED },
-            // Virements : ventes de plateforme non virées, plus anciennes d'abord (en-tête de totaux au-dessus).
-            SalesFilter.PAYOUTS to fr.vintedassistant.mobile.domain.Payouts.pending(sales),
             SalesFilter.RETURNS to sales.filter { it.inReturn },
             SalesFilter.CANCELLED to sales.filter { it.shippingStatus == ShippingStatus.CANCELLED },
             SalesFilter.LOST to sales.filter { it.shippingStatus == ShippingStatus.LOST },
@@ -145,7 +164,10 @@ fun SalesScreen(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                 SalesFilter.entries.forEach { f ->
                     val n = lists[f].orEmpty().size
-                    if (n > 0 || f == SalesFilter.ALL || f == SalesFilter.TO_SHIP || f == filter) item {
+                    val visible = if (f == SalesFilter.DELIVERED) f == filter
+                        else n > 0 || f == SalesFilter.ALL || f == SalesFilter.TO_SHIP || f == filter ||
+                            (f == SalesFilter.REVIEW && inReviewCount(funds) > 0)
+                    if (visible) item {
                         FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text("${f.label} ($n)") })
                     }
                 }
@@ -177,14 +199,18 @@ fun SalesScreen(
                 "à réception constatée, « Corriger » puis « Retour reçu » l'annule, la rembourse et remet la pièce en stock."
             SalesFilter.CANCELLED -> "Ventes annulées ou articles retournés : elles ne comptent pas, leur pièce est revenue en stock."
             SalesFilter.LOST -> "Colis perdus : la pièce ne revient pas ; chaque vente compte pour ce que tu as touché."
-            SalesFilter.PAYOUTS -> "Ventes dont l'argent n'est pas encore marqué viré sur ton compte. " +
-                "Marque « Fonds libérés » puis « Viré reçu » au fil de l'eau, ou corrige les dates avec « Dates »."
+            SalesFilter.FUNDS -> "Ventes livrées dont l'argent n'est pas encore arrivé sur ton compte. Les virements lus par " +
+                "MoneyPilot les passent « Reçue » d'office quand l'appariement est sûr ; sinon ils attendent dans « À valider »."
+            SalesFilter.REVIEW -> "Virements qu'Étal n'a pas appariés sans doute. Rien n'est marqué reçu sans ta décision."
             SalesFilter.FIX -> "Ventes sans fiche (coût inconnu) et ventes qui ressemblent à une même vente enregistrée deux fois."
             else -> null
         }
         if (filter == SalesFilter.ALL && sales.any { it.counted }) item { NetMarginPeriodCard(sales, netParams, now) }
         hint?.let { item { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
-        if (filter == SalesFilter.PAYOUTS) item { PayoutsHeader(sales) }
+        if (filter in setOf(SalesFilter.ALL, SalesFilter.FUNDS, SalesFilter.RECEIVED) && sales.any { it.counted }) item {
+            FundsBanner(funds, sales, onReview = { filter = SalesFilter.REVIEW })
+        }
+        if (filter == SalesFilter.REVIEW) item { FundsReviewSection(funds, sales, onState = { funds = it }) }
         val shown = lists[filter].orEmpty()
         if (shown.isEmpty()) {
             item {
@@ -194,14 +220,26 @@ fun SalesScreen(
                 ) else fr.vintedassistant.mobile.ui.EmptyState(fr.vintedassistant.mobile.R.drawable.illu_parcel, "Rien ici",
                     when (filter) {
                         SalesFilter.TO_SHIP -> "Tous les colis sont partis."
-                        SalesFilter.PAYOUTS -> "Tout est marqué viré reçu. Rien en attente."
+                        SalesFilter.FUNDS -> "Aucun fonds en attente."
+                        SalesFilter.REVIEW -> "Aucune vente en attente de décision."
                         else -> "Aucune vente dans cette liste."
                     })
             }
         }
         items(shown, key = { it.id }) { sale ->
             val article = sale.articleId?.let(byArticle::get)
-            SaleCard(
+            CompactSaleRow(
+                sale = sale,
+                status = status[sale.id] ?: FT.MainStatus.TO_SHIP,
+                date = if (sale.dateKnown) shortDate.format(Date(sale.soldAt)) else "date ?",
+                // Fonds et À valider : le virement attendu, le même montant que sur les cartes de virement.
+                netCents = if (filter == SalesFilter.FUNDS || filter == SalesFilter.REVIEW || filter == SalesFilter.RECEIVED)
+                    fr.vintedassistant.mobile.domain.Payouts.netExpectedCents(sale) else Finance.netCents(sale, contributionRateBp),
+                flagged = sale in orphans || sale.id in dupOf,
+                open = expanded == sale.id,
+                onClick = { expanded = if (expanded == sale.id) null else sale.id },
+            )
+            if (expanded == sale.id) SaleCard(
                 sale = sale,
                 netCents = Finance.netCents(sale, contributionRateBp),
                 netMargin = if (sale.counted) fr.vintedassistant.mobile.domain.NetMargin.ofSale(sale, netParams) else null,
@@ -231,6 +269,48 @@ fun SalesScreen(
             )
         }
         item { Text(" ", Modifier.padding(bottom = 24.dp)) }
+    }
+}
+
+private fun inReviewCount(state: fr.vintedassistant.mobile.data.FundsSync.State?) =
+    state?.reviews.orEmpty().let { r ->
+        r.count { it.issue != FT.Issue.LEFT_PENDING && it.issue != FT.Issue.HISTORY } + if (r.any { it.issue == FT.Issue.HISTORY }) 1 else 0
+    }
+
+/** Ligne compacte (Coffre#33) : statut, titre sur une ligne, date, net. Un tap déplie la fiche vente complète. */
+@Composable
+private fun CompactSaleRow(sale: Sale, status: FT.MainStatus, date: String, netCents: Long, flagged: Boolean, open: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val (bg, fg) = when (status) {
+        FT.MainStatus.TO_SHIP -> scheme.errorContainer to scheme.onErrorContainer
+        FT.MainStatus.REVIEW -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        FT.MainStatus.RECEIVED -> scheme.primaryContainer to scheme.onPrimaryContainer
+        FT.MainStatus.CANCELLED -> scheme.surfaceVariant to scheme.onSurfaceVariant
+        else -> scheme.secondaryContainer to scheme.onSecondaryContainer
+    }
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        color = if (open) scheme.surfaceContainerHigh else scheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            androidx.compose.material3.Surface(color = bg, contentColor = fg, shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)) {
+                Text(status.label, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(sale.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text("$date • ${fr.vintedassistant.mobile.domain.SalePlatform.of(sale.platform).label}" + (if (flagged) " • à corriger" else ""),
+                    style = MaterialTheme.typography.bodySmall, color = if (flagged) scheme.error else scheme.onSurfaceVariant, maxLines = 1)
+            }
+            Text(Money.formatEuros(netCents), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+        }
     }
 }
 

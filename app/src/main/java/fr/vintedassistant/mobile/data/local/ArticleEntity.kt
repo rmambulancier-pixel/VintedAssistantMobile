@@ -115,6 +115,22 @@ data class SaleEntity(
     @ColumnInfo(name = "delivered_at") val deliveredAt: Long? = null,
     @ColumnInfo(name = "funds_released_at") val fundsReleasedAt: Long? = null,
     @ColumnInfo(name = "payout_received_at") val payoutReceivedAt: Long? = null,
+    // --- v21 : suivi des fonds (Coffre#33) : demande de transfert, source de chaque date ---
+    @ColumnInfo(name = "transfer_requested_at") val transferRequestedAt: Long? = null,
+    /** Source de chaque date du suivi des fonds, « ETAPE=SOURCE;… » (FundsTracking.encodeSources), vide pour les ventes d'avant. */
+    @ColumnInfo(name = "funds_sources", defaultValue = "") val fundsSources: String = "",
+)
+
+/** Journal des décisions de rapprochement (v21, Coffre#33) : on n'y fait qu'ajouter. */
+@Entity(tableName = "funds_decisions")
+data class FundsDecisionEntity(
+    @PrimaryKey val seq: Long,
+    val kind: String,
+    @ColumnInfo(name = "transfer_id") val transferId: String,
+    /** Identifiants des ventes, séparés par des virgules. */
+    @ColumnInfo(name = "sale_ids") val saleIds: String,
+    val at: Long,
+    val undoes: Long?,
 )
 
 /**
@@ -259,4 +275,6 @@ fun SaleEntity.toDomain() = Sale(
     deliveredAt = deliveredAt,
     fundsReleasedAt = fundsReleasedAt,
     payoutReceivedAt = payoutReceivedAt,
+    transferRequestedAt = transferRequestedAt,
+    fundsSources = fundsSources,
 )

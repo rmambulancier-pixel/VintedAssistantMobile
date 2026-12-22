@@ -1,6 +1,7 @@
 package fr.vintedassistant.mobile.ui.depop
 
 import android.annotation.SuppressLint
+import kotlinx.coroutines.flow.first
 import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Intent
@@ -248,12 +249,39 @@ fun DepopWebScreen(
                         photos = if (dropped?.toIntOrNull() != null) "$dropped photo(s) déposée(s). " else "Photos non déposées ($dropped) : touche l'ajout de photos. "
                     }
                 }
-                val raw = web.evalJs(DepopPageScripts.fill(DepopSite.description(a), DepopSite.fieldPrice(a)))
-                val res = raw?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
-                fun word(k: String) = when (res?.optString(k)) { "filled" -> "remplie"; "kept" -> "déjà remplie"; else -> "non trouvée" }
-                status = if (res?.optBoolean("notSell") == true) "Pas sur le formulaire de vente : touche « Vendre »."
-                else photos + "Description ${word("description")}, prix ${word("price").replace("remplie", "rempli").replace("trouvée", "trouvé")}. " +
-                    "Choisis catégorie et état, vérifie, puis publie dans Depop."
+                // 1.77.1 : remplissage complet d'après le relevé de Nuage (21 déc. 2026). Jamais « Post » ni brouillon.
+                val prefs = context.getSharedPreferences(DEPOP_PREFS, android.content.Context.MODE_PRIVATE)
+                val shipping = prefs.getLong(K_SHIPPING, -1L).takeIf { it >= 0 }
+                val sku = run {
+                    val c = context.container()
+                    val stock = fr.vintedassistant.mobile.domain.StockLedger.build(c.purchaseRepository.orders.first(), c.articleRepository.articles.first())
+                    stock.productOf(a)?.lots?.firstNotNullOfOrNull { l -> l.sku.takeIf { it.isNotBlank() } } ?: "ETAL-${a.id}"
+                }
+                val v = fr.vintedassistant.mobile.domain.DepopForm.values(a, DepopSite.fieldPrice(a), sku, shipping)
+                val payload = org.json.JSONObject()
+                    .put("description", DepopSite.description(a)).put("group", v.group).put("category", v.category).put("brand", v.brand)
+                    .put("condition", v.condition ?: "").put("type", v.type ?: "").put("colors", org.json.JSONArray(v.colors))
+                    .put("styles", org.json.JSONArray(v.styles)).put("occasions", org.json.JSONArray(v.occasions)).put("age", v.age ?: "")
+                    .put("sku", v.sku).put("price", v.price).put("shipping", v.shippingPrice ?: "")
+                note("remplir", "début : ${v.group} > ${v.category}, ${v.type ?: "type ?"}, ${v.condition ?: "état ?"}")
+                val start = web.evalJs(DepopPageScripts.fillAll(payload))?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+                if (start?.optBoolean("notSell") == true) { status = "Pas sur le formulaire de vente : touche « Vendre »."; note("remplir", "pas sur le formulaire"); return@launch }
+                var res: org.json.JSONObject? = null
+                for (i in 0 until 75) {
+                    kotlinx.coroutines.delay(400)
+                    val raw = web.evalJs(DepopPageScripts.fillAllResult)
+                    res = raw?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+                    if (res?.optString("state") == "done") break
+                }
+                val steps = res?.optJSONArray("steps")
+                val lines = (0 until (steps?.length() ?: 0)).map { i -> steps!!.getJSONArray(i).let { "${it.getString(0)} : ${it.getString(1)}" } }
+                lines.forEach { note("remplir", it) }
+                val ok = lines.count { it.endsWith(": ok") || it.endsWith(": gardé") }
+                val bad = lines.filterNot { it.endsWith(": ok") || it.endsWith(": gardé") }
+                status = photos + (if (res?.optString("state") != "done") "Remplissage pas terminé en 30 s. " else "") +
+                    "$ok champ(s) remplis sur ${lines.size}." +
+                    (if (bad.isNotEmpty()) " À faire à la main : " + bad.joinToString(" ; ") { it.substringBefore(" : ") } + " (détail dans « Diagnostic »)." else "") +
+                    " Vérifie, puis « Save as a draft » ou « Post » : c'est toi qui publies."
             } catch (e: Exception) {
                 status = "Remplissage interrompu : ${e.message ?: "erreur"}."
             } finally { filling = false }
@@ -404,7 +432,8 @@ fun DepopWebScreen(
                     TextButton(onClick = { picking = true }) { Text("Changer") }
                 }
                 if (article != null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (betaAccepted) Button(onClick = { fill(article) }, enabled = !filling) { Text(if (filling) "Remplissage…" else "Remplir") }
+                    // 1.77.2 : toujours visible ; bêta coupée, il ouvre l'aide sur l'interrupteur.
+                    Button(onClick = { if (betaAccepted) fill(article) else help = true }, enabled = !filling) { Text(if (filling) "Remplissage…" else "Remplir") }
                     OutlinedButton(onClick = {
                         copy("Description", DepopSite.description(article), "Description copiée (titre en première ligne). Dans Depop, touche la description et colle.")
                     }) { Text("Description") }
@@ -581,8 +610,8 @@ private fun DepopHelpDialog(betaActive: Boolean, onBeta: (Boolean) -> Unit, onDo
                 Text("Bêta « Remplir »", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "Les conditions de Depop interdisent les robots et l'accès automatisé non autorisés. Activée, la bêta dépose " +
-                        "les photos de la fiche et remplit description et prix quand tu touches « Remplir ». Elle ne publie jamais : " +
-                        "tu choisis catégorie et état, tu vérifies et tu publies. Le risque pour le compte est le même qu'avec Muse ; " +
+                        "les photos de la fiche et remplit description, catégorie, marque, état, type, couleurs, styles, prix et envoi " +
+                        "quand tu touches « Remplir ». Elle ne publie jamais et n'enregistre pas de brouillon : tu vérifies et tu publies. Le risque pour le compte est le même qu'avec Muse ; " +
                         "Opla a déjà refusé des annonces remplies ainsi. À tes risques, désactivable ici.",
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -590,6 +619,23 @@ private fun DepopHelpDialog(betaActive: Boolean, onBeta: (Boolean) -> Unit, onDo
                     Text("Activer « Remplir »", Modifier.weight(1f))
                     androidx.compose.material3.Switch(checked = betaActive, onCheckedChange = onBeta)
                 }
+                // 1.77.1 : prix d'envoi demandé à l'acheteur, rempli par « Remplir » ; vide = champ laissé tel quel.
+                val ctx = LocalContext.current
+                val prefs = remember { ctx.getSharedPreferences(DEPOP_PREFS, android.content.Context.MODE_PRIVATE) }
+                var ship by remember {
+                    mutableStateOf(prefs.getLong(K_SHIPPING, -1L).takeIf { it >= 0 }?.let { fr.vintedassistant.mobile.domain.Money.formatPlain(it) } ?: "")
+                }
+                androidx.compose.material3.OutlinedTextField(
+                    value = ship,
+                    onValueChange = { t ->
+                        ship = t
+                        val cents = fr.vintedassistant.mobile.domain.Money.parseEuros(t)
+                        prefs.edit().apply { if (t.isBlank() || cents == null) remove(K_SHIPPING) else putLong(K_SHIPPING, cents) }.apply()
+                    },
+                    label = { Text("Prix d'envoi Depop (€), vide : non rempli") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         },
         confirmButton = { TextButton(onClick = onDone) { Text("Compris") } },
@@ -657,3 +703,7 @@ private fun DepopImportDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }
+
+/** Réglage de Depop intégré : prix d'envoi demandé à l'acheteur (centimes), rempli par « Remplir » s'il est fixé. */
+internal const val DEPOP_PREFS = "depop_integre"
+internal const val K_SHIPPING = "envoi_cents"

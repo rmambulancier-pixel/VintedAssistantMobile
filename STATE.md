@@ -1,11 +1,29 @@
 # STATE
 
 ## État actuel
-- Version 1.73.0 (versionCode 158) sur la branche `feat/widget-centre` (pull request, non fusionnée) ; `dev/reprise` en 1.68.0.
-- Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
+- Version 1.80.2 (versionCode 182) sur la branche `feat/1.80`, PR vers `dev/reprise` non fusionnée.
+- Vérifié en local : 469 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.80.2 : pseudo acheteur Vinted rempli seul depuis les notifications.
+- 1.80.1 : mode de paiement des achats rempli dans le registre (carte bancaire en ligne).
+- 1.80.0 : CI manuelle ; export livre des recettes et registre des achats (Réglages › Données) ; copie de la base avant validation de virements ; accueil avec « À faire » en tête et les virements à valider.
+- 1.77.2 : Stock regroupe les pièces de l'annonce eBay sous la fiche du bijou ; « Remplir » Depop toujours visible.
+- 1.77.1 : Depop intégré remplit tout le formulaire (catégorie, marque, état, type, couleurs, styles, SKU, prix, envoi), résultat par champ au diagnostic.
+- 1.77.0 : une fiche par bijou, réserve sans fiche, fusion des brouillons en double, coût moyen pondéré pour le plancher, carte bijou et lots sur la fiche.
+- 1.76.6 : une fiche par pièce pour un bijou connu, toute la commande en une fois ; brouillons fournisseur remplis depuis l'annonce.
+- 1.76.5 : « Mettre en vente la commande » en une touche, lancé aussi à la réception.
+- 1.76.4 : « Créer la fiche » copie l'annonce connue ; exemplaire suivant préparé après chaque vente (eBay complété d'office).
+- 1.76.3 : réassort par référence toujours visible avec bilan ; fiche créée avant la commande de son lot ramenée au lot antérieur.
+- 1.76.2 : réassort par référence (fiches sans pièce ou en trop rattachées aux pièces libres du même bijou, lot le plus ancien d'abord, avec aperçu).
+- 1.76.1 : date de réception prise au virement quand la saisie manuelle lui est postérieure (marquage tardif), saisie rétablie si l'appariement est annulé.
+- 1.76.0 : report des 1.74.0 et 1.74.1 sur la série 1.75 (ligne pour Centre réservée à sa clé, ancien widget retiré).
+- 1.75.4 : ordre chronologique pour les virements récents de même montant, moins de 1 € hors vente, regroupements automatiques limités à 3 ventes.
+- 1.75.3 : anciens virements rapprochés par montant et ordre chronologique, reste validé en lot.
+- 1.75.2 : état du rapprochement des virements dans le Diagnostic, cadencement eBay compté juste, réussite par champ sur 30 jours.
+- 1.75.1 : copies avant migration affichées dans Réglages › Diagnostic.
+- 1.75.0 : fonds et virements branchés (rapprochement à chaque lecture MoneyPilot, notifications de fonds, migration 21 additive avec copie avant), écran Ventes compact, « À valider » avec journal annulable.
 - 1.68.0 (Coffre#26, ensemble) : centre de commandement relié en local. MesHeures (service du jour, prochain service, barres fines semaine sur 48 h et quatorzaine sur 70 h) et Coffre (une seule alerte, sinon page calme) lus par `content://<paquet>.resume/ligne` (MesHeures V39.7.0, Coffre 1.10.0) ; MoneyPilot : budget et disponible quand MoneyPilot les publiera (même contrat), bénéfice net du mois calculé par Étal (couleurs selon plancher et cible réglés sur le téléphone). Source illisible : « lecture indisponible » en gris, jamais de chiffre. Nouveau widget « Étal compact » 4 × 1. Sans migration.
 - 1.69.0 : centre de commandement redessiné (en-tête, icônes, pastille d'alerte, barres à droite, lignes groupées), widget 5 × 4.
 - 1.69.1 : correctif « Impossible de charger le widget » (vue interdite dans le widget) ; test de garde sur les vues des widgets.
@@ -13,7 +31,9 @@
 - 1.71.0 : plancher, cible et estimation d'impôt du bénéfice net déplacés du code vers les réglages du téléphone (valeurs de départ dans local.properties, non versionné) ; non réglés, ni couleur ni alerte.
 - 1.72.0 : widget « Étal · À suivre » (colis, pièces à mettre en vente, dernière vente) en 4 × 2 ; en 4 × 1, la ligne Étal du centre de commandement.
 - 1.73.0 : centre de commandement relu au déverrouillage et sur demande des applications sources (diffusion CENTRE_REFRESH).
-- 1.67.0 (Coffre#26, étape 1) : widget « Centre de commandement » (5 × 2, fond Terre nuit) : une ligne par application, MesHeures, Étal, MoneyPilot, Coffre ; toucher une ligne ouvre son application. Ligne Étal : ventes et net du mois, colis à déposer en rouge s'il y en a, sinon « Aucun colis à déposer » en vert. MesHeures et MoneyPilot installés : « lecture pas encore reliée » ; Coffre masqué faute d'alerte lisible. Suite et contrat : `docs/centre-commandement.md`. Sans migration.
+- 1.74.0 : centre de commandement retiré d'Étal (passe dans l'application dédiée Centre, `fr.centre.app`). Étal publie sa ligne pour Centre (`content://fr.vintedassistant.mobile.resume/ligne`, réservée à Centre) et le prévient à chaque changement. Widgets « Étal » et « Étal · À suivre » conservés. Contrat : `docs/publication-centre.md`.
+- 1.74.1 : ligne d'Étal réservée à Centre signé par sa clé (empreinte C67076FD…ADF49).
+- 1.67.0 (Coffre#26, étape 1) : widget « Centre de commandement » (5 × 2, fond Terre nuit) : une ligne par application, MesHeures, Étal, MoneyPilot, Coffre ; toucher une ligne ouvre son application. Ligne Étal : ventes et net du mois, colis à déposer en rouge s'il y en a, sinon « Aucun colis à déposer » en vert. MesHeures et MoneyPilot installés : « lecture pas encore reliée » ; Coffre masqué faute d'alerte lisible. (Retiré en 1.74.0, voir `docs/publication-centre.md`.) Sans migration.
 - 1.66.0 (Coffre#25) : bénéfice net toutes charges en pourcentage du prix (coût, frais, emballage, envoi non refacturé à 0 tant que la vente n'a pas ce champ, cotisations 12,4 % ou ACRE 9,3 %, impôt 0 % par défaut) ; vert au-dessus de la cible, orange du plancher à la cible, rouge sous le plancher (seuils réglés sur le téléphone depuis 1.71.0). Affiché sur chaque vente (détail du calcul au toucher), sur la fiche au prix affiché et au prix plancher, et en synthèse du mois et de l'année (Ventes). Notification Android immédiate, canal « Alertes de bénéfice net », quand une vente ou une fiche passe orange ou rouge ; le tap ouvre la fiche ou l'onglet Ventes ; anti-doublon par niveau, plus de trois alertes à la fois réunies en une. Réglages › Bénéfice net : ACRE, impôt, autorisation des notifications. DAC7 suivi sur cinq plateformes. Sans migration.
 - 1.64.0 : Depop intégré (site dans Étal, photos et copie, aucun remplissage automatique) ; registre, « Pas ce bijou : il est chez moi ».
 - 1.65.0 : Depop intégré, bêta « Remplir » (opt-in), reprise des annonces Depop par liens collés, diagnostic « Ça coince ? ».
@@ -42,6 +62,6 @@
 - Mesures batterie, mémoire et stabilité sur le Pixel (écran allumé et verrouillé) : à faire par l'utilisateur, avec le rapport du suivi des erreurs.
 
 ## Prochaine étape immédiate
-- Revue et fusion de la PR `feat/muse-acces` par l'utilisateur, après essai de l'APK 1.53.0.
-- Retours d'essai sur le téléphone des blocs 1.49 à 1.52, et corrections.
-- Modules intégrés : aide à la lecture et au guidage seulement (pas de clics automatiques), si l'utilisateur en définit le besoin précis.
+- Essai de la 1.80.0 sur le Pixel (accueil, export des livres).
+- Depop : corriger Catégorie, Marque, État, Occasion à partir du diagnostic pris après « Remplir ».
+- Restauration prouvée par test local (base, photos, réglages) ; 2.0 après une semaine sans anomalie.

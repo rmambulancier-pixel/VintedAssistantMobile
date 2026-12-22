@@ -183,6 +183,26 @@ class PurchaseRepository(
             link = article.purchaseItemId to itemId, costBefore = article.costCents)
     }
 
+    /**
+     * Réassort par référence (1.76.2) : rattache chaque fiche du plan à sa pièce, une action au journal par fiche
+     * (annulable). Une fiche vendue prend le coût du lot, sa vente aussi, qu'elle ait été rattachée ou non avant.
+     */
+    suspend fun applyRestock(moves: List<fr.vintedassistant.mobile.domain.RestockPlan.Move>): Int = db.withTransaction {
+        var n = 0
+        moves.forEach { m ->
+            val item = dao.getItem(m.lot.itemId) ?: return@forEach
+            val article = articleDao.getById(m.article.id) ?: return@forEach
+            if (article.purchaseItemId != m.fromItemId) return@forEach
+            if (articleDao.linkedToPurchase(item.id).size >= item.quantity - item.missing) return@forEach
+            articleDao.update(article.copy(costCents = item.landedUnitCents, purchaseItemId = item.id, updatedAt = clock()))
+            if (article.status == ArticleStatus.SOLD.label) saleDao.syncCost(article.id, item.landedUnitCents)
+            record(Kind.LINK, "Réassort : fiche n° ${article.id} rattachée à « ${item.name.take(60)} »", articleId = article.id,
+                link = article.purchaseItemId to item.id, costBefore = article.costCents)
+            n++
+        }
+        n
+    }
+
     private suspend fun applyLink(article: ArticleEntity, item: PurchaseItemEntity) {
         val moved = article.purchaseItemId != null && article.purchaseItemId != item.id
         articleDao.update(article.copy(costCents = item.landedUnitCents, purchaseItemId = item.id, updatedAt = clock()))
@@ -508,6 +528,56 @@ class PurchaseRepository(
      * Avec [itemId], la fiche est rattachée à ce lot d'achat et prend son coût de revient ;
      * sans lot, elle garde le coût de la fiche d'origine. La fiche d'origine et sa vente ne changent pas.
      */
+    /**
+     * « Créer la fiche » d'une pièce (1.76.4) : si ce bijou (même code et même variante, toutes commandes) a déjà une
+     * fiche avec un texte, la nouvelle fiche en est une copie (titre, description, prix, détails, photos), rattachée à
+     * [itemId]. Sinon, brouillon tiré de la fiche fournisseur, comme avant.
+     */
+    suspend fun createFromKnown(itemId: Long): Long {
+        val item = dao.getItem(itemId) ?: throw IllegalStateException("Achat introuvable")
+        val key = StockLedger.productKey(item.name, item.imageUrl, item.sku)
+        val same = dao.observeItems().first().filter { StockLedger.productKey(it.name, it.imageUrl, it.sku) == key }.map { it.id }.toSet()
+        // 1.77.0, règle 1 : une fiche par bijou ; s'il a déjà un brouillon, c'est lui qu'on ouvre.
+        articleDao.getAll().filter { it.purchaseItemId in same && it.status == ArticleStatus.DRAFT.label }
+            .minWithOrNull(compareBy({ it.createdAt }, { it.id }))?.let { return it.id }
+        val template = articleDao.getAll()
+            .filter { it.purchaseItemId in same && it.description.isNotBlank() && it.priceCents > 0 }
+            .maxWithOrNull(compareBy({ it.createdAt }, { it.id }))
+        return if (template != null) duplicateForSale(template.id, itemId) else createDraft(itemId)
+    }
+
+    /**
+     * Brouillon incomplet (fiche fournisseur sans texte ni prix) rempli depuis l'annonce connue du même bijou (1.76.6) :
+     * titre, description, prix, détails et photos de [templateId] ; son rattachement et son coût ne changent pas.
+     */
+    suspend fun refillFromTemplate(articleId: Long, templateId: Long) {
+        val template = articleDao.getById(templateId) ?: return
+        val target = articleDao.getById(articleId) ?: return
+        if (target.status != ArticleStatus.DRAFT.label) return
+        val copies = photoDao.forArticle(templateId).mapNotNull { photo ->
+            val store = photoStore ?: return@mapNotNull null
+            try {
+                val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.file(photo.fileName).readBytes() }
+                store.importBytes(bytes)
+            } catch (e: Exception) {
+                null
+            }
+        }
+        db.withTransaction {
+            val now = clock()
+            if (copies.isNotEmpty()) {
+                photoDao.forArticle(articleId).forEach { photoStore?.delete(it.fileName) }
+                photoDao.deleteForArticle(articleId)
+                copies.forEachIndexed { i, name -> photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = i, createdAt = now)) }
+            }
+            articleDao.update(template.copy(
+                id = target.id, status = target.status, costCents = target.costCents, purchaseItemId = target.purchaseItemId,
+                createdAt = target.createdAt, updatedAt = now, firstPublishedAt = null, lastPublishedAt = null,
+                vintedUrl = "", favoritesCount = null, viewsCount = null,
+            ))
+        }
+    }
+
     suspend fun duplicateForSale(templateId: Long, itemId: Long?): Long {
         val template = articleDao.getById(templateId) ?: throw IllegalStateException("Fiche introuvable")
         val item = itemId?.let { dao.getItem(it) ?: throw IllegalStateException("Achat introuvable") }

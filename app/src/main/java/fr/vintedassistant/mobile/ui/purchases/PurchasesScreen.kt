@@ -73,6 +73,15 @@ fun PurchasesScreen(
     var manual by remember { mutableStateOf(false) }
     var deleteOrder by remember { mutableStateOf<PurchaseOrder?>(null) }
     var dateFor by remember { mutableStateOf<PurchaseOrder?>(null) }
+    // Réassort par référence (1.76.2) : plan calculé sur le stock courant, commande par commande.
+    var restockFor by remember { mutableStateOf<Long?>(null) }
+    // Mise en vente de la commande (1.76.5) : compte rendu affiché après le lancement.
+    var launchReport by remember { mutableStateOf<List<String>?>(null) }
+
+    val overview = remember(orders, articles) {
+        val o = orders; val a = articles
+        if (o == null || a == null) null else fr.vintedassistant.mobile.domain.StockLedger.build(o, a)
+    }
     val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE) }
     var info by remember { mutableStateOf<String?>(null) }
     @Suppress("UNUSED_VARIABLE") val external = onMessage
@@ -186,6 +195,37 @@ fun PurchasesScreen(
         )
     }
 
+    launchReport?.let { lines ->
+        AlertDialog(
+            onDismissRequest = { launchReport = null },
+            title = { Text("Commande mise en vente") },
+            text = {
+                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    Text("Une fiche par bijou. Sur Vinted, Opla, Leboncoin et Depop, une annonce par exemplaire : les autres pièces restent " +
+                        "en réserve et l'exemplaire suivant est préparé seul après chaque vente.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { launchReport = null }) { Text("Compris") } },
+        )
+    }
+    restockFor?.let { oid ->
+        val moves = remember(overview, oid) { overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.plan(it, oid) }.orEmpty() }
+        val known = remember(overview, oid) { overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.summaries(it, oid) }.orEmpty() }
+        if (moves.isEmpty() && known.isNotEmpty()) {
+            RestockSummaryDialog(known) { restockFor = null }
+            return@let
+        }
+        if (moves.isEmpty()) {
+            // Juste après « J'ai reçu » le stock n'est pas encore relu : on attend un peu avant de renoncer.
+            androidx.compose.runtime.LaunchedEffect(oid) { kotlinx.coroutines.delay(2_000); restockFor = null }
+            return@let
+        }
+        RestockDialog(moves, dateFormat, onDismiss = { restockFor = null }) {
+            restockFor = null
+            run("Réassort impossible.") { onMessage("${repo.applyRestock(moves)} fiche(s) rattachée(s) au bon lot.") }
+        }
+    }
     linkFor?.let { item ->
         LinkDialog(
             item = item,
@@ -320,9 +360,27 @@ fun PurchasesScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        Button(onClick = { run("Mise à jour impossible.") { repo.setReceived(order.id, true); onMessage("Commande reçue.") } }) {
+                        Button(onClick = { run("Mise à jour impossible.") { repo.setReceived(order.id, true); launchReport = fr.vintedassistant.mobile.data.OrderLauncher.run(context, order.id) } }) {
                             Text("J'ai reçu cette commande")
                         }
+                    }
+                    val restock = remember(overview, order.id) {
+                        if (order.received) overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.plan(it, order.id) }.orEmpty() else emptyList()
+                    }
+                    val known = remember(overview, order.id) {
+                        if (order.received) overview?.let { fr.vintedassistant.mobile.domain.RestockPlan.summaries(it, order.id) }.orEmpty() else emptyList()
+                    }
+                    // 1.76.3 : visible dès qu'un produit de la commande a déjà été acheté, même s'il n'y a rien à faire.
+                    val toLaunch = remember(overview, order.id) {
+                        if (!order.received || overview == null) 0 else overview.products.filter { p -> p.lots.any { it.orderId == order.id } }
+                            .sumOf { p -> fr.vintedassistant.mobile.domain.StockWhere.freePieces(p).size }
+                    }
+                    if (toLaunch > 0) Button(onClick = { run("Mise en vente impossible.") { launchReport = fr.vintedassistant.mobile.data.OrderLauncher.run(context, order.id) } }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Mettre en vente la commande")
+                    }
+                    if (restock.isNotEmpty() || known.isNotEmpty()) OutlinedButton(onClick = { restockFor = order.id }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (restock.isEmpty()) "Répartir par référence : rien à faire, voir le bilan"
+                            else "Répartir par référence (${restock.size} fiche${if (restock.size > 1) "s" else ""})")
                     }
                     order.items.forEach { item ->
                         HorizontalDivider()
@@ -335,7 +393,8 @@ fun PurchasesScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 Text(
-                                    "Rattachés : ${item.linkedCount} / ${item.delivered}" +
+                                    // 1.77.0 : une fiche par bijou ; les autres pièces sont en réserve, sans fiche.
+                                    "${item.delivered} pièce(s) : ${item.linkedCount} avec fiche, ${(item.delivered - item.linkedCount).coerceAtLeast(0)} en réserve" +
                                         if (item.missing > 0) " • ${item.missing} jamais reçue(s)" else "",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (item.remaining > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
@@ -349,7 +408,7 @@ fun PurchasesScreen(
                                     Row {
                                         TextButton(onClick = { linkFor = item }) { Text("Rattacher") }
                                         TextButton(onClick = {
-                                            run("Création impossible.") { onOpenArticle(repo.createDraft(item.id)) }
+                                            run("Création impossible.") { onOpenArticle(repo.createFromKnown(item.id)) }
                                         }) { Text("Créer la fiche") }
                                     }
                                 }
@@ -489,4 +548,69 @@ internal fun OrderDateDialog(initial: Long, onDismiss: () -> Unit, onPick: (Long
     ) {
         androidx.compose.material3.DatePicker(state = state)
     }
+}
+
+/**
+ * Aperçu du réassort par référence : par bijou, les fiches qui prennent une pièce libre, lot le plus ancien d'abord.
+ * Rien ne change avant « Rattacher ». Chaque rattachement s'annule depuis le journal des achats.
+ */
+@Composable
+private fun RestockDialog(
+    moves: List<fr.vintedassistant.mobile.domain.RestockPlan.Move>,
+    dateFormat: DateFormat,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val byProduct = moves.groupBy { it.product.key }.values
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Répartir par référence") },
+        text = {
+            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Même code fournisseur et même variante : même bijou. Ces fiches n'avaient pas de pièce, ou étaient en trop " +
+                    "sur un lot épuisé ; elles prennent les pièces libres, le lot le plus ancien d'abord. Les pièces restantes restent en réserve.",
+                    style = MaterialTheme.typography.bodySmall)
+                byProduct.forEach { list ->
+                    val p = list.first().product
+                    Text(p.name.take(70), style = MaterialTheme.typography.titleSmall)
+                    list.groupBy { it.lot.itemId }.values.forEach { g ->
+                        val lot = g.first().lot
+                        Text("${g.size} fiche(s) → commande du ${dateFormat.format(Date(lot.orderedAt))}, coût ${Money.formatEuros(lot.landedUnitCents)} pièce",
+                            style = MaterialTheme.typography.bodyMedium)
+                        g.forEach { m ->
+                            Text("• « ${m.article.title.take(40)} » ${m.article.status.label.lowercase()}, " +
+                                "coût ${Money.formatEuros(m.article.costCents)} → ${Money.formatEuros(lot.landedUnitCents)}" +
+                                " (${m.reason.label})",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    val left = p.lots.filter { it.received }.sumOf { it.free } - list.size
+                    if (left > 0) Text("Ensuite : $left pièce(s) en réserve, sans fiche.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = { Button(onClick = onConfirm) { Text("Rattacher ${moves.size} fiche(s)") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Plus tard") } },
+    )
+}
+
+/** Bilan quand il n'y a rien à répartir : chaque fiche est à sa place, le reste est en réserve. */
+@Composable
+private fun RestockSummaryDialog(known: List<fr.vintedassistant.mobile.domain.RestockPlan.Summary>, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rien à répartir") },
+        text = {
+            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Chaque fiche de ces bijoux est déjà sur une pièce de la bonne commande. Les pièces sans fiche sont en réserve : " +
+                    "à mettre en vente quand tu veux, la nouvelle fiche prendra la plus ancienne.", style = MaterialTheme.typography.bodySmall)
+                known.forEach { k ->
+                    Text(k.product.name.take(70), style = MaterialTheme.typography.titleSmall)
+                    Text("${k.bought} pièces achetées en ${k.orders} commandes • ${k.fiches} fiches • ${k.reserve} en réserve, dont ${k.reserveHere} de cette commande",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Compris") } },
+    )
 }

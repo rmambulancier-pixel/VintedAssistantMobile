@@ -157,6 +157,7 @@ fun ArticleEditorScreen(
                     }
                 }
                 if (current.status == ArticleStatus.SOLD) Text("Vendu : voir l'onglet Ventes.", color = MaterialTheme.colorScheme.primary)
+                ModelCard(current)
             }
 
             SectionTitle("Photos")

@@ -74,6 +74,87 @@ internal object DepopPageScripts {
         """.trimIndent()
     }
 
+    /**
+     * Remplissage complet (1.77.1), d'après le relevé du formulaire fait par Nuage le 21 déc. 2026 : description,
+     * catégorie (groupe WOMEN ou MEN puis Jewelry), marque, état, type, couleurs, âge, styles, occasion, SKU, prix et
+     * prix d'envoi. Les listes de Depop sont des combobox : ouverture, saisie du libellé, clic sur l'option exacte.
+     * Ne touche jamais « Post » ni « Save as a draft ». Lancé en tâche de fond ; [fillAllResult] lit l'avancement.
+     * Un champ déjà rempli est gardé. Chaque champ renvoie « ok », « gardé » ou la raison de l'échec.
+     */
+    fun fillAll(values: JSONObject): String = """
+        (function(p){
+          $HELPERS
+          if(!sellPage())return JSON.stringify({notSell:true});
+          const R={state:'running',steps:[]};window.__etalFill=R;
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          const low=s=>(s||'').toLowerCase();
+          function txt(e){return (e.innerText||e.textContent||'').replace(/\s+/g,' ').trim();}
+          function section(label){
+            const L=low(label);
+            const heads=Array.from(document.querySelectorAll('label,legend,p,span,h2,h3,h4,div')).filter(e=>vis(e)&&low(txt(e))===L&&e.querySelectorAll('*').length<=3);
+            for(const h of heads){let c=h.parentElement;for(let i=0;i<6&&c;i++,c=c.parentElement){
+              if(c.querySelector('input:not([type=hidden]):not([type=file]),textarea,[role="combobox"],button[aria-label*="toggle" i]'))return c;}}
+            return null;
+          }
+          function setInput(e,v){const proto=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
+            Object.getOwnPropertyDescriptor(proto,'value').set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}
+          function press(e){['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>e.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,view:window})));}
+          function opts(){return Array.from(document.querySelectorAll('[role="option"],[id*="-option-"]')).filter(vis);}
+          function inputOf(sec){return sec.querySelector('input[role="combobox"],input:not([type=hidden]):not([type=file]):not([type=checkbox]),[role="combobox"]');}
+          async function closeList(){document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
+            document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true}));await sleep(150);}
+          async function choose(label,value,group){
+            const sec=section(label);if(!sec)return 'champ introuvable';
+            const inp=inputOf(sec);const tog=sec.querySelector('button[aria-label*="toggle" i]');
+            if(inp){inp.focus();press(inp);}
+            for(let i=0;i<6&&!opts().length;i++)await sleep(150);
+            if(!opts().length&&tog){press(tog);for(let i=0;i<8&&!opts().length;i++)await sleep(150);}
+            if(inp&&inp.tagName==='INPUT'&&!inp.readOnly){setInput(inp,value);for(let i=0;i<10;i++){await sleep(200);if(opts().some(o=>low(txt(o)).includes(low(value))))break;}}
+            const all=opts();
+            let m=all.filter(o=>low(txt(o))===low(value));
+            if(!m.length)m=all.filter(o=>low(txt(o)).includes(low(value)));
+            if(group&&m.length>1){
+              const g=m.filter(o=>{let c=o;for(let i=0;i<4&&c;i++,c=c.parentElement){const t=low(txt(c));if(t.startsWith(low(group))||low(c.getAttribute('aria-label')).includes(low(group)))return true;}return low(txt(o)).includes(low(group));});
+              if(g.length)m=g;else m=[m[low(group)==='men'?1:0]||m[0]];
+            }
+            if(!m.length){const seen=all.slice(0,8).map(txt).join(' | ');await closeList();return 'option introuvable'+(seen?' ('+seen+')':'');}
+            m[0].scrollIntoView({block:'nearest'});press(m[0]);await sleep(350);
+            if(opts().length)await closeList();
+            return low(txt(sec)).includes(low(value))?'ok':'cliqué, non confirmé';
+          }
+          function text(label,value,area){
+            const sec=section(label);let e=sec&&(area?sec.querySelector('textarea,[contenteditable="true"]'):sec.querySelector('input:not([type=hidden]):not([type=file]):not([type=checkbox])'));
+            if(!e&&area){const t=fields().filter(x=>x.tagName==='TEXTAREA'||x.isContentEditable);if(t.length===1)e=t[0];}
+            if(!e)return 'champ introuvable';
+            const cur=valueOf(e).trim();
+            if(cur&&!/^0([.,]0*)?$/.test(cur))return 'gardé';
+            if(e.isContentEditable){e.focus();document.getSelection().selectAllChildren(e);document.execCommand('insertText',false,value);}
+            else{let v=value;const ml=e.maxLength;if(ml>0&&v.length>ml)v=v.slice(0,ml);setInput(e,v);}
+            e.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));return 'ok';
+          }
+          async function step(name,fn){try{R.steps.push([name,await fn()]);}catch(x){R.steps.push([name,'erreur '+(x&&x.message||x)]);}}
+          (async()=>{
+            await step('Description',()=>text('Description',p.description,true));
+            await step('Category',()=>choose('Category',p.category,p.group));
+            await sleep(800);
+            await step('Brand',()=>choose('Brand',p.brand));
+            if(p.condition)await step('Condition',()=>choose('Condition',p.condition));
+            if(p.type)await step('Type',()=>choose('Type',p.type));
+            for(const c of p.colors)await step('Color '+c,()=>choose('Color',c));
+            if(p.age)await step('Age',()=>choose('Age',p.age));
+            for(const s of p.styles)await step('Style '+s,()=>choose('Style',s));
+            for(const o of p.occasions)await step('Occasion '+o,()=>choose('Occasion',o));
+            if(p.sku)await step('SKU',()=>text('SKU',p.sku,false));
+            await step('Item price',()=>text('Item price',p.price,false));
+            if(p.shipping)await step('Shipping price',()=>text('Shipping price',p.shipping,false));
+            R.state='done';
+          })();
+          return JSON.stringify({started:true});
+        })($values);
+    """.trimIndent()
+
+    val fillAllResult: String = "(function(){return JSON.stringify(window.__etalFill||null);})();"
+
     /** Nombre de photos affichées (aperçus blob: ou data:) et de champs photo du formulaire. */
     val photoState: String = """
         (function(){

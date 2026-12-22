@@ -56,4 +56,17 @@ class PreMigrationBackupTest {
         (1L..5L).forEach { PreMigrationBackup.copyIfOlder(db, 17, dir, now = it * 1_000) }
         assertEquals(listOf("vinted_boost.db-v15-3000", "vinted_boost.db-v15-4000", "vinted_boost.db-v15-5000"), dir.list()!!.sorted())
     }
+
+    @Test
+    fun copiesListeesPlusRecentesDabord() {
+        val db = fakeDb(20)
+        val dir = tmp.newFolder("copies")
+        PreMigrationBackup.copyIfOlder(db, 21, dir, now = 1000)
+        PreMigrationBackup.copyIfOlder(db, 21, dir, now = 2000)
+        val l = PreMigrationBackup.list(dir)
+        assertEquals(listOf(2000L, 1000L), l.map { it.at })
+        assertEquals(20, l.first().version)
+        assertEquals(db.length(), l.first().bytes)
+        assertEquals(emptyList<PreMigrationBackup.Copy>(), PreMigrationBackup.list(File(dir, "absent")))
+    }
 }

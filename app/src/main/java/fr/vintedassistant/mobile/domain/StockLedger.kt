@@ -77,6 +77,20 @@ data class StockProduct(
     /** Vrai si le même bijou a été payé à des prix différents selon la commande. */
     val costVaries: Boolean get() = lots.map { it.landedUnitCents }.distinct().size > 1
 
+    /**
+     * Coût moyen pondéré du stock restant (1.77.0) : pièces reçues sans fiche au coût de leur lot, plus fiches en stock
+     * à leur coût, divisé par leur nombre. Sert au plancher de bénéfice des fiches ; null sans stock. Le FIFO (coût du
+     * lot de chaque pièce) reste celui des ventes et de l'export compta.
+     */
+    val weightedCostCents: Long? get() {
+        val inStock = articles.filter { it.status.inStock }
+        val freeLots = lots.filter { it.received && it.free > 0 }
+        val n = inStock.size + freeLots.sumOf { it.free }
+        if (n == 0) return null
+        val total = inStock.sumOf { it.costCents } + freeLots.sumOf { it.free * it.landedUnitCents }
+        return (total + n / 2) / n
+    }
+
     /** Fiche à reprendre pour une remise en vente : la plus récente qui a un texte ou des photos. */
     val template: Article? get() = articles.firstOrNull { it.description.isNotBlank() || it.photos.isNotEmpty() } ?: articles.firstOrNull()
 }

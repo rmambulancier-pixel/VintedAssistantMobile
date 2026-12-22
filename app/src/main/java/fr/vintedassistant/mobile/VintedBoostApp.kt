@@ -44,9 +44,13 @@ class VintedBoostApp : Application() {
         runCatching { fr.vintedassistant.mobile.reminders.ShippingReminder.schedule(this) }
         runCatching { fr.vintedassistant.mobile.reminders.AutoBackup.schedule(this) }
         runCatching { watchWidget() }
-        runCatching { fr.vintedassistant.mobile.widget.CentreRefresh.watchScreen(this) }
         runCatching { watchNetMargin() }
         runCatching { watchMuse() }
+        runCatching { watchNextPiece() }
+        // 1.77.0 : une fiche par bijou ; brouillons en double fusionnés (idempotent, copie de la base avant).
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { fr.vintedassistant.mobile.data.DraftMergeRunner.run(this@VintedBoostApp) }
+        }
         // eBay : synchronisation régulière, et immédiate après une vente enregistrée ailleurs.
         runCatching {
             container.articleRepository.onSaleRecorded = { fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.now(this) }
@@ -92,11 +96,30 @@ class VintedBoostApp : Application() {
                 container.articleRepository.articles,
                 container.articleRepository.sales,
                 container.settingsStore.settings,
-            ) { a, s, st -> Triple(a, s, st.netMargin) }
+                container.purchaseRepository.orders,
+            ) { a, s, st, o -> listOf(a, s, st.netMargin, o) }
                 .debounce(1_500)
-                .collect { (a, s, p) ->
-                    runCatching { fr.vintedassistant.mobile.notifications.NetMarginNotifier.check(this@VintedBoostApp, s, a, p) }
+                .collect { l ->
+                    @Suppress("UNCHECKED_CAST") val a = l[0] as List<fr.vintedassistant.mobile.domain.Article>
+                    @Suppress("UNCHECKED_CAST") val s = l[1] as List<fr.vintedassistant.mobile.domain.Sale>
+                    val p = l[2] as fr.vintedassistant.mobile.domain.NetMargin.Params
+                    @Suppress("UNCHECKED_CAST") val o = l[3] as List<fr.vintedassistant.mobile.domain.PurchaseOrder>
+                    // 1.77.0 : plancher des fiches au coût moyen pondéré du stock restant de leur bijou.
+                    val stock = fr.vintedassistant.mobile.domain.StockLedger.build(o, a)
+                    val weighted = a.mapNotNull { art -> stock.productOf(art)?.weightedCostCents?.let { art.id to it } }.toMap()
+                    runCatching { fr.vintedassistant.mobile.notifications.NetMarginNotifier.check(this@VintedBoostApp, s, a, p, weighted) }
                 }
+        }
+    }
+
+    /** Exemplaire suivant (1.76.4) : chaque vente nouvelle prépare la fiche de la pièce suivante en réserve. */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun watchNextPiece() {
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+        scope.launch {
+            container.articleRepository.sales.debounce(3_000).collect { sales ->
+                runCatching { fr.vintedassistant.mobile.data.NextPieceRunner.onSales(this@VintedBoostApp, sales) }
+            }
         }
     }
 
@@ -115,7 +138,7 @@ class VintedBoostApp : Application() {
                 .debounce(2_000)
                 .collect {
                     fr.vintedassistant.mobile.widget.SalesWidget.refresh(this@VintedBoostApp)
-                    fr.vintedassistant.mobile.widget.CommandCenterWidget.refresh(this@VintedBoostApp)
+                    fr.vintedassistant.mobile.exchange.CentreExchange.notifyCentre(this@VintedBoostApp)
                     fr.vintedassistant.mobile.widget.EtalCompactWidget.refresh(this@VintedBoostApp)
                 }
         }
