@@ -1,11 +1,12 @@
 # STATE
 
 ## État actuel
-- Version 1.77.2 (versionCode 176) sur la branche `feat/centre-1.76.1` (non fusionnée, suite de `feat/centre-1.76`) : série 1.75 plus la sortie du centre de commandement (1.74.0, 1.74.1).
-- Vérifié par tests : 310 tests unitaires ; 47 tests instrumentés sur émulateur (CI GitHub Actions).
+- Version 1.80.0 (versionCode 180) sur la branche `feat/1.80`, PR vers `dev/reprise` non fusionnée.
+- Vérifié en local : 467 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.80.0 : CI manuelle ; export livre des recettes et registre des achats (Réglages › Données) ; copie de la base avant validation de virements ; accueil avec « À faire » en tête et les virements à valider.
 - 1.77.2 : Stock regroupe les pièces de l'annonce eBay sous la fiche du bijou ; « Remplir » Depop toujours visible.
 - 1.77.1 : Depop intégré remplit tout le formulaire (catégorie, marque, état, type, couleurs, styles, SKU, prix, envoi), résultat par champ au diagnostic.
 - 1.77.0 : une fiche par bijou, réserve sans fiche, fusion des brouillons en double, coût moyen pondéré pour le plancher, carte bijou et lots sur la fiche.
@@ -59,6 +60,6 @@
 - Mesures batterie, mémoire et stabilité sur le Pixel (écran allumé et verrouillé) : à faire par l'utilisateur, avec le rapport du suivi des erreurs.
 
 ## Prochaine étape immédiate
-- Revue et fusion de la PR `feat/muse-acces` par l'utilisateur, après essai de l'APK 1.53.0.
-- Retours d'essai sur le téléphone des blocs 1.49 à 1.52, et corrections.
-- Modules intégrés : aide à la lecture et au guidage seulement (pas de clics automatiques), si l'utilisateur en définit le besoin précis.
+- Essai de la 1.80.0 sur le Pixel (accueil, export des livres).
+- Depop : corriger Catégorie, Marque, État, Occasion à partir du diagnostic pris après « Remplir ».
+- Essai de restauration sur émulateur (lancement manuel à valider), puis 2.0 après une semaine sans anomalie.

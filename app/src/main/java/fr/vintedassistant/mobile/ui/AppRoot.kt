@@ -497,6 +497,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     findings = findings,
                     sales = sales.orEmpty(),
                     onOpenSales = { tabIndex = Tab.SALES.ordinal },
+                    onOpenFunds = { salesFilter = fr.vintedassistant.mobile.ui.screens.SalesFilter.REVIEW; tabIndex = Tab.SALES.ordinal },
                     onOpenRepublish = { tabIndex = Tab.REPUBLISH.ordinal },
                     restock = restock,
                     monthlyGoalEuros = settings.monthlyGoalEuros,

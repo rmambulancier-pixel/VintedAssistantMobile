@@ -458,6 +458,7 @@ private fun RepublishPage(settings: AppSettings, onUpdate: ((AppSettings) -> App
 private fun DataPage(onMessage: (String) -> Unit) {
     val context = LocalContext.current
     BackupSection(onMessage)
+    AccountingSection(onMessage)
     SectionTitle("Export")
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }

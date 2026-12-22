@@ -91,8 +91,13 @@ fun FundsReviewSection(state: FundsSync.State?, sales: List<Sale>, onState: (Fun
     val journal by remember { context.container().articleRepository.fundsDecisions }.collectAsState(initial = emptyList())
     val byId = remember(sales) { sales.associateBy { it.id } }
     val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRANCE) }
+    var failure by remember { mutableStateOf<String?>(null) }
     fun act(block: suspend () -> FundsSync.State) {
-        scope.launch { runCatching { withContext(Dispatchers.IO) { block() } }.onSuccess(onState) }
+        scope.launch {
+            failure = null
+            runCatching { withContext(Dispatchers.IO) { block() } }.onSuccess(onState)
+                .onFailure { failure = "Rien n'a été validé : ${it.message ?: it.javaClass.simpleName}" }
+        }
     }
     val soldFmt = remember { java.text.SimpleDateFormat("d MMM", Locale.FRANCE) }
     // Date de vente à côté du titre : deux exemplaires du même modèle se distinguent.
@@ -104,6 +109,7 @@ fun FundsReviewSection(state: FundsSync.State?, sales: List<Sale>, onState: (Fun
     val open = state?.reviews.orEmpty().filter { it.issue != FundsTracking.Issue.HISTORY }
     var showHistory by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        failure?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (open.isEmpty() && history.isEmpty()) Text("Aucun virement à valider.", style = MaterialTheme.typography.bodySmall)
         if (history.isNotEmpty()) ElevatedCard(Modifier.fillMaxWidth()) {
             val limit = remember { FundsSync.historyBefore(context) }

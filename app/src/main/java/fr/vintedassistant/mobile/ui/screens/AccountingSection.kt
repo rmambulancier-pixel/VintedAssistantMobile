@@ -1,0 +1,71 @@
+package fr.vintedassistant.mobile.ui.screens
+
+import android.content.Context
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import fr.vintedassistant.mobile.domain.AccountingBook
+import fr.vintedassistant.mobile.ui.SectionTitle
+import fr.vintedassistant.mobile.ui.container
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** Réglages › Données : livre des recettes et registre des achats d'une année, en un fichier à partager. */
+@Composable
+fun AccountingSection(onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    val thisYear = remember { java.time.LocalDate.now().year }
+    SectionTitle("Livres comptables")
+    Text("Recettes encaissées et achats de l'année, en tableur. À relire avant tout usage officiel.", style = MaterialTheme.typography.bodySmall)
+    listOf(thisYear, thisYear - 1).forEach { year ->
+        OutlinedButton(
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                busy = true
+                scope.launch {
+                    runCatching { exportBooks(context, year) }
+                        .onSuccess { context.startActivity(context.container().dataExport.shareIntent(it)) }
+                        .onFailure { onMessage("Export impossible : ${it.message ?: it.javaClass.simpleName}") }
+                    busy = false
+                }
+            },
+        ) { Text("Recettes et achats $year") }
+    }
+}
+
+private suspend fun exportBooks(context: Context, year: Int): File = withContext(Dispatchers.IO) {
+    val c = context.container()
+    val book = AccountingBook.build(
+        year, c.articleRepository.sales.first(), c.purchaseRepository.orders.first(), c.supplies.items.first(),
+    )
+    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+    dir.listFiles()?.forEach { it.delete() }
+    val file = File(dir, "etal-livres-$year.zip")
+    ZipOutputStream(file.outputStream().buffered()).use { zip ->
+        listOf(
+            "livre-des-recettes-$year.csv" to AccountingBook.receiptsCsv(book),
+            "registre-des-achats-$year.csv" to AccountingBook.purchasesCsv(book),
+            "a-lire.txt" to AccountingBook.notes(book),
+        ).forEach { (name, text) ->
+            zip.putNextEntry(ZipEntry(name)); zip.write(text.toByteArray(Charsets.UTF_8)); zip.closeEntry()
+        }
+    }
+    file
+}

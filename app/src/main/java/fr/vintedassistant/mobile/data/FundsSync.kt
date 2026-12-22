@@ -87,6 +87,17 @@ object FundsSync {
         }
     }
 
+    /** Copie de la base avant une validation de virements : si elle échoue, rien n'est appliqué. */
+    private fun backupBeforeValidation(ctx: Context) {
+        val db = ctx.getDatabasePath(fr.vintedassistant.mobile.data.local.VintedBoostDatabase.FILE_NAME)
+        val dir = java.io.File(ctx.filesDir, "avant-validation").apply { mkdirs() }
+        val copy = java.io.File(dir, "${db.name}-${System.currentTimeMillis()}")
+        db.copyTo(copy, overwrite = true)
+        java.io.File(db.path + "-wal").takeIf { it.isFile }?.copyTo(java.io.File(copy.path + "-wal"), overwrite = true)
+        dir.listFiles().orEmpty().filter { !it.name.endsWith("-wal") }.sortedByDescending { it.name }.drop(3)
+            .forEach { old -> old.delete(); java.io.File(old.path + "-wal").delete() }
+    }
+
     private suspend fun reconcileLocked(ctx: Context): State {
         val lecture = MoneyPilotExchange.read(ctx)
         val banque = lecture.banque ?: return State(lecture)
@@ -105,6 +116,7 @@ object FundsSync {
 
     /** Décision de Mickaël sur une exception (confirmer, choisir, laisser en attente), puis nouveau rapprochement. */
     suspend fun decide(ctx: Context, kind: FundsTracking.Kind, transferId: String, saleIds: List<Long>): State {
+        if (saleIds.isNotEmpty()) backupBeforeValidation(ctx)
         val repo = (ctx.applicationContext as VintedBoostApp).container.articleRepository
         repo.addFundsDecisions(FundsTracking.record(repo.fundsJournal(), kind, transferId, saleIds, System.currentTimeMillis()).takeLast(1))
         return readAndReconcile(ctx)
@@ -112,6 +124,7 @@ object FundsSync {
 
     /** Validation en lot des anciens virements (une seule touche) : un HISTORY par virement, annulable. */
     suspend fun acceptHistory(ctx: Context, transferIds: List<String>): State {
+        backupBeforeValidation(ctx)
         val repo = (ctx.applicationContext as VintedBoostApp).container.articleRepository
         var journal = repo.fundsJournal()
         val before = journal.size

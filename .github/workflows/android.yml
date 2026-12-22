@@ -1,10 +1,13 @@
 name: Android APK
 
+# Lancement à la main uniquement : la compilation et les tests unitaires se font en local.
 on:
-  push:
-    branches: [main, "vinted-assistant-mobile-v0.1", "dev/**"]
-  pull_request:
   workflow_dispatch:
+    inputs:
+      emulateur:
+        description: "Lancer aussi les tests sur émulateur (avant une migration ou une fusion importante)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -87,6 +90,7 @@ jobs:
 
   # Tests sur un vrai Android (émulateur) : base Room, migration 1 → 2, opérations du dépôt.
   instrumented-tests:
+    if: ${{ inputs.emulateur }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

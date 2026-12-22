@@ -1713,3 +1713,11 @@ Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou,
 - Carte du bijou : photo prise sur la fiche qui en a ; « Fiche du bijou » pour les fiches réelles ; les fiches en ligne sur eBay seulement regroupées en une ligne « N pièces sur l'annonce eBay » (coût, détail repliable avec numéro et menu). Rien ne change dans les données ni dans eBay.
 - Depop intégré : bouton « Remplir » toujours visible ; bêta coupée, il ouvre l'aide.
 - Tests : 461 unitaires, 0 échec ; affichage non capturé (données réelles nécessaires).
+
+## 1.80.0 (22 décembre 2026)
+
+- CI : `workflow_dispatch` seul, émulateur sur demande (`emulateur`).
+- PR 30 fermée sans fusion (partie de la 1.73.0) ; son idée de sauvegarde avant validation est reprise (`filesDir/avant-validation`, 3 gardées, échec = rien n'est appliqué).
+- `AccountingBook` : recettes à la date de libération ou de réception des fonds (la première), achats par commande et fourniture. Règle de date à confirmer. Mode de paiement des achats non saisi.
+- Accueil : « À faire » avant le bilan du mois, ligne « Virements à valider ».
+- Non vérifié : affichage sur le Pixel, restauration.
