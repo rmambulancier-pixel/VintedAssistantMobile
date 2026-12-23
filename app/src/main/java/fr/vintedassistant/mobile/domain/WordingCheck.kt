@@ -16,14 +16,19 @@ object WordingCheck {
         Rule("""(?<![\p{L}\d])\d{1,2}\s?(k|kt|carats?)(?!\p{L})""", "titre de métal précieux, $PROOF"),
         Rule("""(?<!\p{L})(or|argent)\s+(massif|véritable|fin|750|585|375|925)(?!\p{L})""", "métal précieux, $PROOF"),
         Rule("""(?<!\p{L})(vermeil|sterling)(?!\p{L})""", "métal précieux, $PROOF"),
-        Rule("""hypo\s?-?allerg[ée]ni\p{L}+|sans\s+nickel|nickel\s+free""", "promesse de santé, $PROOF"),
+        Rule("""hypo\s?-?allerg[ée]ni\p{L}+|sans\s+nickel|nickel\s+free|peaux?\s+sensibles?""", "promesse de santé, $PROOF"),
         Rule("""r[ée]sist\p{L}*\s+à\s+l['’]eau|waterproof|[ée]tanche""", "promesse de tenue, $PROOF"),
         Rule("""ne\s+(noircit|ternit|s['’]oxyde)\s+(pas|jamais)|inalt[ée]rable""", "promesse de tenue, $PROOF"),
         Rule("""(?<!\p{L})(?<!imitation )(?<!façon )(diamants?|rubis|saphirs?|[ée]meraudes?|onyx)(?!\p{L})""",
             "nom de pierre fine ou précieuse ; pour une couleur, écrire « imitation » ou la couleur seule"),
     )
 
-    fun hits(text: String): List<Hit> = RULES.mapNotNull { r -> r.regex.find(text)?.let { Hit(it.value.trim(), r.why) } }
+    /** « Non résistant à l'eau », « ce n'est pas de l'argent massif » : la mention est niée, rien à prouver. */
+    private val NEGATED = Regex("""(?<!\p{L})(non|pas|ni)\s+(de\s+l['’]|de\s+|du\s+|en\s+)?$""", RegexOption.IGNORE_CASE)
+
+    fun hits(text: String): List<Hit> = RULES.mapNotNull { r ->
+        r.regex.findAll(text).firstOrNull { !NEGATED.containsMatchIn(text.substring(0, it.range.first)) }?.let { Hit(it.value.trim(), r.why) }
+    }
 
     fun textOf(a: Article): String = listOf(a.title, a.description, a.keywords).joinToString("\n")
 

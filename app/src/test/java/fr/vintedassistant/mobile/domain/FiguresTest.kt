@@ -47,6 +47,11 @@ class FiguresTest {
         assertTrue(terms("Pierre imitation émeraude, coloris argent").isEmpty())
         assertTrue(terms("Collier acier inoxydable doré 50 cm, port offert").isEmpty())
         assertTrue(terms("Garanti hypoallergénique").isNotEmpty())
+        assertTrue(terms("Convient aux peaux sensibles").isNotEmpty())
+        // Mention niée : rien à signaler, sauf si elle est affirmée ailleurs dans le texte.
+        assertTrue(terms("Non résistant à l'eau. Ce n'est pas de l'argent massif, ni du plaqué or.").isEmpty())
+        assertEquals(1, terms("Non résistant à l'eau. Le fermoir résiste à l'eau.").size)
+        assertEquals(2, terms("Ne ternit pas et résiste à l'eau").size)
         val a = article(1, ArticleStatus.ONLINE).copy(title = "Bague plaqué or")
         assertTrue(WordingCheck.open(a, setOf(WordingCheck.key(a))).isEmpty())
         // Texte modifié : contrôlé de nouveau.

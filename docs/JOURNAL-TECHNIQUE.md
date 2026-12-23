@@ -1767,4 +1767,6 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 
 - Achats : « justificatif dans Coffre » sur une commande quand Coffre en a un (`CoffreExchange`, docs/echange-coffre.md). Références MANUEL jamais demandées, certificat vérifié, rien d'enregistré. Écrit d'après le message de Coffre transmis par Mickaël ; dépôt Coffre non ouvert.
 - Affichage, d'après les captures de la 1.82.0 : vert et orange lisibles sur fond sombre, jours du graphique non coupés, part du bénéfice arrondie au plus proche au lieu d'être tronquée.
+- Relecture des PR 32 et 34 (remise en vente après vente), non fusionnées. Décision de Mickaël du 23 décembre : pas de nouvelle annonce ni de nouvelles photos pour chaque exemplaire identique. `ListingHandover` et la reprise des photos restent tels quels ; `NextPiece` prépare déjà la fiche suivante. Points relevés dans ces PR : file aveugle à un exemplaire identique déjà en annonce, second contrôle de texte différent de `WordingCheck`, envoi eBay offert oublié dans le prix.
+- `WordingCheck` : « peaux sensibles » ajouté, mention niée (« non résistant à l'eau ») ignorée.
 - Non vérifié : échange réel avec Coffre sur le Pixel, rendu de ces retouches.
