@@ -266,6 +266,7 @@ fun ArticleEditorScreen(
                             else onOpenOpla(id)
                         },
                     )
+                    if (current.status == ArticleStatus.ONLINE) ShowcasePanel(current, listings, dirty)
                 }
 
                 if (current != null && current.status != ArticleStatus.SOLD) {
