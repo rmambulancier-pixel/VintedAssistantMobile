@@ -1431,7 +1431,7 @@ Non vérifié sur le téléphone : écriture en arrière-plan dans un fichier Dr
 
 ## 1.53.1 (10 décembre 2026) : serveur Muse, jeton et redémarrage
 
-Constaté sur le téléphone : la machine de Muse joignait bien le serveur par Tailscale (100.66.105.9 → 100.120.214.90:8765), mais recevait 401 ; le serveur affichait aussi « EADDRINUSE ».
+Constaté sur le téléphone : la machine de Muse joignait bien le serveur par Tailscale (port 8765), mais recevait 401 ; le serveur affichait aussi « EADDRINUSE ».
 
 - Redémarrage du serveur (permission réseau local, interrupteur) : l'ancienne boucle pouvait survivre à côté de la nouvelle et retenter le port toutes les 15 s. Chaque boucle porte désormais un numéro de génération et s'arrête dès qu'une autre a démarré ; `reuseAddress` activé.
 - Jeton : gardé en mémoire une fois lu (plus de nouveau jeton créé à chaque requête si le coffre Android refusait de le relire), écrit avec `commit()`.
