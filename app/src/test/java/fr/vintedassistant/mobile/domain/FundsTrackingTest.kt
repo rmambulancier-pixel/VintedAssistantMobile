@@ -53,25 +53,50 @@ class FundsTrackingTest {
     }
 
     @Test
-    fun doublonsDeMontantAttribuesDansLOrdreChronologique() {
-        // 1.75.4 : ventes interchangeables, la plus ancienne prend le virement.
+    fun doublonsDeMontantEnFileManuelle() {
+        // 1.82.0 : même montant, rien n'est apparié d'office ; la plus ancienne vente est proposée.
         val r = run(listOf(sale(1, 1000, soldOn = 1), sale(2, 1000, soldOn = 3)), listOf(transfer(8, 1000)))
-        assertEquals(listOf(1L), r.links.values.single())
-        assertEquals(Kind.CHRONO, r.newDecisions.single().kind)
-        assertTrue(r.reviews.isEmpty())
+        assertTrue(r.links.isEmpty())
+        val v = r.reviews.single()
+        assertEquals(Issue.SAME_AMOUNT, v.issue)
+        assertEquals(listOf(1L), v.proposal)
+        assertEquals(listOf(listOf(2L)), v.alternatives)
     }
 
     @Test
-    fun deuxVirementsPourUneVenteLePremierLaPrend() {
+    fun deuxVirementsPourUneVenteEnFileManuelle() {
         val r = run(listOf(sale(1, 1000)), listOf(transfer(4, 1000), transfer(6, 1000)))
-        assertEquals(listOf(1L), r.links[transfer(4, 1000).id])
-        assertEquals(Issue.NO_MATCH, r.reviews.single().issue)
+        assertTrue(r.links.isEmpty())
+        assertEquals(listOf(Issue.SAME_AMOUNT, Issue.SAME_AMOUNT), r.reviews.map { it.issue })
     }
 
     @Test
-    fun virementGroupeUniqueApparie() {
+    fun virementGroupeUniqueEnFileManuelle() {
         val r = run(listOf(sale(1, 700), sale(2, 450), sale(3, 2000)), listOf(transfer(9, 1150)))
-        assertEquals(listOf(1L, 2L), r.links.values.single())
+        assertTrue(r.links.isEmpty())
+        assertEquals(Issue.GROUPED, r.reviews.single().issue)
+        assertEquals(listOf(1L, 2L), r.reviews.single().proposal)
+    }
+
+    @Test
+    fun laisseEnAttenteSansVenteCorrespondante() {
+        val t = transfer(9, 777)
+        var j = FundsTracking.record(emptyList(), Kind.LEFT_PENDING, t.id, emptyList(), 1)
+        assertEquals(Issue.LEFT_PENDING, run(listOf(sale(1, 1000)), listOf(t), j).reviews.single().issue)
+        // Deux appuis : une seule ligne montrée, le journal garde tout.
+        j = FundsTracking.record(j, Kind.LEFT_PENDING, t.id, emptyList(), 2)
+        assertEquals(2, j.size)
+        assertEquals(listOf(2L), FundsTracking.shown(j).map { it.seq })
+        assertTrue(FundsTracking.isParked(j, t.id))
+    }
+
+    @Test
+    fun lotDeVentesDejaMarqueesRecuesPropose() {
+        val got = Chain().with(Step.RECEIVED, d(12), Source.MANUAL)
+        val r = run(listOf(sale(1, 700, chain = got), sale(2, 450, chain = got)), listOf(transfer(9, 1150)))
+        assertTrue(r.links.isEmpty())
+        assertEquals(Issue.GROUPED, r.reviews.single().issue)
+        assertEquals(listOf(1L, 2L), r.reviews.single().proposal)
     }
 
     @Test

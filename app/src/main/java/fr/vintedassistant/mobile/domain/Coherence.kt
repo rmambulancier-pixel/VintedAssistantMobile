@@ -15,7 +15,7 @@ package fr.vintedassistant.mobile.domain
  *   XLJ459 et XLY459, fiches au mauvais lot) : le stock de chaque lot est faux.
  */
 object Coherence {
-    enum class Kind { DUPLICATE_PIECE, DUPLICATE_SALE, VARIANT_MISMATCH, MIXED_LOT }
+    enum class Kind { DUPLICATE_PIECE, DUPLICATE_SALE, VARIANT_MISMATCH, MIXED_LOT, WORDING }
 
     data class Issue(
         val kind: Kind,
@@ -28,9 +28,11 @@ object Coherence {
         val itemId: Long? = null,
         /** DUPLICATE_SALE : l'autre vente de la paire (l'utilisateur choisit celle à supprimer). */
         val pairId: Long? = null,
+        /** WORDING : la validation suit le texte de l'annonce, pas la fiche. */
+        val textKey: String? = null,
     ) {
         /** Clé stable, pour qu'un point jugé correct par l'utilisateur ne revienne plus. */
-        val key: String get() = "${kind.name}:$articleId:${otherId ?: itemId ?: 0}"
+        val key: String get() = textKey ?: "${kind.name}:$articleId:${otherId ?: itemId ?: 0}"
     }
 
     /** Ligne d'achat : identifiant, nom du fournisseur (avec le coloris entre parenthèses), pièces reçues sans fiche. */
@@ -207,6 +209,14 @@ object Coherence {
                     a.id, partner?.id, home?.itemId,
                 )
             }
+        }
+        // 5. Mentions à vérifier (matière, pierre, promesse) : une fois par texte, toutes pièces confondues.
+        articles.filter { it.status.inStock }.groupBy { WordingCheck.key(it) }.forEach { (key, same) ->
+            val a = same.first()
+            val hits = WordingCheck.hits(a)
+            if (hits.isNotEmpty()) out += Issue(
+                Kind.WORDING, "« ${a.title.take(60)} » (${same.size} fiche(s)), mention à vérifier.\n${WordingCheck.line(hits)}", a.id, null, textKey = key,
+            )
         }
         return out
     }

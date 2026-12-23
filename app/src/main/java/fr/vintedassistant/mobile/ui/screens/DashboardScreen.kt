@@ -131,7 +131,10 @@ fun DashboardScreen(
     /** Null : calculé ici à partir des données de l'appli (les captures d'écran le fournissent). */
     todo: HomeTodo? = null,
     now: Long = System.currentTimeMillis(),
+    /** Contrôle des chiffres : fait dans l'appli, pas dans les captures d'écran. */
+    checkFigures: Boolean = false,
 ) {
+    val figures = rememberFigures(checkFigures, articles, sales, stock, contributionRateBp)
     var dialog by remember { mutableStateOf<HomeDialog?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     val actionable = remember(findings) { findings.filterNot { it.title.startsWith("Ventes sans date") } }
@@ -177,7 +180,8 @@ fun DashboardScreen(
                 onFunds = onOpenFunds,
             )
         }
-        item { HeroCard(stats, monthlyGoalEuros, sales, now) }
+        figures?.mismatches?.takeIf { it.isNotEmpty() }?.let { item { FiguresCard(it) } }
+        item { HeroCard(stats, monthlyGoalEuros, sales, now, doubt = figures?.blocking.orEmpty().isNotEmpty()) }
         item {
             val daily = remember(sales, now / 3_600_000) { Charts.daily(sales, 30, now) }
             val monthly = remember(sales, contributionRateBp, now / 3_600_000) { Charts.monthly(sales, contributionRateBp, 6, now) }
@@ -189,12 +193,12 @@ fun DashboardScreen(
             item {
                 val live = LocalLiveListings.current
                 val tallies = remember(articles, live) { PlatformTally.of(articles, live, always = fr.vintedassistant.mobile.domain.MultiListing.PLATFORMS) }
-                HomeStockCard(board, stats.potentialMarginCents, tallies, onOpenStock, onComparePlatform)
+                HomeStockCard(board, figures?.takeIf { it.blocking.isEmpty() }?.upcomingCents, figures?.unpriced ?: 0, tallies, onOpenStock, onComparePlatform)
             }
         }
         item {
             val top = remember(sales, stock, contributionRateBp) { Charts.topProducts(stock, sales, contributionRateBp).take(3) }
-            TopProductsCard(top, stats.totalNetCents + stats.totalSuppliesCents, restock, onOpenPurchases)
+            TopProductsCard(top, stats.totalNetCents, restock, onOpenPurchases)
         }
         item {
             Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {

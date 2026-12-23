@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import fr.vintedassistant.mobile.domain.AccountingBook
+import fr.vintedassistant.mobile.domain.Figures
+import fr.vintedassistant.mobile.domain.MarginAudit
 import fr.vintedassistant.mobile.ui.SectionTitle
 import fr.vintedassistant.mobile.ui.container
 import kotlinx.coroutines.Dispatchers
@@ -48,24 +50,69 @@ fun AccountingSection(onMessage: (String) -> Unit) {
             },
         ) { Text("Recettes et achats $year") }
     }
+    Text("Marge par bijou, par référence et par canal, écarts d'achat et prix cible. Lecture seule, aucun nom d'acheteur.", style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(
+        enabled = !busy,
+        modifier = Modifier.fillMaxWidth(),
+        onClick = {
+            busy = true
+            scope.launch {
+                runCatching { exportMarginAudit(context) }
+                    .onSuccess { context.startActivity(context.container().dataExport.shareIntent(it)) }
+                    .onFailure { onMessage("Export impossible : ${it.message ?: it.javaClass.simpleName}") }
+                busy = false
+            }
+        },
+    ) { Text("Audit de marge") }
 }
 
 private suspend fun exportBooks(context: Context, year: Int): File = withContext(Dispatchers.IO) {
     val c = context.container()
+    refuseIfWrong(loadFigures(context))
     val book = AccountingBook.build(
         year, c.articleRepository.sales.first(), c.purchaseRepository.orders.first(), c.supplies.items.first(),
     )
-    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-    dir.listFiles()?.forEach { it.delete() }
-    val file = File(dir, "etal-livres-$year.zip")
-    ZipOutputStream(file.outputStream().buffered()).use { zip ->
+    zipExport(
+        context, "etal-livres-$year.zip",
         listOf(
             "livre-des-recettes-$year.csv" to AccountingBook.receiptsCsv(book),
             "registre-des-achats-$year.csv" to AccountingBook.purchasesCsv(book),
             "a-lire.txt" to AccountingBook.notes(book),
-        ).forEach { (name, text) ->
-            zip.putNextEntry(ZipEntry(name)); zip.write(text.toByteArray(Charsets.UTF_8)); zip.closeEntry()
+        ),
+    )
+}
+
+private suspend fun exportMarginAudit(context: Context): File = withContext(Dispatchers.IO) {
+    val c = context.container()
+    val params = c.settingsStore.current().netMargin
+    val ebay = c.ebay.vault.let { MarginAudit.EbayRules(it.freeShippingCents, it.bestOffer, it.bestOfferPct) }
+    val figures = loadFigures(context)
+    refuseIfWrong(figures)
+    val report = figures.audit
+    val control = if (figures.mismatches.isEmpty()) "Accueil, Ventes, Stock et audit donnent les mêmes chiffres." else Figures.text(figures.mismatches)
+    zipExport(
+        context, "etal-audit-marge.zip",
+        listOf(
+            "audit-marge.md" to MarginAudit.summary(report, params, ebay) + "\n## Contrôle des chiffres\n\n$control\n",
+            "exemplaires.csv" to MarginAudit.piecesCsv(report),
+            "references.csv" to MarginAudit.referencesCsv(report),
+        ),
+    )
+}
+
+/** Un écart sur les ventes ou l'argent : rien ne sort, le message dit lequel. */
+private fun refuseIfWrong(figures: Figures.State) {
+    if (figures.blocking.isNotEmpty()) throw IllegalStateException("chiffres incohérents. " + Figures.text(figures.blocking))
+}
+
+private fun zipExport(context: Context, name: String, entries: List<Pair<String, String>>): File {
+    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+    dir.listFiles()?.forEach { it.delete() }
+    val file = File(dir, name)
+    ZipOutputStream(file.outputStream().buffered()).use { zip ->
+        entries.forEach { (entry, text) ->
+            zip.putNextEntry(ZipEntry(entry)); zip.write(text.toByteArray(Charsets.UTF_8)); zip.closeEntry()
         }
     }
-    file
+    return file
 }

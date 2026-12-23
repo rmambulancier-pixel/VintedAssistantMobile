@@ -302,13 +302,6 @@ private fun Modifier.androidx_clip(): Modifier =
 private fun MoneyPage(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    SectionTitle("Cotisations")
-    AutoField("Taux de cotisations sociales (%)", Finance.formatRate(settings.contributionRateBp).removeSuffix(" %"),
-        "Taux entre 0 et 100 (exemple : 12,3).", decimal = true) { t ->
-        Finance.parseRatePercent(t)?.let { bp -> onUpdate { it.copy(contributionRateBp = bp) }; true } ?: false
-    }
-    Hint("0 pour un particulier. Micro-entrepreneur : saisis le taux applicable à ton activité (vérifie-le sur le site de l'Urssaf).")
-
     SectionTitle("Bénéfice net")
     NetMarginSettingsSection(settings, onUpdate, onMessage)
 
@@ -420,8 +413,8 @@ private fun PlatformsPage(
 private fun RepublishPage(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit, onEnableReminder: () -> Unit) {
     SectionTitle("Republication")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AutoField("Âge minimal (jours)", settings.republishMinAgeDays.toString(), "Entre 1 et 90.", Modifier.weight(1f)) { t ->
-            intIn(t, 1..90)?.let { v -> onUpdate { it.copy(republishMinAgeDays = v) }; true } ?: false
+        AutoField("Âge minimal (jours)", settings.republishMinAgeDays.toString(), "Entre 7 et 90.", Modifier.weight(1f)) { t ->
+            intIn(t, 7..90)?.let { v -> onUpdate { it.copy(republishMinAgeDays = v) }; true } ?: false
         }
         AutoField("Maximum par jour", settings.republishMaxPerDay.toString(), "Entre 1 et 100.", Modifier.weight(1f)) { t ->
             intIn(t, 1..100)?.let { v -> onUpdate { it.copy(republishMaxPerDay = v) }; true } ?: false

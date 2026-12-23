@@ -198,8 +198,8 @@ fun EbaySettingsSection(onMessage: (String) -> Unit) {
 }
 
 /**
- * Automatismes eBay : trois interrupteurs, désactivés par défaut. Activés, ils agissent seuls une fois par jour et
- * une notification résume ce qui a été fait ; « Lancer maintenant » fait le passage tout de suite.
+ * Actions eBay préparées : interrupteurs désactivés par défaut. Une fois par jour, Étal prépare la liste et prévient ;
+ * rien ne part chez eBay avant « Valider et lancer ».
  */
 @Composable
 internal fun EbayAutopilotSection(enabled: Boolean, run: (String, suspend () -> Unit) -> Unit) {
@@ -208,10 +208,10 @@ internal fun EbayAutopilotSection(enabled: Boolean, run: (String, suspend () -> 
     var tick by remember { mutableStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") tick
     val format = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, java.util.Locale.FRANCE) }
-    SectionTitle("Automatismes eBay")
+    SectionTitle("Actions eBay préparées")
     Text(
-        "Désactivés par défaut. Activés, ils agissent seuls une fois par jour avec les fonctions officielles d'eBay ; " +
-            "une notification résume ce qui a été fait.",
+        "Désactivées par défaut. Activées, Étal prépare une fois par jour la liste des actions et te prévient. " +
+            "Rien ne part chez eBay tant que tu n'as pas relu et validé la liste.",
         style = MaterialTheme.typography.bodySmall,
     )
     val options = listOf(
@@ -239,11 +239,18 @@ internal fun EbayAutopilotSection(enabled: Boolean, run: (String, suspend () -> 
     fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.lastReport(context)?.let { (at, text) ->
         Text("Dernier passage, ${format.format(java.util.Date(at))} :\n$text", style = MaterialTheme.typography.bodySmall)
     }
-    OutlinedButton(
-        onClick = {
-            run("Passage des automatismes…") {
+    var proposal by remember { mutableStateOf<List<String>?>(null) }
+    val prefs = fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs
+    proposal?.let { lines ->
+        AlertDialog(
+            onDismissRequest = { proposal = null },
+            title = { Text(if (lines.isEmpty()) "Rien à valider" else "Valider ces actions eBay ?") },
+            text = { Text(lines.joinToString("\n").ifBlank { "Aucune action à faire pour l'instant." }, Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                TextButton(onClick = {
+                    proposal = null
+                    if (lines.isNotEmpty()) run("Passage validé…") {
                 val c = context
-                val prefs = fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs
                 val report = service.autopilot(
                     offers = prefs.isOn(c, prefs.OFFERS),
                     drops = prefs.isOn(c, prefs.DROPS),
@@ -253,11 +260,24 @@ internal fun EbayAutopilotSection(enabled: Boolean, run: (String, suspend () -> 
                 )
                 fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.saveReport(c, report.lines().joinToString("\n").ifBlank { "Rien à faire pour l'instant." })
                 tick++
+                    }
+                }) { Text(if (lines.isEmpty()) "Fermer" else "Valider et lancer") }
+            },
+            dismissButton = if (lines.isEmpty()) null else ({ TextButton(onClick = { proposal = null }) { Text("Annuler") } }),
+        )
+    }
+    OutlinedButton(
+        onClick = {
+            run("Préparation de la liste…") {
+                proposal = service.preview(
+                    offers = prefs.isOn(context, prefs.OFFERS), drops = prefs.isOn(context, prefs.DROPS),
+                    publish = prefs.isOn(context, prefs.PUBLISH), relist = prefs.isOn(context, prefs.RELIST), marks = prefs.tracker(context),
+                )
             }
         },
         enabled = enabled && fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.anyOn(context),
         modifier = Modifier.fillMaxWidth(),
-    ) { Text("Lancer maintenant") }
+    ) { Text("Préparer et relire") }
 }
 
 /** Page de consentement eBay : l'utilisateur s'y connecte lui-même ; le code d'autorisation est récupéré au retour. */

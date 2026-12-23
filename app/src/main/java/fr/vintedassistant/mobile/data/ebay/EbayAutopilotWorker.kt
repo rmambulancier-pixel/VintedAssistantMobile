@@ -96,13 +96,13 @@ object EbayAutopilotPrefs {
 }
 
 /**
- * Passage quotidien des automatismes eBay activés (réseau requis). Rien ne se passe tant qu'aucun n'est activé.
- * Une notification résume ce qui a été fait.
+ * Préparation quotidienne des actions eBay activées (réseau requis) : lecture seule. Rien ne part chez eBay ; une
+ * notification liste ce qui attend une validation dans Republier › eBay.
  */
 class EbayAutopilotWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = applicationContext
-        // Une remise en ligne refusée par eBay se réessaie chaque jour, même sans automatisme activé.
+        // Une remise en ligne refusée par eBay est rappelée chaque jour, même sans automatisme activé.
         if (!EbayAutopilotPrefs.anyOn(c) && EbayAutopilotPrefs.pending(c).isEmpty()) return Result.success()
         val service = (c as VintedBoostApp).container.ebay
         if (!service.vault.ready) return Result.success()
@@ -116,16 +116,15 @@ class EbayAutopilotWorker(context: Context, params: WorkerParameters) : Coroutin
             is fr.vintedassistant.mobile.domain.HumanScheduler.Decision.Go -> pacer.pace(d)
         }
         return try {
-            val report = service.autopilot(
+            val lines = service.preview(
                 offers = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.OFFERS),
                 drops = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.DROPS),
                 publish = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.PUBLISH),
                 relist = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.RELIST),
                 marks = EbayAutopilotPrefs.tracker(c),
             )
-            val text = report.lines().joinToString("\n").ifBlank { "Rien à faire aujourd'hui." }
-            EbayAutopilotPrefs.saveReport(c, text)
-            if (!report.isEmpty) notify(c, text)
+            EbayAutopilotPrefs.saveReport(c, if (lines.isEmpty()) "Rien à valider aujourd'hui." else "À valider, rien n'a été fait :\n" + lines.joinToString("\n"))
+            if (lines.isNotEmpty()) notify(c, lines)
             pacer.succeeded(fr.vintedassistant.mobile.domain.HumanScheduler.Action.PRICE_WATCH)
             Result.success()
         } catch (e: Exception) {
@@ -155,7 +154,8 @@ class EbayAutopilotWorker(context: Context, params: WorkerParameters) : Coroutin
             )
         }
 
-        private fun notify(context: Context, text: String) {
+        private fun notify(context: Context, lines: List<String>) {
+            val text = lines.joinToString("\n")
             if (!RepublishReminder.canNotify(context)) return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
@@ -163,12 +163,13 @@ class EbayAutopilotWorker(context: Context, params: WorkerParameters) : Coroutin
                 )
             }
             val open = PendingIntent.getActivity(
-                context, 7100, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                context, 7100, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra(RepublishReminder.EXTRA_OPEN_TAB, RepublishReminder.TAB_REPUBLISH),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle("eBay : passage du jour")
+                .setContentTitle("eBay : ${lines.size} point(s) à valider")
                 .setContentText(text.lineSequence().first())
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(open)

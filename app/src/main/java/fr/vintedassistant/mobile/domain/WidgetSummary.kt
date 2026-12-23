@@ -24,6 +24,9 @@ data class WidgetSummary(
     val toListCount: Int = 0,
     /** « Dernière vente : 42,00 € · il y a 2 j », vide sans vente. */
     val lastSale: String = "",
+    /** Bénéfice du mois, toutes charges déduites (même calcul que l'accueil et Ventes) ; vide : non calculé. */
+    val profit: String = "",
+    val salesCount: Int = 0,
 ) {
     companion object {
         /** Dernière vente datée : prix et ancienneté (« aujourd'hui », « hier », « il y a 3 j »). */
@@ -85,6 +88,8 @@ data class WidgetSummary(
                 stock = stock,
                 toListCount = toList,
                 lastSale = lastSaleText(lastSale, today),
+                profit = Money.formatEuros(monthNetCents),
+                salesCount = monthSales,
             )
         }
     }

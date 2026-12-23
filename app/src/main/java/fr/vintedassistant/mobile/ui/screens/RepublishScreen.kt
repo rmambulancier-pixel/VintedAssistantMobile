@@ -28,6 +28,7 @@ import fr.vintedassistant.mobile.domain.ListingTemplates
 import fr.vintedassistant.mobile.domain.Money
 import fr.vintedassistant.mobile.domain.RepublishPlan
 import fr.vintedassistant.mobile.domain.StagnantArticle
+import fr.vintedassistant.mobile.domain.WordingCheck
 import fr.vintedassistant.mobile.ui.PhotoThumb
 import fr.vintedassistant.mobile.ui.SectionTitle
 import fr.vintedassistant.mobile.ui.StatRow
@@ -49,6 +50,9 @@ fun RepublishScreen(
     onOpenInVinted: (Long) -> Unit = {},
     onRepublishAll: (List<Long>) -> Unit = {},
     onApplyAllPrices: (List<Pair<Long, Long>>) -> Unit = {},
+    /** Mentions déjà validées (contrôle des annonces) et validation d'une nouvelle. */
+    wordingChecked: Set<String> = emptySet(),
+    onWordingOk: (String) -> Unit = {},
 ) {
     var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     Column(modifier) {
@@ -59,7 +63,7 @@ fun RepublishScreen(
         if (tab == 0) {
             VintedRepublish(
                 plan, stagnant, settings, Modifier.weight(1f).fillMaxWidth(), onRepublished, onApplyPrice, onOpenArticle,
-                onOpenInVinted, onRepublishAll, onApplyAllPrices,
+                onOpenInVinted, onRepublishAll, onApplyAllPrices, wordingChecked, onWordingOk,
             )
         } else {
             fr.vintedassistant.mobile.ui.ebay.EbayRepublishTab(Modifier.weight(1f).fillMaxWidth(), onOpenArticle)
@@ -79,6 +83,8 @@ private fun VintedRepublish(
     onOpenInVinted: (Long) -> Unit,
     onRepublishAll: (List<Long>) -> Unit,
     onApplyAllPrices: (List<Pair<Long, Long>>) -> Unit,
+    wordingChecked: Set<String>,
+    onWordingOk: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val livePlatforms = LocalLivePlatforms.current
@@ -102,7 +108,7 @@ private fun VintedRepublish(
                         "2. Dans Vinted, colle le texte, publie la nouvelle annonce, puis supprime l'ancienne. " +
                         "3. Reviens ici et appuie sur « C'est republié ». " +
                         "Règles actuelles : annonces en ligne depuis au moins ${daysLabel(settings.republishMinAgeDays)}, " +
-                        "${settings.republishMaxPerDay} par jour au maximum.",
+                        "${settings.republishMaxPerDay} par jour au maximum, de la plus ancienne à la plus récente. Rien n'est publié sans ton appui.",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(12.dp),
                 )
@@ -112,17 +118,22 @@ private fun VintedRepublish(
         if (settings.betaVintedAccepted && plan.today.isNotEmpty()) {
             item {
                 // Sans lien vers l'ancienne annonce, elle ne pourrait pas être supprimée : doublon garanti. Écartée.
-                val ready = plan.today.filter { it.vintedUrl.isNotBlank() }
+                val linked = plan.today.filter { it.vintedUrl.isNotBlank() }
+                val ready = linked.filter { WordingCheck.open(it, wordingChecked).isEmpty() }
                 Button(onClick = { onRepublishAll(ready.map { it.id }) }, enabled = ready.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                     Text("Tout republier en série (${ready.size})")
                 }
-                if (ready.size < plan.today.size) {
+                if (ready.size < linked.size) Text(
+                    "${linked.size - ready.size} annonce(s) retenue(s) : mention à vérifier, détail sur la carte ci-dessous.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                )
+                (plan.today - linked.toSet()).forEach { a ->
                     Text(
-                        "${plan.today.size - ready.size} annonce(s) écartée(s) : fiche sans lien vers l'annonce Vinted actuelle " +
-                            "(ouvre-la dans Vinted intégré et touche « Lier cette page »).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        "Écartée : « ${a.title.take(50)} ». Sa fiche n'a pas de lien vers l'annonce Vinted actuelle, l'ancienne resterait en double. " +
+                            "Colle ce lien dans la fiche, ou ouvre l'annonce dans Vinted intégré et touche « Lier cette page ».",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     )
+                    androidx.compose.material3.TextButton(onClick = { onOpenArticle(a.id) }) { Text("Ouvrir la fiche") }
                 }
                 Text(
                     "L'application ouvre « Vendre » et remplit chaque annonce (photo principale changée). Tu touches « Ajouter », " +
@@ -142,6 +153,8 @@ private fun VintedRepublish(
         items(plan.today, key = { "plan-${it.id}" }) { article ->
             PlanCard(
                 article = article,
+                hits = WordingCheck.open(article, wordingChecked),
+                onWordingOk = { onWordingOk(WordingCheck.key(article)) },
                 onPrepare = {
                     val draft = ListingTemplates.draft(article)
                     val description = article.description.ifBlank { draft.description }
@@ -225,7 +238,7 @@ private fun VintedRepublish(
 }
 
 @Composable
-private fun PlanCard(article: Article, onPrepare: () -> Unit, onDone: () -> Unit, onOpen: () -> Unit, onBeta: (() -> Unit)?) {
+private fun PlanCard(article: Article, hits: List<WordingCheck.Hit>, onWordingOk: () -> Unit, onPrepare: () -> Unit, onDone: () -> Unit, onOpen: () -> Unit, onBeta: (() -> Unit)?) {
     val since = article.lastVisibleAt?.let { ((System.currentTimeMillis() - it) / DAY_MS).toInt() }
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -240,13 +253,17 @@ private fun PlanCard(article: Article, onPrepare: () -> Unit, onDone: () -> Unit
                     }
                 }
             }
+            if (hits.isNotEmpty()) {
+                Text("Retenue, mention à vérifier.\n" + WordingCheck.line(hits), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                androidx.compose.material3.TextButton(onClick = onWordingOk) { Text("J'ai la preuve, valider ces mentions") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onOpen, modifier = Modifier.weight(1f)) { Text("Fiche") }
-                OutlinedButton(onClick = onPrepare, modifier = Modifier.weight(1f)) { Text("Préparer") }
+                OutlinedButton(onClick = onPrepare, enabled = hits.isEmpty(), modifier = Modifier.weight(1f)) { Text("Préparer") }
                 Button(onClick = onDone, modifier = Modifier.weight(1.3f)) { Text("C'est republié") }
             }
             if (onBeta != null) {
-                OutlinedButton(onClick = onBeta, modifier = Modifier.fillMaxWidth()) { Text("Republier dans Vinted intégré (bêta)") }
+                OutlinedButton(onClick = onBeta, enabled = hits.isEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Republier dans Vinted intégré (bêta)") }
             }
         }
     }

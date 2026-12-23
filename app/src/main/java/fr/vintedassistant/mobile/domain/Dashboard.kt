@@ -42,7 +42,7 @@ data class DashboardStats(
     val undatedSalesCount: Int = 0,
     /** Articles (en stock ou vendus) dont le coût d'achat n'est pas renseigné. */
     val missingCostCount: Int = 0,
-    /** Fournitures achetées ce mois-ci et depuis le début : déjà retirées des bénéfices nets ci-dessus. */
+    /** Fournitures hors colis (matériel, fond photo) : montrées à part, le bénéfice est le même que dans Ventes et l'audit. */
     val monthSuppliesCents: Long = 0,
     val totalSuppliesCents: Long = 0,
 )
@@ -150,7 +150,6 @@ fun computeDashboard(
         .sortedWith(compareByDescending<CategoryStats> { it.salesCount }.thenByDescending { it.averageNetCents })
 
     val delays = counted.mapNotNull(::daysToSell)
-    // Les fournitures sont une dépense du mois où elles sont payées (pochettes, matériel), hors coût des bijoux.
     val monthSupplies = Supplies.spentCents(supplies, from = monthStart)
     val totalSupplies = Supplies.spentCents(supplies)
     return DashboardStats(
@@ -161,10 +160,10 @@ fun computeDashboard(
         potentialMarginCents = stock.sumOf { it.marginCents },
         monthSalesCount = month.size,
         monthRevenueCents = month.sumOf { it.salePriceCents },
-        monthNetCents = month.sumOf { Finance.netCents(it, rate) } - monthSupplies,
+        monthNetCents = month.sumOf { Finance.netCents(it, rate) },
         totalSalesCount = counted.size,
         totalRevenueCents = counted.sumOf { it.salePriceCents },
-        totalNetCents = counted.sumOf { Finance.netCents(it, rate) } - totalSupplies,
+        totalNetCents = counted.sumOf { Finance.netCents(it, rate) },
         toShipCount = sales.count { it.shippingStatus == ShippingStatus.TO_SHIP },
         averageDaysToSell = if (delays.isEmpty()) null else delays.average(),
         stagnant = stagnant,

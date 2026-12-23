@@ -62,6 +62,11 @@ object NetMargin {
         val percentBp: Int? get() = if (revenueCents <= 0) null else BigDecimal.valueOf(netCents).multiply(BigDecimal.valueOf(10_000))
             .divide(BigDecimal.valueOf(revenueCents), 0, RoundingMode.HALF_UP).toInt()
 
+        /** Pourcentage affiché, arrondi une seule fois sur les montants exacts : 25,647 % donne « 25,6 % ». */
+        val percentText: String? get() = if (revenueCents <= 0) null else tenthsText(
+            BigDecimal.valueOf(netCents).multiply(BigDecimal.valueOf(1_000)).divide(BigDecimal.valueOf(revenueCents), 0, RoundingMode.HALF_UP).toLong(),
+        )
+
         /** Seuils comparés sur les montants exacts, sans arrondi : 59,99 % reste rouge. */
         val level: Level get() = when {
             revenueCents <= 0 -> Level.NONE
@@ -80,7 +85,7 @@ object NetMargin {
             add("Emballage : −${Money.formatEuros(packagingCents)}")
             add("Cotisations sociales : −${Money.formatEuros(contributionsCents)}")
             add("Impôt : −${Money.formatEuros(taxCents)}")
-            add("Bénéfice net : ${Money.formatEuros(netCents)}" + (percentBp?.let { " (${formatPercent(it)})" } ?: ""))
+            add("Bénéfice net : ${Money.formatEuros(netCents)}" + (percentText?.let { " ($it)" } ?: ""))
         }
     }
 
@@ -94,7 +99,9 @@ object NetMargin {
         shippingCents = shippingCents,
         packagingCents = packagingCents,
         contributionsCents = Finance.contributionsCents(revenueCents, params.effectiveContributionBp),
-        taxCents = Finance.contributionsCents(revenueCents, params.effectiveTaxBp),
+        // Même arrondi que Finance.netCents (un seul taux) : l'accueil, Ventes et l'audit tombent au même centime.
+        taxCents = Finance.contributionsCents(revenueCents, params.effectiveContributionBp + params.effectiveTaxBp) -
+            Finance.contributionsCents(revenueCents, params.effectiveContributionBp),
         floorBp = params.floorBp,
         targetBp = params.targetBp,
     )
@@ -113,8 +120,13 @@ object NetMargin {
     }
 
     /** « 62,7 % » : une décimale, virgule française. */
-    fun formatPercent(bp: Int): String {
-        val tenths = BigDecimal.valueOf(bp.toLong()).divide(BigDecimal.TEN, 0, RoundingMode.HALF_UP).toLong()
+    fun formatPercent(bp: Int): String =
+        tenthsText(BigDecimal.valueOf(bp.toLong()).divide(BigDecimal.TEN, 0, RoundingMode.HALF_UP).toLong())
+
+    /** « 62,7 % » de deux montants, arrondi une seule fois ; null sans chiffre d'affaires. */
+    fun percentOf(netCents: Long, revenueCents: Long): String? = Breakdown(revenueCents, revenueCents - netCents, 0, 0, 0, 0, 0, 0, 0).percentText
+
+    private fun tenthsText(tenths: Long): String {
         val sign = if (tenths < 0) "-" else ""
         val abs = kotlin.math.abs(tenths)
         return "$sign${abs / 10},${abs % 10} %"
@@ -140,7 +152,7 @@ object NetMargin {
         val level = b.level
         if (level != Level.ORANGE && level != Level.RED) return null to null
         if (level == lastNotified) return null to lastNotified
-        val pct = b.percentBp?.let { formatPercent(it) } ?: "?"
+        val pct = b.percentText ?: "?"
         val title = if (level == Level.RED) "Bénéfice net sous le plancher : $pct" else "Bénéfice net sous la cible : $pct"
         val threshold = if (level == Level.RED) "plancher de ${formatPercent(b.floorBp)} franchi"
             else "entre ${formatPercent(b.floorBp)} et ${formatPercent(b.targetBp)}, sous la cible"

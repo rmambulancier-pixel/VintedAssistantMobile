@@ -116,6 +116,7 @@ fun SupplyDialog(
     var supplier by remember { mutableStateOf(initial?.supplier ?: "") }
     var qty by remember { mutableStateOf(initial?.quantity?.toString() ?: "1") }
     var amount by remember { mutableStateOf(initial?.let { Money.formatPlain(it.amountCents) } ?: "") }
+    var offered by remember { mutableStateOf(initial?.offered ?: false) }
     var perParcel by remember { mutableStateOf(initial?.perParcel ?: true) }
     var note by remember { mutableStateOf(initial?.note ?: "") }
     var date by remember { mutableStateOf(initial?.boughtAt ?: now) }
@@ -149,9 +150,14 @@ fun SupplyDialog(
                         FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(k.label) })
                     }
                 }
+                SectionTitle("Origine")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = !offered, onClick = { offered = false }, label = { Text("Achetée") })
+                    FilterChip(selected = offered, onClick = { offered = true; amount = "0" }, label = { Text("Offerte, 0,00 €") })
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Field("Quantité", qty, { qty = it }, Modifier.weight(1f), number = true)
-                    Field("Payé, port compris (€)", amount, { amount = it }, Modifier.weight(1.4f), decimal = true)
+                    if (!offered) Field("Payé, port compris (€)", amount, { amount = it }, Modifier.weight(1.4f), decimal = true)
                 }
                 Field("Fournisseur (facultatif)", supplier, { supplier = it })
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -183,11 +189,11 @@ fun SupplyDialog(
         confirmButton = {
             TextButton(onClick = {
                 val q = qty.trim().toIntOrNull()
-                val cents = Money.parseEuros(amount)
+                val cents = if (offered) 0L else Money.parseEuros(amount)
                 when {
                     label.isBlank() -> error = "Indiquez ce que vous avez acheté."
                     q == null || q < 1 -> error = "Quantité invalide (exemple : 30)."
-                    cents == null || cents <= 0 -> error = "Montant invalide (exemple : 2,84)."
+                    cents == null || (cents <= 0 && !offered) -> error = "Montant invalide (exemple : 2,84)."
                     else -> onSave(
                         Supply(initial?.id ?: 0, date, label.trim(), kind, supplier.trim(), q, cents, perParcel, note.trim()),
                     )

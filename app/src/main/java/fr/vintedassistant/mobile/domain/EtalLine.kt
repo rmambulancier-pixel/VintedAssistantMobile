@@ -16,17 +16,16 @@ object EtalLine {
     data class Reading(val main: String, val status: String = "", val tone: Tone = Tone.NORMAL)
 
     /**
-     * Ligne Étal : « Ventes du mois : X net » ; dessous, les colis (rouge s'il y en a, sinon « Aucun colis à déposer »
-     * en vert), puis le chiffre d'affaires. Le widget ne colore que le premier segment.
+     * Ligne Étal pour Centre : « Ventes du mois : X » (chiffre d'affaires) ; dessous, les colis (rouge s'il y en a,
+     * sinon « Aucun colis à déposer » en vert), puis le nombre de ventes. Le bénéfice a sa propre ligne ([netProfit]) :
+     * un seul bénéfice publié, toutes charges déduites, jamais un « net » d'avant les cotisations à côté.
      */
-    fun etal(s: WidgetSummary): Reading {
-        val parts = s.monthDetail.split(" • ")
-        val net = parts.getOrNull(1)?.removeSuffix(" net")
-        val main = "Ventes du mois : " + (net?.let { "$it net" } ?: s.revenue)
-        val detail = "CA ${s.revenue}"
-        return if (s.parcelsCount > 0) Reading(main, "${s.parcelsCount} colis à déposer · $detail", Tone.RED)
+    fun etal(s: WidgetSummary): Reading = reading(s, "Ventes du mois : ${s.revenue}",
+        if (s.salesCount > 1) "${s.salesCount} ventes" else "${s.salesCount} vente")
+
+    private fun reading(s: WidgetSummary, main: String, detail: String): Reading =
+        if (s.parcelsCount > 0) Reading(main, "${s.parcelsCount} colis à déposer · $detail", Tone.RED)
         else Reading(main, "Aucun colis à déposer · $detail", Tone.GREEN)
-    }
 
     /** Une case du widget « Étal · À suivre » : nombre, unité, libellé, pastille (✓ vert, ! orange ou rouge). */
     data class FollowTile(val count: String, val unit: String, val label: String, val tone: Tone, val glyph: String)
@@ -44,32 +43,93 @@ object EtalLine {
         return parcels to pieces
     }
 
-    /** Étal compact (4 × 1) : titre court « Net du mois : X » pour tenir sur une ligne ; même détail que le centre. */
-    fun etalCompact(s: WidgetSummary): Reading {
-        val r = etal(s)
-        val net = s.monthDetail.split(" • ").getOrNull(1)?.removeSuffix(" net")
-        return r.copy(main = net?.let { "Net du mois : $it" } ?: "Ventes du mois : ${s.revenue}")
-    }
+    /** Étal compact (4 × 1) : bénéfice du mois, colis, chiffre d'affaires. */
+    fun etalCompact(s: WidgetSummary): Reading =
+        reading(s, if (s.profit.isBlank()) "Ventes du mois : ${s.revenue}" else "Bénéfice du mois : ${s.profit}", "CA ${s.revenue}")
 
-    /** Bénéfice net du mois (Coffre#25), avec la couleur de ses seuils ; null sans vente ce mois-ci. */
+    const val PROFIT_MAX = 40
+
+    /**
+     * Bénéfice du mois, en euros et en pourcentage du chiffre d'affaires, 40 caractères au plus : « Bénéfice après
+     * charges 42,00 € · 40,0 % ». Charges : achat, frais, envoi, emballage, cotisations et impôt. Trop long : la
+     * décimale du pourcentage part d'abord, puis les centimes. Couleur des seuils du téléphone, neutre s'ils ne sont
+     * pas réglés ; null sans vente ce mois-ci.
+     */
     fun netProfit(b: NetMargin.Breakdown): Pair<String, Tone>? {
-        val bp = b.percentBp ?: return null
+        val tenths = b.percentText ?: return null
         val tone = when (b.level) {
             NetMargin.Level.GREEN -> Tone.GREEN
             NetMargin.Level.ORANGE -> Tone.ORANGE
             NetMargin.Level.RED -> Tone.RED
-            NetMargin.Level.NONE -> return null
+            NetMargin.Level.NONE -> Tone.NORMAL
         }
-        return "Bénéfice net du mois ${NetMargin.formatPercent(bp)}" to tone
+        val euros = Money.formatEuros(b.netCents)
+        val whole = rounded(b.netCents * 100, b.revenueCents).toString() + " %"
+        val short = Money.formatEuros(rounded(b.netCents, 100) * 100).replace(",00", "")
+        val texts = listOf(euros to tenths, euros to whole, short to whole).map { (e, p) -> "Bénéfice après charges $e · $p" }
+        return (texts.firstOrNull { it.length <= PROFIT_MAX } ?: "Bénéfice net $short · $whole".take(PROFIT_MAX)) to tone
+    }
+
+    private fun rounded(n: Long, d: Long): Long =
+        java.math.BigDecimal.valueOf(n).divide(java.math.BigDecimal.valueOf(d), 0, java.math.RoundingMode.HALF_UP).toLong()
+
+    /** Un détail pour Centre. */
+    data class Detail(val label: String, val value: String, val tone: Tone = Tone.NORMAL)
+
+    const val DETAILS_MAX = 10
+    private val DAY = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.FRANCE)
+
+    /**
+     * Détails pour Centre, dix au plus. Une information inconnue est omise. [month] null : chiffres du mois incohérents,
+     * rien n'est publié sur l'argent. Chiffre d'affaires moins les quatre lignes de charges donne le bénéfice publié.
+     * [models], [pieces], [listings] : trois comptes distincts (bijoux différents, pièces physiquement en main, annonces).
+     */
+    fun details(
+        month: List<Sale>?, params: NetMargin.Params, models: Int, pieces: Int, listings: Int, toShip: List<Sale>, now: Long,
+    ): List<Detail> = buildList {
+        if (month != null) {
+            val counted = month.filter { it.counted }
+            val b = NetMargin.ofPeriod(counted, params)
+            add(Detail("CA du mois", Money.formatEuros(b.revenueCents)))
+            add(Detail("Ventes du mois", "${counted.size}"))
+            if (counted.isNotEmpty()) {
+                // Coût à zéro : non renseigné. Le total serait faux, il est omis.
+                if (counted.none { it.costCents <= 0L }) add(Detail("Coût d'achat", Money.formatEuros(b.costCents)))
+                add(Detail("Frais plateforme et port", Money.formatEuros(b.feesCents + b.shippingCents)))
+                add(Detail("Emballage", Money.formatEuros(b.packagingCents)))
+                add(Detail("Cotisations et impôt", Money.formatEuros(b.contributionsCents + b.taxCents)))
+            }
+        }
+        add(Detail("Modèles en stock", "$models"))
+        add(Detail("Exemplaires en stock", "$pieces"))
+        add(Detail("Annonces en ligne", "$listings"))
+        add(parcels(toShip, now))
+    }.take(DETAILS_MAX)
+
+    /** Colis à déposer. La date limite (5 jours ouvrés) est une règle de Vinted : ailleurs, elle n'est pas donnée. */
+    private fun parcels(toShip: List<Sale>, now: Long): Detail {
+        if (toShip.isEmpty()) return Detail("Colis à déposer", "0", Tone.GREEN)
+        val dues = toShip.filter { it.onVinted }.mapNotNull { ShippingDeadline.due(it, now) }
+        val first = dues.minByOrNull { it.lastDay } ?: return Detail("Colis à déposer", "${toShip.size}", Tone.ORANGE)
+        val what = if (toShip.size > 1) ", le premier avant le " else ", avant le "
+        val text = "${toShip.size}$what${first.lastDay.format(DAY)} inclus" + if (first.late) " (dépassé)" else ""
+        return Detail("Colis à déposer", text, if (first.urgent) Tone.RED else Tone.ORANGE)
     }
 
     /**
-     * Document publié pour Centre (contrat version 1, champ « benefice » en plus) :
-     * {version, genere, principal, statut, ton, benefice?: {texte, ton}}.
+     * Document publié pour Centre (contrat version 1) : {version, genere, principal, statut, ton, benefice?: {texte, ton},
+     * donneesDu?, details?: [{libelle, valeur, ton}]}. [dataAt] : dernier traitement réussi des ventes et des commandes,
+     * jamais l'heure de la réponse ([generatedAt]) ; inconnu, il est omis.
      */
-    fun document(line: Reading, profit: Pair<String, Tone>?, generatedAt: String): JSONObject =
+    fun document(line: Reading, profit: Pair<String, Tone>?, generatedAt: String, dataAt: String? = null, details: List<Detail> = emptyList()): JSONObject =
         JSONObject().put("version", 1).put("genere", generatedAt)
             .put("principal", line.main).put("statut", line.status).put("ton", line.tone.word)
             .put("barres", JSONArray())
-            .apply { profit?.let { put("benefice", JSONObject().put("texte", it.first).put("ton", it.second.word)) } }
+            .apply {
+                profit?.let { put("benefice", JSONObject().put("texte", it.first).put("ton", it.second.word)) }
+                dataAt?.let { put("donneesDu", it) }
+                if (details.isNotEmpty()) put("details", JSONArray().apply {
+                    details.take(DETAILS_MAX).forEach { put(JSONObject().put("libelle", it.label).put("valeur", it.value).put("ton", it.tone.word)) }
+                })
+            }
 }

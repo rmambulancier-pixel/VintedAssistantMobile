@@ -146,7 +146,7 @@ fun EbayRepublishTab(modifier: Modifier, onOpenArticle: (Long) -> Unit) {
                         (if (g.interested) "Attention : des acheteurs la suivent, ils la perdront. " else "") +
                         "Elle compte de nouveau dans ta limite de vente du mois" +
                         (budget?.pieces?.takeIf { it != Int.MAX_VALUE }?.let { " (marge estimée : $it objet(s))" } ?: "") + "." +
-                        (if (!fits) " La marge semble insuffisante : si eBay refuse la remise en ligne, l'annonce restera terminée et Étal réessaiera chaque jour." else ""),
+                        (if (!fits) " La marge semble insuffisante : si eBay refuse la remise en ligne, l'annonce restera terminée et Étal te la rappellera chaque jour." else ""),
                 )
             },
             confirmButton = {
@@ -242,8 +242,8 @@ fun EbayRepublishTab(modifier: Modifier, onOpenArticle: (Long) -> Unit) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Text(
-                    "Sur eBay, Étal agit lui-même par l'API officielle : rien à faire dans l'appli eBay. Une annonce sans vente " +
-                        "depuis ${EbayBoost.EVERY_DAYS} jours est relancée : remise en ligne d'abord (elle redevient « À peine mis en vente » " +
+                    "Sur eBay, Étal agit par l'API officielle, toujours après ta validation. Une annonce sans vente " +
+                        "depuis ${EbayBoost.EVERY_DAYS} jours est proposée, la plus ancienne d'abord : remise en ligne d'abord (elle redevient « À peine mis en vente » " +
                         "et part dans les alertes des recherches sauvegardées), puis baisse d'environ 10 % si rien ne bouge. " +
                         "Une annonce suivie par des acheteurs n'est jamais remise en ligne : ils la perdraient. Elle reçoit une offre ou une baisse.",
                     style = MaterialTheme.typography.bodySmall,
@@ -299,7 +299,7 @@ fun EbayRepublishTab(modifier: Modifier, onOpenArticle: (Long) -> Unit) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             "${pending.size} annonce(s) terminée(s) en attente de remise en ligne : eBay l'a refusée (souvent la limite de vente du mois). " +
-                                "Étal réessaie à chaque passage automatique.",
+                                "Étal attend ta validation.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         OutlinedButton(onClick = {
@@ -415,7 +415,7 @@ fun EbayRepublishTab(modifier: Modifier, onOpenArticle: (Long) -> Unit) {
             }
         }
 
-        item { EbayAutopilotSection(enabled = vault.ready && busy == null) { label, block -> run(label) { block(); "Passage terminé : compte rendu ci-dessous." } } }
+        item { EbayAutopilotSection(enabled = vault.ready && busy == null) { label, block -> run(label) { block(); "Terminé." } } }
         item { Text(" ", Modifier.padding(bottom = 24.dp)) }
     }
 }
@@ -566,10 +566,27 @@ private fun WaitingRow(a: EbayBoost.Advice, relistEnabled: Boolean, onRelist: ()
 @Composable
 private fun BestOfferCard(on: Boolean, pct: Int, example: EbayBoost.Group?, enabled: Boolean, onApply: (Boolean, Int) -> Unit) {
     var choice by remember(pct) { mutableIntStateOf(pct) }
+    // Seuils en lecture seule : aucun changement sans cette confirmation.
+    var asked by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
+    asked?.let { (newOn, newPct) ->
+        AlertDialog(
+            onDismissRequest = { asked = null; choice = pct },
+            title = { Text("Changer les seuils eBay ?") },
+            text = {
+                Text(
+                    if (newOn) "Toutes tes annonces eBay : offre acceptée seule dès $newPct % du prix, refusée seule sous ton plancher. Aujourd'hui : " +
+                        (if (on) "$pct %." else "offre directe désactivée.")
+                    else "« Faire une offre » est retiré de toutes tes annonces eBay.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { asked = null; onApply(newOn, newPct) }) { Text("Changer") } },
+            dismissButton = { TextButton(onClick = { asked = null; choice = pct }) { Text("Annuler") } },
+        )
+    }
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SwitchRow(
-                "« Faire une offre » avec réponse automatique", on, { onApply(it, choice) },
+                "« Faire une offre » avec réponse automatique", on, { asked = it to choice },
                 hint = "Les acheteurs proposent un prix ; eBay accepte seul à partir du seuil choisi et refuse seul sous ton plancher " +
                     "(prix plancher de la fiche, sinon coût + 1 €). Entre les deux, eBay te demande. Vaut aussi pour les annonces publiées ensuite.",
                 enabled = enabled,
@@ -579,7 +596,7 @@ private fun BestOfferCard(on: Boolean, pct: Int, example: EbayBoost.Group?, enab
                 listOf(85, 90, 95).forEach { p ->
                     FilterChip(selected = choice == p, onClick = {
                         choice = p
-                        if (on && p != pct) onApply(true, p)
+                        if (on && p != pct) asked = true to p
                     }, label = { Text("$p %") }, enabled = enabled)
                 }
             }

@@ -284,6 +284,16 @@ fun StockScreen(
         )
     }
 
+    var wording by remember { mutableStateOf<fr.vintedassistant.mobile.domain.Coherence.Issue?>(null) }
+    wording?.let { issue ->
+        AlertDialog(
+            onDismissRequest = { wording = null },
+            title = { Text("Mention à vérifier") },
+            text = { Text(issue.text + "\n\nTant qu'elle n'est ni corrigée ni validée, cette annonce ne se republie pas depuis Étal.") },
+            confirmButton = { TextButton(onClick = { wording = null; issue.articleId?.let(actions.openArticle) }) { Text("Corriger la fiche") } },
+            dismissButton = { TextButton(onClick = { wording = null; actions.ignoreIssue(issue.key) }) { Text("J'ai la preuve, valider") } },
+        )
+    }
     fixVariant?.let { issue ->
         val a = articles.orEmpty().firstOrNull { it.id == issue.articleId }
         val lineName = stock?.products.orEmpty().firstOrNull { p -> p.lots.any { it.itemId == issue.itemId } }?.name.orEmpty()
@@ -358,6 +368,7 @@ fun StockScreen(
                         fr.vintedassistant.mobile.domain.Coherence.Kind.DUPLICATE_SALE -> confirmSale = issue
                         fr.vintedassistant.mobile.domain.Coherence.Kind.VARIANT_MISMATCH -> fixVariant = issue
                         fr.vintedassistant.mobile.domain.Coherence.Kind.MIXED_LOT -> mixedLot = issue
+                        fr.vintedassistant.mobile.domain.Coherence.Kind.WORDING -> wording = issue
                     }
                 })
             }
@@ -489,7 +500,7 @@ fun StockScreen(
             val groups = groupArticles(shown, stock)
             item {
                 Text(
-                    "${shown.size} fiche(s)" + (if (groups.size < shown.size) " en ${groups.size} bijou(x)" else "") +
+                    "${shown.size} fiche(s)" + (if (groups.size < shown.size) " en ${groups.size} groupe(s) de même bijou et même prix" else "") +
                         " · coût ${Money.formatEuros(shown.sumOf { it.costCents })} · affiché ${Money.formatEuros(shown.sumOf { it.priceCents })}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -597,6 +608,7 @@ private fun StockSummary(
                         listOfNotNull(
                             where.multi.takeIf { it > 0 }?.let { if (it > 1) "$it pièces sont sur plusieurs plateformes à la fois." else "1 pièce est sur plusieurs plateformes à la fois." },
                             where.nowhere.takeIf { it > 0 }?.let { "$it en ligne sans annonce connue." },
+                            "Une annonce eBay regroupe plusieurs pièces identiques ; ailleurs, une annonce vaut une pièce.",
                             "Touche une plateforme pour comparer avec ses annonces.",
                         ).joinToString(" "),
                         Modifier.padding(start = 16.dp),
@@ -630,13 +642,13 @@ private fun StockSummary(
                 accent = MaterialTheme.colorScheme.secondary,
             ) {
                 SummaryLine("Colis à préparer", board.toShip, hint = "encore chez moi", onClick = { onSales(SalesFilter.TO_SHIP) })
-                SummaryLine("En route vers l'acheteur", board.shipping, hint = "expédiées", onClick = { onSales(SalesFilter.SHIPPED) })
+                SummaryLine("En route vers l'acheteur", board.shipping, hint = "expédiées, pas encore reçues", onClick = { onSales(SalesFilter.SHIPPED) })
                 SummaryLine("Terminées", board.done, hint = "livrées", onClick = { onSales(SalesFilter.DELIVERED) })
                 if (board.lostParcels > 0) SummaryLine("Colis perdus", board.lostParcels, hint = "pièces sorties du stock", onClick = { onSales(SalesFilter.LOST) })
             }
             if (board.neverReceived > 0 || board.withdrawn > 0) {
                 HorizontalDivider()
-                if (board.neverReceived > 0) SummaryLine("Manquantes", board.neverReceived, hint = "jamais reçues ou perdues, hors stock")
+                if (board.neverReceived > 0) SummaryLine("Manquantes", board.neverReceived, hint = "jamais reçues, hors stock et hors bénéfice à venir")
                 if (board.withdrawn > 0) SummaryLine("Retirées de la vente", board.withdrawn)
             }
             val outside = stock.unlinked
@@ -1055,7 +1067,7 @@ fun ArticleRow(
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(Money.formatEuros(article.priceCents), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "marge ${Money.formatEuros(article.marginCents)}",
+                        "marge brute ${Money.formatEuros(article.marginCents)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (article.marginCents >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                     )
@@ -1195,6 +1207,7 @@ private fun IssuesCard(issues: List<fr.vintedassistant.mobile.domain.Coherence.I
                             fr.vintedassistant.mobile.domain.Coherence.Kind.DUPLICATE_SALE -> if (issue.pairId != null) "Comparer les deux ventes" else "Supprimer la vente en double"
                             fr.vintedassistant.mobile.domain.Coherence.Kind.VARIANT_MISMATCH -> "Corriger"
                             fr.vintedassistant.mobile.domain.Coherence.Kind.MIXED_LOT -> "Corriger le lot"
+                            fr.vintedassistant.mobile.domain.Coherence.Kind.WORDING -> "Vérifier la mention"
                         },
                     )
                 }
@@ -1525,7 +1538,7 @@ private fun GroupCard(items: List<Article>, stock: StockOverview, dateFormat: Da
                     Text(Money.formatEuros(first.priceCents), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     val margin = items.sumOf { it.marginCents } / items.size
                     Text(
-                        "marge ${Money.formatEuros(margin)} / pièce",
+                        "marge brute ${Money.formatEuros(margin)} / pièce",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (margin >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                     )

@@ -22,6 +22,7 @@ class WidgetSummaryTest {
         assertEquals("Aucun colis à déposer", w.parcels)
         assertEquals("9 en ligne • 9 à mettre en vente • 35 en réassort (1 déc)", w.stock)
         assertTrue(w.monthDetail.startsWith("12 ventes"))
+        assertEquals(Money.formatEuros(8150) to 12, w.profit to w.salesCount)
     }
 
     @Test fun `colis urgent`() {

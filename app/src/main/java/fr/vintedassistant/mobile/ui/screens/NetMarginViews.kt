@@ -50,7 +50,7 @@ fun netMarginColor(level: NetMargin.Level): Color = when (level) {
 
 /** « 62,7 % net · orange (sous la cible) » : le mot accompagne toujours la couleur. */
 fun netMarginSummary(b: NetMargin.Breakdown): String {
-    val pct = b.percentBp?.let(NetMargin::formatPercent) ?: return "Bénéfice net : sans objet (prix nul)"
+    val pct = b.percentText ?: return "Bénéfice net : sans objet (prix nul)"
     val word = when (b.level) {
         NetMargin.Level.GREEN -> "vert, au-dessus de la cible de ${NetMargin.formatPercent(b.targetBp)}"
         NetMargin.Level.ORANGE -> "orange, sous la cible de ${NetMargin.formatPercent(b.targetBp)}"

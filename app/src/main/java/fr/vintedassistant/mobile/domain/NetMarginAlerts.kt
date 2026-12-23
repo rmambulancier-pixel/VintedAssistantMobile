@@ -73,7 +73,7 @@ object NetMarginAlerts {
             listOfNotNull(red.takeIf { it > 0 }?.let { "$it sous le plancher" }, orange.takeIf { it > 0 }?.let { "$it sous la cible" })
                 .joinToString(", ", " (", ")")
         val names = grouped.take(5).joinToString(" ; ") { p ->
-            "${p.subject.label.take(40)} ${p.subject.breakdown.percentBp?.let(NetMargin::formatPercent) ?: "?"}"
+            "${p.subject.label.take(40)} ${p.subject.breakdown.percentText ?: "?"}"
         }
         val more = if (grouped.size > 5) " ; et ${grouped.size - 5} autre(s)" else ""
         return title to "$names$more. Détail dans Ventes et sur chaque fiche."

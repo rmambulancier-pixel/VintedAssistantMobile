@@ -45,9 +45,10 @@ data class StockBoard(
             val all = stock.products.flatMap { it.articles } + stock.unlinked
             var toShip = 0; var shipping = 0; var done = 0; var lost = 0
             all.filter { it.status == ArticleStatus.SOLD }.forEach { a ->
-                when (saleOf[a.id]?.shippingStatus) {
+                val sale = saleOf[a.id]
+                when (sale?.shippingStatus) {
                     ShippingStatus.TO_SHIP -> toShip++
-                    ShippingStatus.SHIPPED -> shipping++
+                    ShippingStatus.SHIPPED -> if (sale.onTheWay) shipping++ else done++
                     ShippingStatus.LOST -> lost++
                     else -> done++
                 }

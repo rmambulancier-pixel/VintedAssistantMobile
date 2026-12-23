@@ -63,7 +63,7 @@ object AccountingBook {
         val goods = orders.map {
             Purchase(day(it.orderedAt), it.supplier, it.orderRef, "Marchandises (${it.items.sumOf { i -> i.quantity }} pièces)", it.totalCents)
         }
-        val others = supplies.map { Purchase(day(it.boughtAt), it.supplier, "F${it.id}", "${it.kind.label} : ${it.label}", it.amountCents) }
+        val others = supplies.filter { !it.offered }.map { Purchase(day(it.boughtAt), it.supplier, "F${it.id}", "${it.kind.label} : ${it.label}", it.amountCents) }
         return Book(
             year,
             receipts.sortedWith(compareBy({ it.date }, { it.reference })),

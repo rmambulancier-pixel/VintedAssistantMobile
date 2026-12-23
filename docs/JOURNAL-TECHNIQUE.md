@@ -1731,3 +1731,34 @@ Choix de Mickaël (21 déc., 14 h 40) entre trois modèles : « fiche par bijou,
 
 - Pseudo acheteur Vinted rempli depuis la notification « colis en cours d'acheminement » (pseudo en titre + nom de l'article), seulement sans ambiguïté, sans écraser une saisie.
 - L'export Vinted ne donne pas l'acheteur : les ventes antérieures aux notifications restent vides.
+
+## 1.81.0 (22 décembre 2026)
+
+- `MarginAudit` : audit par exemplaire, référence et global ; cotisations 12,4 %, impôt 0, seuils du téléphone. Aucun acheteur exporté.
+- Données non enregistrées écrites « non connu ». Aucune migration.
+
+## 1.81.1 (22 décembre 2026)
+
+Demande de Mickaël : compléter l'audit sans toucher aux recettes, aux cotisations simulées ni aux seuils eBay. Aucun montant réel ici.
+- Emballage : une vente à 0,00 € conclue avant le premier emballage payé est notée « pochette offerte » (coût réel nul, validé). Une vente plus récente sans emballage reste à vérifier.
+- Correction de la 1.81.0 : sur une vente eBay, `feesCents` est l'envoi payé par le vendeur (`freeShippingCents`), pas une commission. L'audit le compte en envoi ; le bénéfice ne change pas.
+- Écart registre et références ventilé : fournitures, pièces payées jamais reçues, pièces offertes jamais reçues, pièces sans achat, arrondi au centime.
+- Coût d'une vente comparé à celui de son lot : écarts signalés, marge au coût des lots donnée à côté, rien n'est corrigé. Une vente ancienne peut garder un coût antérieur à l'import de sa commande et déclencher une fausse alerte sous le plancher.
+- Pièces sans fiche : rattachées à leur référence et à leur lot, projetées au prix de la fiche du même bijou. Aucune fiche créée (règle de la 1.77.0).
+- Projection : une pièce en ligne sur eBay seulement est calculée au prix eBay, envoi compris. Marge par canal, ventes et annonces.
+- Prix pour la cible par référence, au coût déduit et au coût du lot.
+- Pourcentage affiché arrondi une seule fois (`Breakdown.percentText`) : 25,647 % donnait « 25,7 % ».
+- Seuils eBay lus dans les réglages, jamais écrits.
+
+## 1.82.0 (23 décembre 2026)
+
+Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, automatismes sous validation ; et message de Centre (ligne d'Étal). Aucun montant réel ici.
+- Bénéfice : l'accueil et les widgets ne déduisaient pas les cotisations (ancien réglage à 0), Ventes et l'audit si. `AppSettings.contributionRateBp` est maintenant déduit de `netMargin` ; ancien champ retiré. Fournitures hors colis montrées à part.
+- `Figures` : accueil, Ventes, Stock et audit comparés avant affichage et avant export. Écart sur les ventes ou l'argent : bénéfice masqué, exports refusés.
+- Colis en route : `Sale.onTheWay` partout ; un colis Vinted déjà payé est arrivé. « Toutes » ne compte plus les ventes annulées.
+- Virements : lot ou même montant récent en file manuelle (remplace l'appariement chronologique de la 1.75.4) ; ventes déjà marquées reçues proposées ; « Laisser en attente » sort de « à valider » et n'est plus noté deux fois.
+- `WordingCheck` : mentions de matière, de pierre ou de tenue à vérifier ; republication Vinted et remise en ligne eBay retenues jusqu'à validation. Règle des 3 microns : fiche DGCCRF « Étiquetage des bijoux ».
+- eBay : le passage quotidien prépare et prévient, rien ne part sans « Valider et lancer » ; seuils d'offre jamais réécrits par une baisse de prix. Ancienneté minimale de 7 jours, non réglable en dessous.
+- Emballage prérempli selon l'origine (offerte 0,00 €, achetée à son prix) ; ventes passées intactes.
+- Centre : `principal` porte le chiffre d'affaires, `benefice` le seul bénéfice, en euros et en pourcentage ; `donneesDu` (`Freshness`) et `details` ajoutés, contrat toujours en version 1 (docs/publication-centre.md). Empreinte de Centre déjà renseignée depuis la 1.74.1, vérifiée par test ; une empreinte vide refuse désormais tout le monde.
+- Aucune migration. Tests : 501 unitaires, 0 échec. Non vérifié : affichage et lecture par Centre sur le Pixel, passage eBay réel.

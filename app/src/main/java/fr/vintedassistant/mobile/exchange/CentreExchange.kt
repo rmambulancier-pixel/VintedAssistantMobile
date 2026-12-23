@@ -10,8 +10,14 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Build
 import fr.vintedassistant.mobile.VintedBoostApp
+import fr.vintedassistant.mobile.data.Freshness
 import fr.vintedassistant.mobile.domain.EtalLine
+import fr.vintedassistant.mobile.domain.ModelStock
 import fr.vintedassistant.mobile.domain.NetMargin
+import fr.vintedassistant.mobile.domain.PlatformTally
+import fr.vintedassistant.mobile.domain.ShippingStatus
+import fr.vintedassistant.mobile.domain.StockBoard
+import fr.vintedassistant.mobile.domain.StockLedger
 import fr.vintedassistant.mobile.widget.SalesWidget
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -39,13 +45,16 @@ object CentreExchange {
 
     fun trusted(ctx: Context, pkg: String?): Boolean {
         if (pkg != CENTRE_PACKAGE) return false
-        if (CENTRE_CERT_SHA256.isBlank()) return true
+        if (CENTRE_CERT_SHA256.isBlank()) return false
         if (Build.VERSION.SDK_INT < 28) return false
         val digest = CENTRE_CERT_SHA256.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         return runCatching { ctx.packageManager.hasSigningCertificate(pkg, digest, PackageManager.CERT_INPUT_SHA256) }.getOrDefault(false)
     }
 
-    /** Document publié : ligne Étal et bénéfice net du mois (mêmes paramètres que l'écran Ventes). */
+    /**
+     * Document publié : ligne Étal, bénéfice du mois après charges (mêmes paramètres que l'accueil et Ventes), date des
+     * données et détails. Ventes, chiffre d'affaires ou bénéfice incohérents entre écrans : aucun montant de détail.
+     */
     suspend fun document(ctx: Context): String {
         val c = (ctx.applicationContext as VintedBoostApp).container
         val line = EtalLine.etal(SalesWidget.summary(ctx))
@@ -54,8 +63,25 @@ object CentreExchange {
         val sales = c.articleRepository.sales.first().filter {
             it.dateKnown && YearMonth.from(Instant.ofEpochMilli(it.soldAt).atZone(zone)) == month
         }
-        val profit = EtalLine.netProfit(NetMargin.ofPeriod(sales, c.settingsStore.current().netMargin))
-        return EtalLine.document(line, profit, OffsetDateTime.now().withNano(0).toString()).toString()
+        val params = c.settingsStore.current().netMargin
+        val figures = runCatching { fr.vintedassistant.mobile.ui.screens.loadFigures(ctx) }.getOrNull()
+        val sound = figures?.blocking?.isEmpty() == true
+        val profit = if (sound) EtalLine.netProfit(NetMargin.ofPeriod(sales, params)) else null
+        val now = System.currentTimeMillis()
+        val all = c.articleRepository.sales.first()
+        val articles = c.articleRepository.articles.first()
+        val listings = c.articleRepository.platformListings.first()
+        val stock = StockLedger.build(c.purchaseRepository.orders.first(), articles)
+        val details = EtalLine.details(
+            month = sales.takeIf { sound }, params = params,
+            models = ModelStock.build(stock, listings, all, now).count { it.reserve + it.listed + it.held + it.sold > 0 },
+            pieces = StockBoard.build(stock, all).inHand,
+            listings = PlatformTally.of(articles, listings).sumOf { it.listings },
+            toShip = all.filter { it.shippingStatus == ShippingStatus.TO_SHIP }, now = now,
+        )
+        val dataAt = Freshness.last(ctx, runCatching { c.ebay.vault.lastOrderSync }.getOrDefault(0L))
+            ?.let { Instant.ofEpochMilli(it).atZone(zone).toOffsetDateTime().withNano(0).toString() }
+        return EtalLine.document(line, profit, OffsetDateTime.now().withNano(0).toString(), dataAt, details).toString()
     }
 
     /** Prévient Centre que la ligne d'Étal a changé ; sans Centre installé, la diffusion se perd sans erreur. */

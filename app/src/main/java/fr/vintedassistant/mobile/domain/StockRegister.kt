@@ -154,7 +154,7 @@ object StockRegister {
         ArticleStatus.WITHDRAWN -> State.WITHDRAWN
         ArticleStatus.SOLD -> when (sale?.shippingStatus) {
             ShippingStatus.TO_SHIP -> State.TO_SHIP
-            ShippingStatus.SHIPPED -> State.SHIPPING
+            ShippingStatus.SHIPPED -> if (sale.onTheWay) State.SHIPPING else State.DELIVERED
             ShippingStatus.LOST -> State.LOST_PARCEL
             else -> State.DELIVERED
         }

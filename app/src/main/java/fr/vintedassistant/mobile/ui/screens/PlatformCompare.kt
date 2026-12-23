@@ -87,7 +87,7 @@ private fun PlatformTile(t: PlatformTally.Tally, compact: Boolean, onOpen: ((Sal
             }
             when {
                 t.toRemove > 0 -> Text("${t.toRemove} ${PlatformTally.withdraw(t.platform).tile}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, maxLines = 2)
-                t.pieces != t.listings -> Text("${t.pieces} pièce${if (t.pieces > 1) "s" else ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                t.pieces != t.listings -> Text("pour ${t.pieces} pièce${if (t.pieces > 1) "s" else ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
