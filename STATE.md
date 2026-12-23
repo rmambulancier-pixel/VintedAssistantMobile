@@ -6,6 +6,7 @@
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.83.0 (en préparation, branche `feat/1.83`, pas d'APK) : « justificatif dans Coffre » sur les commandes fournisseur.
 - 1.82.0 : un seul bénéfice partout (toutes charges), contrôle des chiffres, colis et virements réconciliés, mentions à vérifier, eBay préparé puis validé à la main, emballage selon l'origine ; ligne pour Centre : bénéfice après charges, `donneesDu`, `details`.
 - 1.81.1 : audit de marge complété (écart registre et références, marge par canal, coût des lots, réserve sans fiche, prix pour la cible, seuils eBay en lecture seule).
 - 1.81.0 : export « Audit de marge » (par exemplaire, par référence, global).

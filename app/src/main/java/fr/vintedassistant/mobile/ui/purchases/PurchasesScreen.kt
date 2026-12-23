@@ -84,6 +84,15 @@ fun PurchasesScreen(
     }
     val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE) }
     var info by remember { mutableStateOf<String?>(null) }
+    // Justificatifs dans Coffre : relus à chaque retour sur l'écran, hors du fil principal.
+    var coffre by remember { mutableStateOf(fr.vintedassistant.mobile.exchange.CoffreExchange.Answer()) }
+    val refs = remember(orders) { orders.orEmpty().map { it.orderRef }.filter(fr.vintedassistant.mobile.exchange.CoffreExchange::askable) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(refs) {
+        val job = scope.launch {
+            coffre = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { fr.vintedassistant.mobile.exchange.CoffreExchange.ask(context, refs) }
+        }
+        onPauseOrDispose { job.cancel() }
+    }
     @Suppress("UNUSED_VARIABLE") val external = onMessage
     val onMessage: (String) -> Unit = { info = it }
 
@@ -325,6 +334,9 @@ fun PurchasesScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+        if (coffre.cut) item {
+            Text("Lien avec Coffre coupé. Il s'active dans Coffre.", style = MaterialTheme.typography.bodySmall)
+        }
         if (list.isEmpty()) {
             item { Text("Aucun achat. Importe une commande Nihaojewelry ou saisis un achat.", Modifier.padding(vertical = 16.dp)) }
         }
@@ -343,6 +355,7 @@ fun PurchasesScreen(
                                     (if (order.feesCents < 0) ", remise ${euros(-order.feesCents)}" else "") + ")",
                                 style = MaterialTheme.typography.bodySmall,
                             )
+                            if (order.orderRef in coffre.found) Text("justificatif dans Coffre", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                         TextButton(onClick = { deleteOrder = order }) { Text("Supprimer") }
                     }

@@ -1762,3 +1762,8 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Emballage prérempli selon l'origine (offerte 0,00 €, achetée à son prix) ; ventes passées intactes.
 - Centre : `principal` porte le chiffre d'affaires, `benefice` le seul bénéfice, en euros et en pourcentage ; `donneesDu` (`Freshness`) et `details` ajoutés, contrat toujours en version 1 (docs/publication-centre.md). Empreinte de Centre déjà renseignée depuis la 1.74.1, vérifiée par test ; une empreinte vide refuse désormais tout le monde.
 - Aucune migration. Tests : 501 unitaires, 0 échec. Non vérifié : affichage et lecture par Centre sur le Pixel, passage eBay réel.
+
+## 1.83.0 (en préparation, pas d'APK)
+
+- Achats : « justificatif dans Coffre » sur une commande quand Coffre en a un (`CoffreExchange`, docs/echange-coffre.md). Références MANUEL jamais demandées, certificat vérifié, rien d'enregistré. Écrit d'après le message de Coffre transmis par Mickaël ; dépôt Coffre non ouvert.
+- Non vérifié : échange réel avec Coffre sur le Pixel.
