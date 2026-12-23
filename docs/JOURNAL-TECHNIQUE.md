@@ -1766,4 +1766,5 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 ## 1.83.0 (en préparation, pas d'APK)
 
 - Achats : « justificatif dans Coffre » sur une commande quand Coffre en a un (`CoffreExchange`, docs/echange-coffre.md). Références MANUEL jamais demandées, certificat vérifié, rien d'enregistré. Écrit d'après le message de Coffre transmis par Mickaël ; dépôt Coffre non ouvert.
-- Non vérifié : échange réel avec Coffre sur le Pixel.
+- Affichage, d'après les captures de la 1.82.0 : vert et orange lisibles sur fond sombre, jours du graphique non coupés, part du bénéfice arrondie au plus proche au lieu d'être tronquée.
+- Non vérifié : échange réel avec Coffre sur le Pixel, rendu de ces retouches.

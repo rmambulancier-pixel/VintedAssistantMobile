@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -39,11 +40,17 @@ import java.time.ZoneId
 
 private val Green = Color(0xFF2E7D32)
 private val Orange = Color(0xFFE65100)
+/** Fond sombre : mêmes teintes, éclaircies pour rester lisibles. */
+private val GreenOnDark = Color(0xFF7DD69B)
+private val OrangeOnDark = Color(0xFFF5B54A)
+
+@Composable
+private fun dark() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
 @Composable
 fun netMarginColor(level: NetMargin.Level): Color = when (level) {
-    NetMargin.Level.GREEN -> Green
-    NetMargin.Level.ORANGE -> Orange
+    NetMargin.Level.GREEN -> if (dark()) GreenOnDark else Green
+    NetMargin.Level.ORANGE -> if (dark()) OrangeOnDark else Orange
     NetMargin.Level.RED -> MaterialTheme.colorScheme.error
     NetMargin.Level.NONE -> MaterialTheme.colorScheme.outline
 }

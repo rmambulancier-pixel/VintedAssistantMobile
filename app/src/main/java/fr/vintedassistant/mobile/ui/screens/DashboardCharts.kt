@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -53,6 +54,7 @@ import fr.vintedassistant.mobile.domain.NetMargin
 import fr.vintedassistant.mobile.domain.Restock
 import fr.vintedassistant.mobile.domain.StockBoard
 import fr.vintedassistant.mobile.ui.PhotoThumb
+import kotlin.math.roundToInt
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -284,7 +286,7 @@ fun RevenueChart(daily: List<Charts.Day>, monthly: List<Charts.Month>, previousW
                 }
             }
             Row(Modifier.fillMaxWidth()) {
-                bars.forEach { Text(it.axis, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 1, softWrap = false) }
+                bars.forEach { Text(it.axis, Modifier.weight(1f).wrapContentWidth(unbounded = true), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 1, softWrap = false) }
             }
             Text(
                 selected?.let { bars.getOrNull(it)?.caption } ?: if (mode == 2) "Bleu clair : chiffre d'affaires ; vert : bénéfice. Touche une barre pour le détail." else "Touche une barre pour le détail du jour.",
@@ -374,7 +376,7 @@ fun TopProductsCard(top: List<Charts.Top>, totalNetCents: Long, restock: List<Re
                             Box(Modifier.fillMaxWidth((t.netCents.toFloat() / max).coerceIn(0.03f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Viz.GREEN))
                         }
                         Text(
-                            (if (totalNetCents > 0) "${t.netCents * 100 / totalNetCents} % du bénéfice • " else "") +
+                            (if (totalNetCents > 0) "${(t.netCents * 100.0 / totalNetCents).roundToInt()} % du bénéfice • " else "") +
                                 "${plural(t.sold, "vendu")} • ${Money.formatEuros(t.netCents / t.sold)}/pièce" +
                                 (t.averageDays?.let { " • " + days(it) } ?: ""),
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
@@ -459,7 +461,7 @@ fun HomeStockCard(
             }
             Text(
                 "À venir : au prix affiché, toutes charges déduites, si tout se vend." +
-                    (if (unpriced > 0) " ${plural(unpriced, "pièce")} sans prix, non comptée(s)." else "") +
+                    (if (unpriced > 0) " ${plural(unpriced, "pièce")} sans prix, hors calcul." else "") +
                     (if (board.neverReceived > 0) " ${plural(board.neverReceived, "manquante")}, hors stock et hors calcul." else ""),
                 style = MaterialTheme.typography.labelSmall, color = muted,
             )
