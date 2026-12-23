@@ -1762,3 +1762,14 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Emballage prérempli selon l'origine (offerte 0,00 €, achetée à son prix) ; ventes passées intactes.
 - Centre : `principal` porte le chiffre d'affaires, `benefice` le seul bénéfice, en euros et en pourcentage ; `donneesDu` (`Freshness`) et `details` ajoutés, contrat toujours en version 1 (docs/publication-centre.md). Empreinte de Centre déjà renseignée depuis la 1.74.1, vérifiée par test ; une empreinte vide refuse désormais tout le monde.
 - Aucune migration. Tests : 501 unitaires, 0 échec. Non vérifié : affichage et lecture par Centre sur le Pixel, passage eBay réel.
+
+## 1.83.0 (23 décembre 2026)
+
+- Achats : « justificatif dans Coffre » sur une commande quand Coffre en a un (`CoffreExchange`, docs/echange-coffre.md). Références MANUEL jamais demandées, certificat vérifié, rien d'enregistré. Écrit d'après le message de Coffre transmis par Mickaël ; dépôt Coffre non ouvert.
+- Affichage, d'après les captures de la 1.82.0 : vert et orange lisibles sur fond sombre, jours du graphique non coupés, part du bénéfice arrondie au plus proche au lieu d'être tronquée.
+- Relecture des PR 32 et 34 (remise en vente après vente), non fusionnées. Décision de Mickaël du 23 décembre : pas de nouvelle annonce ni de nouvelles photos pour chaque exemplaire identique. `ListingHandover` et la reprise des photos restent tels quels ; `NextPiece` prépare déjà la fiche suivante. Points relevés dans ces PR : file aveugle à un exemplaire identique déjà en annonce, second contrôle de texte différent de `WordingCheck`, envoi eBay offert oublié dans le prix.
+- `WordingCheck` : « peaux sensibles » ajouté, mention niée (« non résistant à l'eau ») ignorée.
+- PR 32, 33 et 34 fermées sans fusion à la demande de Mickaël, branches gardées. Vitrine Facebook et Instagram réécrite sans la file de la 32 : `Showcase` (légende, lien et prix de l'annonce, mentions à vérifier), `ShowcaseStore` (publications dans les réglages, donc dans la sauvegarde), `ShowcasePanel`. Elle ne touche ni aux annonces ni au stock. Une publication reste bonne tant que son annonce vit, même passée à un exemplaire identique ; sinon l'accueil le signale. Aucune publication automatique, aucun identifiant Meta.
+- eBay : ajout automatique de l'exemplaire suivant à l'annonce groupée gardé.
+- Aucune migration.
+- Non vérifié : échange réel avec Coffre sur le Pixel, partage vers Facebook et Instagram, rendu de ces retouches.

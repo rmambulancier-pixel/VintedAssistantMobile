@@ -15,10 +15,15 @@
         <package android:name="com.ebay.mobile" />
         <package android:name="co.opla.app" />
         <package android:name="com.depop" />
+        <!-- Vitrine : partage des photos, rien n'est lu. -->
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.instagram.android" />
         <!-- MoneyPilot (comptes du foyer) : échange local, voir docs/echange-moneypilot.md. -->
         <package android:name="app.moneypilot" />
         <!-- Centre (centre de commandement) : le prévenir quand la ligne d'Étal change. -->
         <package android:name="fr.centre.app" />
+        <!-- Coffre : dit si un justificatif existe pour une commande, voir docs/echange-coffre.md. -->
+        <package android:name="fr.coffre.app" />
         <provider android:authorities="app.moneypilot.echange" />
     </queries>
 

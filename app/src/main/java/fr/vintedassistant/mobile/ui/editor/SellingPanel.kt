@@ -49,7 +49,9 @@ import java.util.Date
 import java.util.Locale
 
 /** Envoie les photos à l'appli de la plateforme si elle est installée, sinon propose le choix de l'appli. */
-fun sharePhotosTo(context: Context, platform: SalePlatform, uris: List<Uri>) {
+fun sharePhotosTo(context: Context, platform: SalePlatform, uris: List<Uri>) = sharePhotosTo(context, SellerApps.packageOf(platform.label), uris)
+
+fun sharePhotosTo(context: Context, pkg: String, uris: List<Uri>) {
     if (uris.isEmpty()) {
         Toast.makeText(context, "Aucune photo à partager", Toast.LENGTH_SHORT).show()
         return
@@ -58,7 +60,7 @@ fun sharePhotosTo(context: Context, platform: SalePlatform, uris: List<Uri>) {
     else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris)))
         .setType("image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     try {
-        context.startActivity(Intent(send).setPackage(SellerApps.packageOf(platform.label)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent(send).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
         context.startActivity(Intent.createChooser(send, "Envoyer les photos vers…").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

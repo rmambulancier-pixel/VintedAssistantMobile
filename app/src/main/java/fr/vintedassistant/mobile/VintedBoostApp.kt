@@ -157,6 +157,8 @@ class AppContainer(context: Context) {
     val photoStore = PhotoStore(context)
     val labelStore = LabelStore(context)
     val settingsStore = SettingsStore(context.getSharedPreferences(SettingsStore.PREFS_NAME, Context.MODE_PRIVATE))
+    /** Publications Facebook et Instagram, dans les réglages : sauvegardées avec eux. */
+    val showcase = fr.vintedassistant.mobile.data.ShowcaseStore(context.getSharedPreferences(SettingsStore.PREFS_NAME, Context.MODE_PRIVATE))
     val assistant = ListingAssistant(context)
     val photoEnhancer = fr.vintedassistant.mobile.data.files.PhotoEnhancer(context)
     val labelScanner = fr.vintedassistant.mobile.data.files.LabelScanner(context)

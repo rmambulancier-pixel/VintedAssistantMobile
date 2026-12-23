@@ -92,11 +92,13 @@ data class HomeTodo(
     val bank: Int = 0,
     /** Virements reçus à rattacher à leurs ventes. */
     val funds: Int = 0,
+    /** Publications Facebook ou Instagram dont l'annonce est partie ou a changé de prix. */
+    val showcase: Int = 0,
 ) {
-    val empty: Boolean get() = toShip + toList + removals + stale + checks + bank + funds == 0
+    val empty: Boolean get() = toShip + toList + removals + stale + checks + bank + funds + showcase == 0
 }
 
-private enum class HomeDialog { REMOVALS, STALE, CHECKS, BANK }
+private enum class HomeDialog { REMOVALS, SHOWCASE, STALE, CHECKS, BANK }
 
 /**
  * Accueil : la salutation, le mois en un coup d'œil, ce qu'il y a à faire, l'évolution des ventes, le stock par
@@ -143,6 +145,7 @@ fun DashboardScreen(
 
     when (dialog) {
         HomeDialog.REMOVALS -> HomeDetailDialog("À retirer ailleurs", close) { RemovalsCard(onOpenArticle, framed = false) }
+        HomeDialog.SHOWCASE -> HomeDetailDialog("Vitrine à corriger", close) { fr.vintedassistant.mobile.ui.editor.ShowcaseTodo() }
         HomeDialog.STALE -> HomeDetailDialog("Annonces qui stagnent", close) {
             StaleListingsCard(onOpenArticle, framed = false)
             val vinted = stats?.stagnant?.size ?: 0
@@ -174,6 +177,7 @@ fun DashboardScreen(
                 onShip = onOpenSales,
                 onList = onOpenStock,
                 onRemovals = { dialog = HomeDialog.REMOVALS },
+                onShowcase = { dialog = HomeDialog.SHOWCASE },
                 onStale = { dialog = HomeDialog.STALE },
                 onChecks = { if (actionable.isNotEmpty()) dialog = HomeDialog.CHECKS else onOpenStock() },
                 onBank = { dialog = HomeDialog.BANK },
@@ -232,6 +236,12 @@ private fun rememberHomeTodo(
     val removals = remember(articles, rows, refresh) {
         EbayBulk.removals(articles, MultiListing.withVinted(rows, articles), ebayAutomatic = c.ebay.vault.connected).size
     }
+    val posts by c.showcase.posts.collectAsState()
+    // Annonces pas encore lues : rien n'est signalé à tort à l'ouverture.
+    val showcase = remember(articles, rows, posts) {
+        if (rows.isEmpty() || articles.isEmpty()) 0
+        else posts.count { fr.vintedassistant.mobile.domain.Showcase.stateOf(it, articles, rows) != fr.vintedassistant.mobile.domain.Showcase.State.OK }
+    }
     val prefs = remember { snoozes(context) }
     val stale = remember(articles, rows, now / 3_600_000, refresh) {
         val freeShip = c.ebay.vault.freeShippingCents
@@ -269,6 +279,7 @@ private fun rememberHomeTodo(
         checks = findings.sumOf { it.lines.size } + issues,
         bank = bank,
         funds = funds,
+        showcase = showcase,
     )
 }
 
@@ -279,6 +290,7 @@ private fun TodoCard(
     onShip: () -> Unit,
     onList: () -> Unit,
     onRemovals: () -> Unit,
+    onShowcase: () -> Unit,
     onStale: () -> Unit,
     onChecks: () -> Unit,
     onBank: () -> Unit,
@@ -315,6 +327,7 @@ private fun TodoCard(
                 ).takeIf { t.toShip > 0 },
                 Item(t.funds, "Virements à valider", "reçus, à rattacher à leurs ventes", scheme.primary, onFunds).takeIf { t.funds > 0 },
                 Item(t.removals, "À retirer ailleurs", "vendues, encore en ligne sur une autre plateforme", scheme.error, onRemovals).takeIf { t.removals > 0 },
+                Item(t.showcase, "Vitrine à corriger", "Facebook ou Instagram : annonce partie ou prix changé", scheme.error, onShowcase).takeIf { t.showcase > 0 },
                 Item(t.toList, "À mettre en vente", "reçues ou en brouillon, pas encore en ligne", scheme.primary, onList).takeIf { t.toList > 0 },
                 Item(t.stale, "Annonces qui stagnent", "en ligne depuis longtemps sans vendre", scheme.tertiary, onStale).takeIf { t.stale > 0 },
                 Item(t.checks, "Points à vérifier", "doublons, liens, ventes à rattacher", scheme.tertiary, onChecks).takeIf { t.checks > 0 },
