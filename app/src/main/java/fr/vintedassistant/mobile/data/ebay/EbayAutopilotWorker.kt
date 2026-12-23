@@ -31,6 +31,8 @@ object EbayAutopilotPrefs {
     const val DROPS = "drops"
     const val PUBLISH = "publish"
     const val RELIST = "relist"
+    /** Vrai : le passage quotidien agit seul ; faux : il prépare une liste à valider. */
+    private const val K_AUTO = "auto"
     private const val K_RELISTS = "relists"
     private const val K_PENDING = "pending"
     private const val K_REPORT = "report"
@@ -38,6 +40,9 @@ object EbayAutopilotPrefs {
 
     private fun prefs(c: Context) = c.getSharedPreferences("ebay_autopilot", Context.MODE_PRIVATE)
     private fun marks(c: Context) = c.getSharedPreferences("stale_listings", Context.MODE_PRIVATE)
+
+    fun auto(c: Context): Boolean = prefs(c).getBoolean(K_AUTO, true)
+    fun setAuto(c: Context, on: Boolean) = prefs(c).edit().putBoolean(K_AUTO, on).apply()
 
     fun isOn(c: Context, key: String): Boolean = prefs(c).getBoolean(key, false)
     fun set(c: Context, key: String, on: Boolean) = prefs(c).edit().putBoolean(key, on).apply()
@@ -96,8 +101,8 @@ object EbayAutopilotPrefs {
 }
 
 /**
- * Préparation quotidienne des actions eBay activées (réseau requis) : lecture seule. Rien ne part chez eBay ; une
- * notification liste ce qui attend une validation dans Republier › eBay.
+ * Passage quotidien des actions eBay activées (réseau requis). Seul ([EbayAutopilotPrefs.auto], choix de Mickaël du
+ * 23 décembre 2026), il agit et rend compte ; sinon il prépare une liste à valider dans Republier › eBay.
  */
 class EbayAutopilotWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -116,15 +121,21 @@ class EbayAutopilotWorker(context: Context, params: WorkerParameters) : Coroutin
             is fr.vintedassistant.mobile.domain.HumanScheduler.Decision.Go -> pacer.pace(d)
         }
         return try {
-            val lines = service.preview(
-                offers = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.OFFERS),
-                drops = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.DROPS),
-                publish = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.PUBLISH),
-                relist = EbayAutopilotPrefs.isOn(c, EbayAutopilotPrefs.RELIST),
-                marks = EbayAutopilotPrefs.tracker(c),
-            )
-            EbayAutopilotPrefs.saveReport(c, if (lines.isEmpty()) "Rien à valider aujourd'hui." else "À valider, rien n'a été fait :\n" + lines.joinToString("\n"))
-            if (lines.isNotEmpty()) notify(c, lines)
+            val p = EbayAutopilotPrefs
+            val offers = p.isOn(c, p.OFFERS)
+            val drops = p.isOn(c, p.DROPS)
+            val publish = p.isOn(c, p.PUBLISH)
+            val relist = p.isOn(c, p.RELIST)
+            if (p.auto(c)) {
+                val report = service.autopilot(offers, drops, publish, relist, p.tracker(c), auto = true)
+                val lines = report.lines()
+                p.saveReport(c, lines.joinToString("\n").ifBlank { "Rien à faire aujourd'hui." })
+                if (!report.isEmpty) notify(c, if (report.held.isEmpty()) "eBay : passage du jour" else "eBay : ${report.held.size} point(s) à valider", lines)
+            } else {
+                val lines = service.preview(offers, drops, publish, relist, p.tracker(c))
+                p.saveReport(c, if (lines.isEmpty()) "Rien à valider aujourd'hui." else "À valider, rien n'a été fait :\n" + lines.joinToString("\n"))
+                if (lines.isNotEmpty()) notify(c, "eBay : ${lines.size} point(s) à valider", lines)
+            }
             pacer.succeeded(fr.vintedassistant.mobile.domain.HumanScheduler.Action.PRICE_WATCH)
             Result.success()
         } catch (e: Exception) {
@@ -154,7 +165,7 @@ class EbayAutopilotWorker(context: Context, params: WorkerParameters) : Coroutin
             )
         }
 
-        private fun notify(context: Context, lines: List<String>) {
+        private fun notify(context: Context, title: String, lines: List<String>) {
             val text = lines.joinToString("\n")
             if (!RepublishReminder.canNotify(context)) return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -169,7 +180,7 @@ class EbayAutopilotWorker(context: Context, params: WorkerParameters) : Coroutin
             )
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle("eBay : ${lines.size} point(s) à valider")
+                .setContentTitle(title)
                 .setContentText(text.lineSequence().first())
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(open)

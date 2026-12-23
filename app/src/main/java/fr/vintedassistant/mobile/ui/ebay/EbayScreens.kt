@@ -208,11 +208,16 @@ internal fun EbayAutopilotSection(enabled: Boolean, run: (String, suspend () -> 
     var tick by remember { mutableStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") tick
     val format = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, java.util.Locale.FRANCE) }
-    SectionTitle("Actions eBay préparées")
+    SectionTitle("Automatismes eBay")
     Text(
-        "Désactivées par défaut. Activées, Étal prépare une fois par jour la liste des actions et te prévient. " +
-            "Rien ne part chez eBay tant que tu n'as pas relu et validé la liste.",
+        "Active ce que tu veux confier à Étal : il s'en occupe une fois par jour et te prévient.",
         style = MaterialTheme.typography.bodySmall,
+    )
+    fr.vintedassistant.mobile.ui.SwitchRow(
+        "Lancer sans me demander", fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.auto(context),
+        { on -> fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.setAuto(context, on); tick++ },
+        hint = "Une baisse ou une offre sous ta marge plancher, et une fiche avec une mention à vérifier, attendent toujours ta validation. " +
+            "Désactivé : Étal prépare la liste, rien ne part sans toi.",
     )
     val options = listOf(
         Triple(fr.vintedassistant.mobile.data.ebay.EbayAutopilotPrefs.OFFERS, "Offres aux acheteurs intéressés",
