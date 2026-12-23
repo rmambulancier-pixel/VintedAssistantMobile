@@ -36,6 +36,25 @@ class EbayAutopilotTest {
         assertFalse(EbayAutopilot.message(900).contains("<"))
     }
 
+    @Test fun `rien ne baisse seul sous la marge plancher`() {
+        val p = NetMargin.Params(contributionRateBp = 1000, floorBp = 6000)
+        // 9,00 € moins 0,90 de cotisations, 0,10 d'emballage : 60 % demande 5,40 € de net, donc 2,60 € de coût au plus.
+        assertTrue(EbayAutopilot.keepsMargin(900, 260, 10, p))
+        assertFalse(EbayAutopilot.keepsMargin(900, 261, 10, p))
+        // Plancher non réglé, coût ou prix inconnu : validation à la main.
+        assertFalse(EbayAutopilot.keepsMargin(900, 100, 0, NetMargin.Params()))
+        assertFalse(EbayAutopilot.keepsMargin(900, 0, 0, p))
+        assertFalse(EbayAutopilot.keepsMargin(0, 100, 0, p))
+        // Annonce groupée : le coût le plus élevé compte.
+        val plan = EbayAutopilot.offers(listOf("111111111111"), listOf(art(1, 1000, cost = 100), art(2, 1000, cost = 300)),
+            listOf(row(1, 1, "111111111111", 1000), row(2, 2, "111111111111", 1000, sku = "ETAL-1")), { 0L }, 100 * day).single()
+        assertEquals(300L, plan.costCents)
+        // Ce qui est retenu est annoncé.
+        val r = EbayAutopilot.Report(held = listOf("« Bague » baisse sous ta marge plancher"))
+        assertFalse(r.isEmpty)
+        assertTrue(r.lines().single().startsWith("À valider"))
+    }
+
     @Test fun `baisses automatiques apres 21 jours, une annonce groupee compte une fois`() {
         val articles = listOf(art(1, 1000), art(2, 1000), art(5, 1200))
         val rows = listOf(row(1, 1, "111111111111", 1000), row(2, 2, "111111111111", 1000, sku = "ETAL-1"), row(5, 5, "555555555555", 1200, published = 90 * day))

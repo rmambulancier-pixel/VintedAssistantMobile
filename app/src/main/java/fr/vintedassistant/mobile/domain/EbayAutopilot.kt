@@ -13,7 +13,17 @@ object EbayAutopilot {
     /** Identifiant d'annonce eBay tiré du lien (« …/itm/123456789012 » ou « …/itm/titre/123456789012 »). */
     fun listingIdOf(url: String): String? = Regex("""/itm/(?:[^/?#]+/)?(\d{9,})""").find(url)?.groupValues?.get(1)
 
-    data class OfferPlan(val listingId: String, val sku: String, val articleId: Long, val title: String, val priceCents: Long, val offerCents: Long)
+    data class OfferPlan(val listingId: String, val sku: String, val articleId: Long, val title: String, val priceCents: Long, val offerCents: Long, val costCents: Long = 0)
+
+    /**
+     * Un prix baissé sans validation doit garder la marge plancher réglée sur le téléphone, cotisations, emballage et envoi
+     * offert compris ([costCents] : achat et envoi). Plancher non réglé : rien ne baisse sans validation.
+     */
+    fun keepsMargin(priceCents: Long, costCents: Long, packagingCents: Long, params: NetMargin.Params): Boolean {
+        if (params.floorBp <= 0 || priceCents <= 0 || costCents <= 0) return false
+        val net = NetMargin.compute(priceCents, costCents, 0, packagingCents, 0, params).netCents
+        return net * 10_000 >= params.floorBp * priceCents
+    }
 
     /**
      * Offres à envoyer : annonces signalées par eBay comme ayant des acheteurs intéressés (favoris, panier
@@ -33,7 +43,7 @@ object EbayAutopilot {
             val offer = StaleListings.suggest(price, pieces.maxOf { it.costCents }, pieces.mapNotNull { it.floorPriceCents }.maxOrNull())
                 ?: return@mapNotNull null
             if (offer * 100 > price * 95) return@mapNotNull null
-            OfferPlan(lid, group.first().sku, pieces.first().id, pieces.first().title, price, offer)
+            OfferPlan(lid, group.first().sku, pieces.first().id, pieces.first().title, price, offer, pieces.maxOf { it.costCents })
         }
     }
 
@@ -60,9 +70,11 @@ object EbayAutopilot {
         val relisted: List<String> = emptyList(),
         val restored: Int = 0,
         val pendingLeft: Int = 0,
+        /** Ce que le passage automatique a laissé à valider, et pourquoi. */
+        val held: List<String> = emptyList(),
     ) {
         val isEmpty: Boolean get() = offers == 0 && drops.isEmpty() && published == 0 && added == 0 && toComplete == 0 &&
-            errors.isEmpty() && relisted.isEmpty() && restored == 0
+            errors.isEmpty() && relisted.isEmpty() && restored == 0 && held.isEmpty()
 
         fun lines(): List<String> = buildList {
             if (offers > 0) add("$offers offre(s) envoyée(s)" + (if (offerBuyers > 0) " à $offerBuyers acheteur(s) intéressé(s)" else "") + ".")
@@ -74,6 +86,7 @@ object EbayAutopilot {
             if (added > 0) add("$added pièce(s) ajoutée(s) à des annonces existantes.")
             if (toComplete > 0) add("$toComplete fiche(s) à compléter avant publication (Stock › Tout sur eBay).")
             if (limitReached) add("Limite de vente eBay atteinte : la suite attend.")
+            if (held.isNotEmpty()) add("À valider dans Republier › eBay : " + held.joinToString(" ; ") + ".")
             errors.take(3).forEach { add(it) }
         }
     }
