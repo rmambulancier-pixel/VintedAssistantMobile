@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.planning
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,7 +67,7 @@ fun PlanningScreen(articles: List<Article>?, modifier: Modifier, onOpenArticle: 
     val context = LocalContext.current
     val c = remember { context.container() }
     val scope = rememberCoroutineScope()
-    val sales by c.articleRepository.sales.collectAsState(initial = emptyList())
+    val sales by c.articleRepository.sales.collectAsStateWithLifecycle(initialValue = emptyList())
     val summary = remember(sales) { SalesTiming.summarize(sales) }
     val covers = remember { CoverLog(context.filesDir) }
     var status by remember { mutableStateOf<String?>(null) }

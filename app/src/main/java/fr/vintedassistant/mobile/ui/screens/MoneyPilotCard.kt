@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,8 +37,8 @@ private val DAY = DateTimeFormatter.ofPattern("dd/MM")
 fun MoneyPilotCard(sales: List<Sale>, framed: Boolean = true) {
     val ctx = LocalContext.current
     val c = ctx.container()
-    val orders by c.purchaseRepository.orders.collectAsState(emptyList())
-    val supplies by c.supplies.items.collectAsState(emptyList())
+    val orders by c.purchaseRepository.orders.collectAsStateWithLifecycle(emptyList())
+    val supplies by c.supplies.items.collectAsStateWithLifecycle(emptyList())
     var lecture by remember { mutableStateOf<MoneyPilotExchange.Lecture?>(null) }
     LaunchedEffect(sales.size, orders.size, supplies.size) { lecture = withContext(Dispatchers.IO) { runCatching { fr.vintedassistant.mobile.data.FundsSync.readAndReconcile(ctx).lecture }.getOrElse { MoneyPilotExchange.read(ctx) } } }
     val l = lecture ?: return

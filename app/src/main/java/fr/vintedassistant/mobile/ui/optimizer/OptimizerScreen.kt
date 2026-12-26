@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.optimizer
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -75,7 +75,7 @@ fun OptimizerScreen(articles: List<Article>?, modifier: Modifier, onOpenArticle:
     val context = LocalContext.current
     val c = remember { context.container() }
     val scope = rememberCoroutineScope()
-    val sales by c.articleRepository.sales.collectAsState(initial = emptyList())
+    val sales by c.articleRepository.sales.collectAsStateWithLifecycle(initialValue = emptyList())
     val kwFile = remember { File(context.filesDir, "mots-cles.txt") }
     var keywords by remember { mutableStateOf(runCatching { kwFile.readText() }.getOrDefault("")) }
     var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }

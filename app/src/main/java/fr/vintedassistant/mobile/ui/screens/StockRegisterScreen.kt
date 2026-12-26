@@ -2,6 +2,7 @@
 
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,7 +30,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -442,6 +442,6 @@ fun StockSheetScreen(
 @Composable
 fun rememberNotHere(): Set<String> {
     val app = LocalContext.current.applicationContext as? fr.vintedassistant.mobile.VintedBoostApp ?: return emptySet()
-    val set by app.container.registerChoices.notHere.collectAsState()
+    val set by app.container.registerChoices.notHere.collectAsStateWithLifecycle()
     return set
 }

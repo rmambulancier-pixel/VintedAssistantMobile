@@ -1779,3 +1779,11 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - eBay : le passage quotidien agit de nouveau seul, choix de Mickaël (remplace la validation obligatoire de la 1.82.0). Interrupteur « Lancer sans me demander », activé par défaut ; chaque automatisme garde le sien, désactivé tant qu'il n'est pas choisi.
 - Garde-fous sans validation : une baisse ou une offre doit garder la marge plancher du téléphone (`EbayAutopilot.keepsMargin` : achat, envoi offert, emballage, cotisations) ; une mention à vérifier retient la publication et la remise en ligne. Ce qui est retenu est notifié et reste à valider dans Republier › eBay.
 - Aucune migration. Non vérifié : passage quotidien réel sur le Pixel.
+
+## 1.85.0 (26 décembre 2026)
+
+- APK livrée en type `release`, non débogable, signée avec la même clé (s'installe par-dessus). `isMinifyEnabled = false` : R8 à essayer plus tard, seul. `scripts/livrer.sh` : tests, compilation des tests instrumentés, APK, contrôle certificat et non-débogable, SHA-256, sans GitHub Actions.
+- Interface : Stock ouvre sur la liste (outils en une rangée, bilan replié en quatre nombres), détails de « À faire » en feuille basse, typographie commune à chiffres fixes, `NavigationRail` et contenu borné à 720 dp dès 600 dp (navigateurs intégrés en pleine largeur).
+- `collectAsState` remplacé par `collectAsStateWithLifecycle` (48 appels) : plus de collecte écran éteint.
+- Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
+- Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.

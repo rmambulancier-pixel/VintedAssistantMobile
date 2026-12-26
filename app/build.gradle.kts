@@ -16,8 +16,8 @@ android {
         applicationId = "fr.vintedassistant.mobile"
         minSdk = 26
         targetSdk = 37
-        versionCode = 187
-        versionName = "1.84.0"
+        versionCode = 188
+        versionName = "1.85.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Seuils du bénéfice net et estimation d'impôt : valeurs personnelles, lues dans local.properties (jamais
         // versionné). Absentes : 0, l'alerte reste éteinte jusqu'à saisie dans Réglages.
@@ -36,6 +36,15 @@ android {
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+        }
+    }
+    // APK livrée : non débogable (Compose bien plus fluide, données inaccessibles par « run-as »), signée avec la même
+    // clé que les précédentes, donc installable par-dessus. Sans réduction de code (R8) pour l'instant : rien à
+    // deviner dans le diagnostic, et aucun risque de classe retirée à tort.
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     buildFeatures { compose = true; buildConfig = true }
