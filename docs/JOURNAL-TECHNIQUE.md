@@ -1787,3 +1787,9 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - `collectAsState` remplacé par `collectAsStateWithLifecycle` (48 appels) : plus de collecte écran éteint.
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
+
+## 1.85.1 (26 décembre 2026)
+
+- Ventes : les listes des filtres sont calculées dans un `remember` (ventes, virements, doublons, jour).
+- Planification, Macros, Optimiseur : plus de lecture de fichier pendant l'affichage. `SmallFiles` écrit un fichier à la fois, dans l'ordre, par remplacement ; l'Optimiseur lançait auparavant des écritures concurrentes à chaque frappe.
+- Aucune migration. Non vérifié sur le Pixel.

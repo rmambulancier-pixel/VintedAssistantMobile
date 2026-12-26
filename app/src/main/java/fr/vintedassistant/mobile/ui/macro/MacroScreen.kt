@@ -77,18 +77,26 @@ private fun jpeg(b: Bitmap): ByteArray = ByteArrayOutputStream().also { b.compre
 fun MacroScreen(articles: List<Article>?, modifier: Modifier) {
     val context = LocalContext.current
     val file = remember { File(context.filesDir, "macros.json") }
-    val macros = remember { mutableStateListOf<PhotoMacro.Macro>().apply { addAll(PhotoMacro.listFromJson(runCatching { file.readText() }.getOrDefault("[]"))) } }
+    val macros = remember { mutableStateListOf<PhotoMacro.Macro>() }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(file) {
+        val read = withContext(Dispatchers.IO) { PhotoMacro.listFromJson(runCatching { file.readText() }.getOrDefault("[]")) }
+        macros.clear(); macros.addAll(read); loaded = true
+    }
     var recording by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf<PhotoMacro.Macro?>(null) }
     val stock = remember(articles) { articles.orEmpty().filter { it.status.inStock && it.photos.isNotEmpty() } }
 
-    fun persist() { runCatching { file.writeText(PhotoMacro.listToJson(macros)) } }
+    fun persist() {
+        val json = PhotoMacro.listToJson(macros)
+        fr.vintedassistant.mobile.data.files.SmallFiles.write(file, json)
+    }
 
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${macros.size} macros", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                Button(enabled = stock.isNotEmpty(), onClick = { recording = true }) { Text("Enregistrer une macro") }
+                Button(enabled = loaded && stock.isNotEmpty(), onClick = { recording = true }) { Text("Enregistrer une macro") }
             }
         }
         val byCat = macros.groupBy { it.category.ifBlank { "Sans catégorie" } }
@@ -107,7 +115,7 @@ fun MacroScreen(articles: List<Article>?, modifier: Modifier) {
                 }
             }
         }
-        if (macros.isEmpty()) item {
+        if (loaded && macros.isEmpty()) item {
             Text("Aucune macro. « Enregistrer une macro » : choisis une photo, applique tes réglages, chacun devient une étape.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

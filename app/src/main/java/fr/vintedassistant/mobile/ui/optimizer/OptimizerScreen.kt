@@ -77,7 +77,12 @@ fun OptimizerScreen(articles: List<Article>?, modifier: Modifier, onOpenArticle:
     val scope = rememberCoroutineScope()
     val sales by c.articleRepository.sales.collectAsStateWithLifecycle(initialValue = emptyList())
     val kwFile = remember { File(context.filesDir, "mots-cles.txt") }
-    var keywords by remember { mutableStateOf(runCatching { kwFile.readText() }.getOrDefault("")) }
+    var keywords by remember { mutableStateOf("") }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(kwFile) {
+        keywords = withContext(Dispatchers.IO) { runCatching { kwFile.readText() }.getOrDefault("") }
+        loaded = true
+    }
     var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     val stock = remember(articles) { articles.orEmpty().filter { it.status.inStock }.sortedByDescending { it.createdAt } }
@@ -85,7 +90,7 @@ fun OptimizerScreen(articles: List<Article>?, modifier: Modifier, onOpenArticle:
 
     fun saveKeywords(text: String) {
         keywords = text
-        scope.launch(Dispatchers.IO) { runCatching { kwFile.writeText(text) } }
+        fr.vintedassistant.mobile.data.files.SmallFiles.write(kwFile, text)
     }
 
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -109,10 +114,10 @@ fun OptimizerScreen(articles: List<Article>?, modifier: Modifier, onOpenArticle:
             Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Mes mots-clés de recherche", style = MaterialTheme.typography.titleSmall)
-                    OutlinedTextField(keywords, { saveKeywords(it) }, Modifier.fillMaxWidth(), minLines = 2, maxLines = 5,
+                    OutlinedTextField(keywords, { saveKeywords(it) }, Modifier.fillMaxWidth(), enabled = loaded, minLines = 2, maxLines = 5,
                         placeholder = { Text("Un par ligne : collier tennis, bracelet porte-bonheur, acier inoxydable…") })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { importer.launch(arrayOf("text/*")) }) { Text("Importer depuis mes notes") }
+                        OutlinedButton(enabled = loaded, onClick = { importer.launch(arrayOf("text/*")) }) { Text("Importer depuis mes notes") }
                         Text("${Optimizer.parseKeywords(keywords).size} mots-clés", style = MaterialTheme.typography.labelSmall)
                     }
                     status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
