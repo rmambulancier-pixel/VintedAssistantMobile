@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.purchases
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.vintedassistant.mobile.domain.Pepites
 import fr.vintedassistant.mobile.domain.StockLedger
 import kotlinx.coroutines.flow.first
@@ -33,7 +34,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -291,7 +291,7 @@ fun SupplierWebScreen(modifier: Modifier, onClose: () -> Unit, initialUrl: Strin
     var knowledge by remember { mutableStateOf<Pepites.Knowledge?>(null) }
     val found = remember { androidx.compose.runtime.mutableStateMapOf<String, Nugget>() }
     var showNuggets by remember { mutableStateOf(false) }
-    val wishList by context.container().wishes.items.collectAsState(initial = emptyList())
+    val wishList by context.container().wishes.items.collectAsStateWithLifecycle(initialValue = emptyList())
     val keptUrls = remember(wishList) { wishList.map { it.url }.toSet() }
     var minMultiple by rememberSaveable { mutableStateOf(10) }
     LaunchedEffect(Unit) {

@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,7 +17,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
@@ -28,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -232,11 +235,11 @@ private fun rememberHomeTodo(
 ): HomeTodo {
     val context = LocalContext.current
     val c = remember { context.container() }
-    val rows by remember { c.articleRepository.platformListings }.collectAsState(initial = emptyList())
+    val rows by remember { c.articleRepository.platformListings }.collectAsStateWithLifecycle(initialValue = emptyList())
     val removals = remember(articles, rows, refresh) {
         EbayBulk.removals(articles, MultiListing.withVinted(rows, articles), ebayAutomatic = c.ebay.vault.connected).size
     }
-    val posts by c.showcase.posts.collectAsState()
+    val posts by c.showcase.posts.collectAsStateWithLifecycle()
     // Annonces pas encore lues : rien n'est signalé à tort à l'ouverture.
     val showcase = remember(articles, rows, posts) {
         if (rows.isEmpty() || articles.isEmpty()) 0
@@ -249,8 +252,8 @@ private fun rememberHomeTodo(
             maxOf(l.publishedAt, prefs.getLong(StaleListings.markKey(l), 0))
         }.size
     }
-    val orders by remember { c.purchaseRepository.orders }.collectAsState(initial = emptyList())
-    val supplies by remember { c.supplies.items }.collectAsState(initial = emptyList())
+    val orders by remember { c.purchaseRepository.orders }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val supplies by remember { c.supplies.items }.collectAsStateWithLifecycle(initialValue = emptyList())
     var bank by remember { mutableIntStateOf(0) }
     var funds by remember { mutableIntStateOf(0) }
     LaunchedEffect(sales.size, orders.size, supplies.size, refresh) {
@@ -359,17 +362,20 @@ private fun TodoRow(count: Int, title: String, detail: String, color: Color, onC
     }
 }
 
-/** Détail d'une ligne de « À faire », dans une boîte qui défile. */
+/** Détail d'une ligne de « À faire » : feuille qui monte du bas, à portée du pouce, et se ferme en la tirant. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeDetailDialog(title: String, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } },
-    )
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+            content()
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Fermer") }
+        }
+    }
 }
 
 /** Points à vérifier du contrôle des données, chacun avec son détail et sa correction quand elle existe. */

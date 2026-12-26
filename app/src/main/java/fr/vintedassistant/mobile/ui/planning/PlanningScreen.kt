@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.planning
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,9 +20,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -67,9 +68,10 @@ fun PlanningScreen(articles: List<Article>?, modifier: Modifier, onOpenArticle: 
     val context = LocalContext.current
     val c = remember { context.container() }
     val scope = rememberCoroutineScope()
-    val sales by c.articleRepository.sales.collectAsState(initial = emptyList())
+    val sales by c.articleRepository.sales.collectAsStateWithLifecycle(initialValue = emptyList())
     val summary = remember(sales) { SalesTiming.summarize(sales) }
-    val covers = remember { CoverLog(context.filesDir) }
+    // Lecture du journal hors du fil d'affichage : la rotation apparaît dès qu'il est lu.
+    val covers by produceState<CoverLog?>(null) { value = withContext(Dispatchers.IO) { CoverLog(context.filesDir) } }
     var status by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableStateOf(0) }
     val stale = remember(articles, refresh) {
@@ -111,8 +113,9 @@ fun PlanningScreen(articles: List<Article>?, modifier: Modifier, onOpenArticle: 
             }
         }
         item { Text("Rotation de couverture (fiches les plus anciennes en ligne)", style = MaterialTheme.typography.titleSmall) }
+        val log = covers ?: return@LazyColumn
         items(stale, key = { it.id }) { a ->
-            val used = covers.used(a.id) + a.photos.first()
+            val used = log.used(a.id) + a.photos.first()
             val next = a.photos.drop(1).firstOrNull { it !in used } ?: a.photos.getOrNull(1)
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhotoThumb(a.photos.first(), size = 44.dp)
@@ -125,7 +128,7 @@ fun PlanningScreen(articles: List<Article>?, modifier: Modifier, onOpenArticle: 
                 }
                 TextButton(onClick = {
                     scope.launch {
-                        covers.add(a.id, a.photos.first())
+                        withContext(Dispatchers.IO) { log.add(a.id, a.photos.first()) }
                         // Rotation jusqu'à la photo proposée (la première passe en dernier à chaque tour).
                         val steps = a.photos.indexOf(next).coerceAtLeast(1)
                         val ok = withContext(Dispatchers.IO) { (1..steps).all { c.articleRepository.rotateMainPhoto(a.id) } }

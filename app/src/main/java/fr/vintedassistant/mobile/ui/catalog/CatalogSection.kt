@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.catalog
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.Image
@@ -22,7 +23,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +50,7 @@ import java.io.File
 @Composable
 fun CatalogSection(onMessage: (String) -> Unit) {
     val context = LocalContext.current
-    val articles by context.container().articleRepository.articles.collectAsState(initial = emptyList())
+    val articles by context.container().articleRepository.articles.collectAsStateWithLifecycle(initialValue = emptyList())
     val prefs = remember { context.getSharedPreferences("catalog", Context.MODE_PRIVATE) }
     var title by remember { mutableStateOf(prefs.getString("title", null) ?: Catalog.Options().title) }
     var footer by remember { mutableStateOf(prefs.getString("footer", "") ?: "") }

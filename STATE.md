@@ -1,11 +1,13 @@
 # STATE
 
 ## État actuel
-- Version 1.84.0 (versionCode 187) sur la branche `feat/1.84`, PR vers `dev/reprise` non fusionnée. 1.83.0 fusionnée (PR 36).
-- Vérifié en local : 469 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Version 1.85.1 (versionCode 189) sur la branche `feat/1.85`, empilée sur `feat/1.84` (PR 37), rien de fusionné. 1.83.0 fusionnée (PR 36).
+- Vérifié en local : 516 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.85.1 : listes de Ventes mises en cache ; Planification, Macros et Optimiseur lisent et écrivent hors du fil d'affichage (`SmallFiles`).
+- 1.85.0 : APK non débogable (`scripts/livrer.sh`), Stock avec la liste en tête, détails de l'accueil en feuille basse, typographie à chiffres fixes, rail latéral dès 600 dp, collecte liée au cycle de vie.
 - 1.84.0 : passage eBay quotidien automatique, retenu sous la marge plancher ou si une mention est à vérifier.
 - 1.83.0 : vitrine Facebook et Instagram (légende, partage, rappel de correction) ; « justificatif dans Coffre » sur les commandes fournisseur ; couleurs lisibles en sombre.
 - 1.82.0 : un seul bénéfice partout (toutes charges), contrôle des chiffres, colis et virements réconciliés, mentions à vérifier, eBay préparé puis validé à la main, emballage selon l'origine ; ligne pour Centre : bénéfice après charges, `donneesDu`, `details`.

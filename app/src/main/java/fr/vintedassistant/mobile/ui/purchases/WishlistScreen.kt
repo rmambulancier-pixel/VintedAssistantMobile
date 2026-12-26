@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.purchases
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -44,7 +44,7 @@ private val GREEN = Color(0xFF34C38F)
 fun WishlistScreen(modifier: Modifier, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val repo = context.container().wishes
-    val items by repo.items.collectAsState(initial = null)
+    val items by repo.items.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
     val list = items ?: run { Text("Chargement…", modifier.padding(16.dp)); return }
     val todo = list.filter { it.boughtAt == null }

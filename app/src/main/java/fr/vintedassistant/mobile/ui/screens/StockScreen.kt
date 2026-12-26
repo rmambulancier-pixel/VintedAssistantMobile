@@ -2,6 +2,8 @@
 
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.compose.foundation.layout.width
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.filled.Share
 
 import fr.vintedassistant.mobile.ui.container
@@ -50,7 +52,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -348,6 +349,8 @@ fun StockScreen(
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val chipsState = androidx.compose.foundation.lazy.rememberLazyListState()
     var jump by remember { mutableStateOf(0) }
+    // Bilan détaillé replié : la liste des bijoux est visible dès l'ouverture.
+    var summaryOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val chipsIndex = (if (message != null) 1 else 0) + (if (issues.isNotEmpty()) 1 else 0) + 4
     LaunchedEffect(jump) { if (jump > 0) listState.animateScrollToItem(chipsIndex) }
     LaunchedEffect(view) { chipsState.animateScrollToItem(StockView.entries.indexOf(view)) }
@@ -396,7 +399,11 @@ fun StockScreen(
             item { CircularProgressIndicator() }
             return@LazyColumn
         }
-        item { StockSummary(stock, articles, sales, onPick = { view = it; jump++ }, onSales = actions.openSales, onCompare = { comparePlatform = it }) }
+        item {
+            StockHeader(stock, sales, summaryOpen, onToggle = { summaryOpen = !summaryOpen }) {
+                StockSummary(stock, articles, sales, onPick = { view = it; jump++ }, onSales = actions.openSales, onCompare = { comparePlatform = it })
+            }
+        }
         item {
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
@@ -1032,7 +1039,7 @@ val LocalLiveListings = androidx.compose.runtime.staticCompositionLocalOf<List<f
 fun ProvideLivePlatforms(content: @Composable () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val flow = androidx.compose.runtime.remember { context.container().articleRepository.platformListings }
-    val rows: List<fr.vintedassistant.mobile.domain.PlatformListing> = flow.collectAsState(initial = emptyList()).value
+    val rows: List<fr.vintedassistant.mobile.domain.PlatformListing> = flow.collectAsStateWithLifecycle(initialValue = emptyList()).value
     val live = androidx.compose.runtime.remember(rows) { rows.filter { it.live } }
     val map = androidx.compose.runtime.remember(live) { live.groupBy({ it.articleId }, { it.platform }) }
     androidx.compose.runtime.CompositionLocalProvider(LocalLivePlatforms provides map, LocalLiveListings provides live, content = content)
@@ -1351,40 +1358,69 @@ private fun ValidateModelDialog(
 // ---------- Outils ----------
 
 /** Raccourcis de l'écran Stock : deux rangées de cinq, au lieu de huit grands boutons. */
+/** Une seule rangée qui défile : les plateformes puis les outils, sans repousser la liste hors de l'écran. */
 @Composable
 private fun StockTools(actions: StockActions, toFix: Int) {
     val I = androidx.compose.material.icons.Icons.Filled
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Column(Modifier.padding(vertical = 12.dp, horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            fun tint(p: fr.vintedassistant.mobile.domain.SalePlatform) = fr.vintedassistant.mobile.ui.EtalColors.platform(p)
-            // Les cinq plateformes, dans l'ordre des encadrés du bilan : intégrées (Vinted, Opla, Depop) ou appli (Leboncoin).
-            Row(Modifier.fillMaxWidth()) {
-                ToolTile("Vinted", actions.openVinted, Modifier.weight(1f), letter = "V", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.VINTED))
-                ToolTile("Leboncoin", { openSellerApp(ctx, fr.vintedassistant.mobile.domain.SalePlatform.LEBONCOIN.label) }, Modifier.weight(1f), letter = "L",
-                    tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.LEBONCOIN))
-                ToolTile("Tout sur eBay", actions.openEbayBulk, Modifier.weight(1f), letter = "e", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.EBAY))
-                ToolTile("Opla", actions.openOpla, Modifier.weight(1f), letter = "O", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.OPLA))
-                ToolTile("Depop", actions.openDepop, Modifier.weight(1f), letter = "D",
-                    tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.DEPOP))
-            }
-            Row(Modifier.fillMaxWidth()) {
-                ToolTile("Achats", actions.openPurchases, Modifier.weight(1f), icon = I.ShoppingCart)
-                ToolTile("Inventaire", actions.inventory, Modifier.weight(1f), icon = I.Search)
-                ToolTile("Registre", actions.register, Modifier.weight(1f), icon = I.CheckCircle, badge = toFix)
-                ToolTile("En lot", actions.openBatch, Modifier.weight(1f), icon = I.List)
-                ToolTile("Optimiseur", actions.openOptimizer, Modifier.weight(1f), icon = I.Build)
-            }
-            Row(Modifier.fillMaxWidth()) {
-                ToolTile("Planning", actions.openPlanning, Modifier.weight(1f), icon = I.DateRange)
-                ToolTile("Photos", actions.openMacros, Modifier.weight(1f), icon = I.Edit)
-                ToolTile("Catalogue", actions.openCatalog, Modifier.weight(1f), icon = I.Share)
-                repeat(2) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun tint(p: fr.vintedassistant.mobile.domain.SalePlatform) = fr.vintedassistant.mobile.ui.EtalColors.platform(p)
+    val tile = Modifier.width(68.dp)
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        item { ToolTile("Vinted", actions.openVinted, tile, letter = "V", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.VINTED)) }
+        item {
+            ToolTile("Leboncoin", { openSellerApp(ctx, fr.vintedassistant.mobile.domain.SalePlatform.LEBONCOIN.label) }, tile, letter = "L",
+                tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.LEBONCOIN))
+        }
+        item { ToolTile("eBay", actions.openEbayBulk, tile, letter = "e", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.EBAY)) }
+        item { ToolTile("Opla", actions.openOpla, tile, letter = "O", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.OPLA)) }
+        item { ToolTile("Depop", actions.openDepop, tile, letter = "D", tint = tint(fr.vintedassistant.mobile.domain.SalePlatform.DEPOP)) }
+        item { ToolTile("Achats", actions.openPurchases, tile, icon = I.ShoppingCart) }
+        item { ToolTile("Inventaire", actions.inventory, tile, icon = I.Search) }
+        item { ToolTile("Registre", actions.register, tile, icon = I.CheckCircle, badge = toFix) }
+        item { ToolTile("En lot", actions.openBatch, tile, icon = I.List) }
+        item { ToolTile("Optimiseur", actions.openOptimizer, tile, icon = I.Build) }
+        item { ToolTile("Planning", actions.openPlanning, tile, icon = I.DateRange) }
+        item { ToolTile("Photos", actions.openMacros, tile, icon = I.Edit) }
+        item { ToolTile("Catalogue", actions.openCatalog, tile, icon = I.Share) }
+    }
+}
+
+/** Le stock en quatre nombres ; un appui déplie le bilan détaillé. */
+@Composable
+private fun StockHeader(stock: StockOverview, sales: List<Sale>, open: Boolean, onToggle: () -> Unit, detail: @Composable () -> Unit) {
+    val today = remember { java.time.LocalDate.now() }
+    val board = remember(stock, sales) { StockBoard.build(stock, sales, today) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card(
+            onClick = onToggle,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth()) {
+                    Figure(board.inHand, "chez moi", Modifier.weight(1f))
+                    Figure(board.online, "en vente", Modifier.weight(1f))
+                    Figure(board.toList, "à mettre", Modifier.weight(1f), highlight = board.toList > 0)
+                    Figure(board.restocking, "en route", Modifier.weight(1f))
+                }
+                Text(
+                    if (open) "Replier le détail" else "Voir le détail",
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
+        if (open) detail()
+    }
+}
+
+@Composable
+private fun Figure(value: Int, label: String, modifier: Modifier, highlight: Boolean = false) {
+    Column(modifier.semantics(mergeDescendants = true) {}) {
+        Text(
+            "$value", style = MaterialTheme.typography.headlineSmall,
+            color = if (highlight) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+        )
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -1623,7 +1659,7 @@ private fun LinkFixesCard() {
     // Hors de l'appli (captures d'écran de test) : pas de conteneur, pas de carte.
     val app = ctx.applicationContext as? fr.vintedassistant.mobile.VintedBoostApp ?: return
     val auditor = app.container.linkAuditor
-    val changes by auditor.changes.collectAsState()
+    val changes by auditor.changes.collectAsStateWithLifecycle()
     val fresh = changes.filter { !it.seen }
     if (fresh.isEmpty()) return
     val scope = rememberCoroutineScope()

@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,8 +42,8 @@ fun snoozes(context: Context): android.content.SharedPreferences = context.getSh
 fun StaleListingsCard(onOpenArticle: (Long) -> Unit, framed: Boolean = true) {
     val context = LocalContext.current
     val repo = remember { context.container().articleRepository }
-    val articles by repo.articles.collectAsState(initial = emptyList())
-    val listings by repo.platformListings.collectAsState(initial = emptyList())
+    val articles by repo.articles.collectAsStateWithLifecycle(initialValue = emptyList())
+    val listings by repo.platformListings.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     var tick by remember { mutableStateOf(0) }
     var info by remember { mutableStateOf<String?>(null) }
