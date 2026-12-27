@@ -78,6 +78,33 @@ class FavoriteOfferTest {
         assertEquals(700L, terms.evaluate(a).amountCents)
     }
 
+    @Test fun `plancher general vide, offre bloquee sauf minimum propre a la fiche`() {
+        val terms = OfferTerms(none, 10, 0, 0, 30)
+        val a = Article(1, "Bague", 200, 800, ArticleStatus.ONLINE, 0)
+        assertTrue(terms.evaluate(a).blocked!!.contains("non réglé"))
+        assertNull(terms.evaluate(a.copy(minNetBp = 1_000)).blocked)
+    }
+
+    @Test fun `port vendeur jamais compte sur Vinted, compte ailleurs`() {
+        val terms = OfferTerms(none.copy(floorBp = 5_000), 10, 0, 120, 30)
+        val a = Article(1, "Bague", 200, 1_500, ArticleStatus.ONLINE, 0)
+        assertEquals(460L, terms.evaluate(a, platform = "Vinted").floorCents)
+        assertEquals(700L, terms.evaluate(a, platform = "Leboncoin").floorCents)
+    }
+
+    @Test fun `favori rattache a la fiche en ligne, jamais a un autre bijou`() {
+        fun a(id: Long, title: String, s: ArticleStatus) = Article(id, title, 100, 800, s, 0)
+        val sold = a(1, "Bague serpent dorée", ArticleStatus.SOLD)
+        val online = a(2, "Bague serpent dorée", ArticleStatus.ONLINE)
+        val text = "lea a ajouté Bague serpent dorée à ses favoris"
+        assertEquals(2L, Favorites.onlineArticle(text, sold, listOf(sold, online))!!.id)
+        assertEquals(2L, Favorites.onlineArticle(text, null, listOf(sold, online))!!.id)
+        assertNull(Favorites.onlineArticle(text, sold, listOf(sold)))
+        // Titre plus court contenu dans celui de la fiche vendue : autre bijou.
+        val longer = a(3, "Bague serpent dorée réglable", ArticleStatus.SOLD)
+        assertNull(Favorites.onlineArticle("lea a ajouté Bague serpent dorée réglable à ses favoris", longer, listOf(longer, online)))
+    }
+
     @Test fun `pseudo lu, ou vide au moindre doute`() {
         assertEquals("lea", Favorites.buyer("Vinted", "lea a ajouté Robe à ses favoris"))
         assertEquals("test_user12", Favorites.buyer("test_user12", "Ton article Robe est dans ses favoris"))

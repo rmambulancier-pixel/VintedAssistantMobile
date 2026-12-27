@@ -28,8 +28,8 @@ class EbayService(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Mentions d'annonce déjà validées à la main (contrôle des annonces). */
     private val wordingChecked: () -> Set<String> = { emptySet() },
-    /** Prix (centimes) et coût envoi compris : la marge plancher tient-elle ? Par défaut non : rien ne baisse seul. */
-    private val keepsMargin: suspend (Long, Long) -> Boolean = { _, _ -> false },
+    /** Prix (centimes) et coût envoi compris : ce qui empêche de baisser seul, ou null. Par défaut : rien ne baisse seul. */
+    private val marginProblem: suspend (Long, Long) -> String? = { _, _ -> "marge non vérifiée" },
 ) {
     /** Dates de suivi (offres, baisses, remises en ligne) et remises en ligne en attente, gardées sur le téléphone. */
     interface Marks {
@@ -240,7 +240,7 @@ class EbayService(
             val budget = budget(ins.limits, marks, now)
             val plan = EbayBoost.plan(advice, relistOn = relist && ins.interested != null, dropOn = drops, budget = budget)
             val (go, wait) = if (!auto) plan to emptyList() else plan.partition { a -> mayRunAlone(a) }
-            held += wait.map { a -> "« ${a.group.lead.title.take(30)} » " + if (a.action == EbayBoost.Action.DROP) "baisse sous ta marge plancher" else "mention à vérifier" }
+            held += wait.map { a -> "« ${a.group.lead.title.take(30)} » " + if (a.action == EbayBoost.Action.DROP) "baisse retenue : ${dropProblem(a)}" else "mention à vérifier" }
             boost = runBoost(go, marks)
             errors += boost.errors
             if (boost.limit) limit = true
@@ -272,8 +272,11 @@ class EbayService(
         )
     }
 
+    private suspend fun dropProblem(a: EbayBoost.Advice): String? =
+        a.dropTo?.let { to -> marginProblem(to, a.group.pieces.maxOf { it.costCents }) ?: return null } ?: "prix à fixer"
+
     private suspend fun mayRunAlone(a: EbayBoost.Advice): Boolean = when (a.action) {
-        EbayBoost.Action.DROP -> a.dropTo?.let { to -> keepsMargin(to, a.group.pieces.maxOf { it.costCents }) } ?: false
+        EbayBoost.Action.DROP -> dropProblem(a) == null
         EbayBoost.Action.RELIST -> wordingHits(a.group.pieces).isEmpty()
         EbayBoost.Action.WAIT -> true
     }
@@ -555,7 +558,7 @@ class EbayService(
         val errors = mutableListOf<String>()
         val held = mutableListOf<String>()
         for (p in plans) {
-            if (auto && !keepsMargin(p.offerCents, p.costCents)) { held += "« ${p.title.take(30)} » offre sous ta marge plancher"; continue }
+            if (auto) marginProblem(p.offerCents, p.costCents)?.let { held += "« ${p.title.take(30)} » offre retenue : $it" }?.let { continue }
             try {
                 buyers += client.sendOffer(p.listingId, p.offerCents, fr.vintedassistant.mobile.domain.EbayAutopilot.message(p.offerCents))
                 offers++

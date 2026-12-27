@@ -77,6 +77,9 @@ interface DiagnosticLogDao {
     @Query("SELECT * FROM diagnostic_logs ORDER BY id DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<DiagnosticLogEntity>>
 
+    @Query("SELECT COUNT(*) FROM diagnostic_logs WHERE event_code = :code AND details = :details")
+    suspend fun count(code: String, details: String): Int
+
     @Insert
     suspend fun insert(entry: DiagnosticLogEntity): Long
 

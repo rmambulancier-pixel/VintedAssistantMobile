@@ -310,10 +310,27 @@ private fun MoneyPage(settings: AppSettings, onUpdate: ((AppSettings) -> AppSett
     AutoField("Frais de plateforme estimés (%), 0 si aucun", Money.formatPlain(settings.offerFeeBp.toLong()), "Entre 0 et 50.") { t ->
         fr.vintedassistant.mobile.domain.Finance.parseRatePercent(t.ifBlank { "0" })?.takeIf { it <= 5_000 }?.let { v -> onUpdate { it.copy(offerFeeBp = v) }; true } ?: false
     }
-    AutoField("Envoi à ta charge (€), 0 si l'acheteur paie", Money.formatPlain(settings.offerShippingCents), "Entre 0 et 100.") { t ->
-        Money.parseEuros(t.ifBlank { "0" })?.takeIf { it in 0..10_000 }?.let { v -> onUpdate { it.copy(offerShippingCents = v) }; true } ?: false
+    Hint("Une offre ne descend jamais sous le bénéfice net plancher réglé ci-dessus, ni sous celui de la fiche s'il est rempli. Plancher vide : l'offre est bloquée.")
+
+    SectionTitle("Emballage et port")
+    fun euros(t: String) = Money.parseEuros(t.ifBlank { "0" })?.takeIf { it in 0..10_000 }
+    AutoField("Emballage par colis (€), sans fourniture en stock", Money.formatPlain(settings.packagingDefaultCents), "Entre 0 et 100.") { t ->
+        euros(t)?.let { v -> onUpdate { it.copy(packagingDefaultCents = v) }; true } ?: false
     }
-    Hint("Une offre ne descend jamais sous le bénéfice net plancher réglé ci-dessus, ni sous celui de la fiche s'il est rempli. Coût, emballage, frais, cotisations et impôt sont comptés.")
+    AutoField("Poids moyen d'un colis fermé (g), vide si non pesé", if (settings.packedWeightGrams > 0) settings.packedWeightGrams.toString() else "", "Nombre entier entre 0 et 30 000.") { t ->
+        intIn(t.ifBlank { "0" }, 0..30_000)?.let { v -> onUpdate { it.copy(packedWeightGrams = v) }; true } ?: false
+    }
+    Hint("Vinted : port vendeur 0 €, payé par l'acheteur.")
+    AutoField("Leboncoin, Opla, Depop : envoi à ta charge (€)", Money.formatPlain(settings.offerShippingCents), "Entre 0 et 100.") { t ->
+        euros(t)?.let { v -> onUpdate { it.copy(offerShippingCents = v) }; true } ?: false
+    }
+    AutoField("eBay : port facturé à l'acheteur (€)", Money.formatPlain(settings.ebayChargedCents), "Entre 0 et 100.") { t ->
+        euros(t)?.let { v -> onUpdate { it.copy(ebayChargedCents = v) }; true } ?: false
+    }
+    AutoField("eBay : coût moyen d'une étiquette (€), à renseigner", if (settings.ebayLabelCents > 0) Money.formatPlain(settings.ebayLabelCents) else "", "Entre 0 et 100.") { t ->
+        euros(t)?.let { v -> onUpdate { it.copy(ebayLabelCents = v) }; true } ?: false
+    }
+    Hint("L'étiquette est ce que tu paies, le port facturé ce que tu encaisses. Sans coût d'étiquette ni livraison offerte, eBay ne baisse aucun prix et n'envoie aucune offre tout seul.")
 
     SectionTitle("Objectif")
     AutoField("Chiffre d'affaires par mois (€), 0 pour aucun", settings.monthlyGoalEuros.toString(), "Nombre entier entre 0 et 100 000.") { t ->

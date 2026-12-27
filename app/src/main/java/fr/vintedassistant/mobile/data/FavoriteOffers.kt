@@ -46,7 +46,8 @@ class FavoriteOffers(
     val journal: Flow<List<DiagnosticLogEntity>> = db.diagnosticLogDao().observeRecent(30)
 
     val terms: Flow<OfferTerms> = combine(settings.settings, supplies.items, articles.sales) { s, items, sales ->
-        OfferTerms(s.netMargin, s.priceDropPercent, s.offerFeeBp, s.offerShippingCents, Supplies.packagingCents(items, sales, SalePlatform.VINTED.label))
+        OfferTerms(s.netMargin, s.priceDropPercent, s.offerFeeBp, s.offerShippingCents,
+            Supplies.forecastCents(items, sales, SalePlatform.VINTED.label, s.packagingDefaultCents), s.packedWeightGrams)
     }
 
     private suspend fun log(code: String, details: String) {
@@ -54,12 +55,26 @@ class FavoriteOffers(
         db.diagnosticLogDao().trim()
     }
 
+    /** Favori sans offre : noté une seule fois, même si la file est relue souvent. */
+    private suspend fun discard(notice: VintedNotice, why: String): Boolean {
+        val details = "avis ${notice.id}, $why"
+        if (db.diagnosticLogDao().count("DISCARDED", details) == 0) log("DISCARDED", details)
+        return false
+    }
+
     /** Favoris non traités des [RECENT_DAYS] derniers jours. Rejouable : un couple déjà connu est ignoré. */
     suspend fun ingest(): Int = lock.withLock {
         val since = clock() - RECENT_DAYS * DAY_MS
         dao.purge(clock() - KEEP_DAYS * DAY_MS)
         val added = articles.notices.first().filter { it.kind == VintedEventKind.FAVORITE && !it.handled && it.postedAt >= since }
-            .sortedBy { it.postedAt }.count { n -> n.articleId != null && add(n, n.articleId) }
+            .sortedBy { it.postedAt }.count { n ->
+                val all = articles.articles.first()
+                val recorded = n.articleId?.let { id -> all.firstOrNull { it.id == id } }
+                when (val online = Favorites.onlineArticle("${n.title} ${n.text}", recorded, all)) {
+                    null -> discard(n, if (recorded == null) "aucun article reconnu" else "fiche ${recorded.id} ${recorded.status.label.lowercase()}, aucune autre en ligne")
+                    else -> add(n, online.id)
+                }
+            }
         refreshLocked()
         added
     }
@@ -68,8 +83,8 @@ class FavoriteOffers(
     suspend fun enqueue(notice: VintedNotice, articleId: Long): Boolean = lock.withLock { add(notice, articleId) }
 
     private suspend fun add(notice: VintedNotice, articleId: Long): Boolean {
-        if (SalePlatform.of(notice.platform) == SalePlatform.EBAY) return false
-        val article = articles.getArticle(articleId)?.takeIf { it.status == ArticleStatus.ONLINE } ?: return false
+        if (SalePlatform.of(notice.platform) == SalePlatform.EBAY) return discard(notice, "favori eBay, géré par son API")
+        val article = articles.getArticle(articleId)?.takeIf { it.status == ArticleStatus.ONLINE } ?: return discard(notice, "fiche $articleId pas en ligne")
         val buyer = Favorites.buyer(notice.title, notice.text)
         if (Favorites.isDuplicate(dao.getAll().map { it.toDomain() }, buyer, articleId, notice.postedAt)) {
             articles.markNoticeHandled(notice.id)
@@ -94,7 +109,7 @@ class FavoriteOffers(
 
     private suspend fun evaluate(o: FavoriteOfferEntity, a: Article, terms: OfferTerms): FavoriteOfferEntity {
         val listed = db.platformListingDao().get(a.id, o.platform)?.priceCents ?: a.priceCents
-        val r = if (o.wantedCents != null) terms.evaluate(a, listed, o.wantedCents) else terms.evaluate(a, listed)
+        val r = if (o.wantedCents != null) terms.evaluate(a, listed, o.wantedCents, o.platform) else terms.evaluate(a, listed, platform = o.platform)
         return o.copy(
             status = if (r.blocked == null) Status.PENDING.name else Status.BLOCKED_MARGIN.name,
             listedCents = listed, amountCents = r.amountCents, floorCents = r.floorCents, capped = r.capped, reason = r.blocked.orEmpty(),

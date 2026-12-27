@@ -36,6 +36,7 @@ class VintedNotificationListener : NotificationListenerService() {
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
             ?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return
+        remember(sbn, platform, title, text)
         val key = "${sbn.key}|${sbn.postTime}"
         val container = (applicationContext as VintedBoostApp).container
         val repository = container.articleRepository
@@ -74,6 +75,25 @@ class VintedNotificationListener : NotificationListenerService() {
                 // Une notification perdue n'est pas grave ; on ne fait jamais planter le service.
             }
         }
+    }
+
+    /** Étal vient de redémarrer : les favoris encore affichés gardent leur destination. */
+    override fun onListenerConnected() {
+        runCatching {
+            activeNotifications.orEmpty().forEach { sbn ->
+                val platform = fr.vintedassistant.mobile.domain.SellerApps.platformOf(sbn.packageName) ?: return@forEach
+                val extras = sbn.notification?.takeIf { it.flags and Notification.FLAG_GROUP_SUMMARY == 0 }?.extras ?: return@forEach
+                remember(
+                    sbn, platform, extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                    (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty(),
+                )
+            }
+        }
+    }
+
+    private fun remember(sbn: StatusBarNotification, platform: String, title: String, text: String) {
+        if (platform == "Vinted" && fr.vintedassistant.mobile.domain.VintedNotificationClassifier.classify(title, text) == fr.vintedassistant.mobile.domain.VintedEventKind.FAVORITE)
+            NoticeLinks.remember(sbn.key, platform, sbn.postTime, sbn.notification?.contentIntent)
     }
 
     override fun onDestroy() {

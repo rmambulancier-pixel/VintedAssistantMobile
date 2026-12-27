@@ -1788,6 +1788,19 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.91.1
+
+Corrections des offres sur favoris et des charges comptées. Même branche et même PR que la 1.91.0.
+
+- Conversation : `notifications/NoticeLinks.kt` garde en mémoire le `contentIntent` des favoris Vinted (100 au plus) et le rouvre au moment de l'offre, avec le montant à saisir dans « Faire une offre ». Les favoris encore affichés sont relus au démarrage du service. Lien perdu ou périmé : annonce. Deux favoris au même instant : aucun lien gardé.
+- Rattachement : `Favorites.onlineArticle` cherche une fiche en ligne reconnue au moins aussi bien que celle notée à la réception. Avant, une fiche plus récente au même titre (brouillon, réservée, vendue) faisait perdre le favori sans trace.
+- Journal : tout favori sans offre est noté une fois (`DISCARDED`), sans pseudo. Journal visible en bas de l'écran Offres.
+- Emballage prévu : fourniture en stock, sinon 0,09 € par défaut (5,22 € pour 60 pochettes, arrondi au centime). Les ventes enregistrées ne changent pas.
+- Port : Vinted toujours 0 € pour le vendeur ; montant réglable pour les autres ; eBay sépare le port facturé (encaissé, soumis aux cotisations) et l'étiquette payée (`EbayShipping`). Étiquette inconnue et port facturé : le pilote eBay ne baisse et n'offre rien seul, et le dit.
+- `MarginFacts` : pourcentage « estimé » avant la vente ou s'il manque une charge, absent sans coût d'achat. Appliqué aux offres, aux fiches, aux ventes, au bilan du mois et aux alertes.
+- Plancher général vide et aucun minimum sur la fiche : offre bloquée.
+- Vérifié en local : 614 tests, 0 échec. Non vérifié : Pixel, destination réelle de la notification Vinted.
+
 ## 1.91.0
 
 Offres sur favoris avec garde-fou de marge nette. Branche `feat/1.91-offres-favoris`.

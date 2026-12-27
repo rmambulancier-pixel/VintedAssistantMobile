@@ -26,6 +26,22 @@ object EbayAutopilot {
     }
 
     /**
+     * Pourquoi un prix ne peut pas baisser seul, ou null si la marge plancher tient. [costCents] comprend l'envoi quand la
+     * livraison est offerte ; l'étiquette et le port facturé sont comptés à part ([EbayShipping]).
+     */
+    fun marginProblem(priceCents: Long, costCents: Long, packagingCents: Long, shipping: EbayShipping, params: NetMargin.Params): String? {
+        val purchase = costCents - shipping.offeredCents
+        return when {
+            params.floorBp <= 0 -> "marge plancher non réglée"
+            purchase <= 0 || priceCents <= 0 -> "coût d'achat inconnu"
+            else -> {
+                val net = shipping.net(priceCents, purchase, packagingCents, params) ?: return "coût de l'étiquette eBay à renseigner"
+                "sous ta marge plancher".takeIf { net.netCents * 10_000 < params.floorBp * net.revenueCents }
+            }
+        }
+    }
+
+    /**
      * Offres à envoyer : annonces signalées par eBay comme ayant des acheteurs intéressés (favoris, panier
      * abandonné), connues d'Étal, sans offre depuis [OFFER_EVERY_DAYS] jours. Prix de l'offre : la baisse habituelle
      * (environ 10 %), jamais sous le plancher ni sous le coût le plus élevé du groupe plus 1 €, et au moins 5 % sous le

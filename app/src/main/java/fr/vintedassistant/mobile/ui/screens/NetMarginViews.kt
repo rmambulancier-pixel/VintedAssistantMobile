@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fr.vintedassistant.mobile.data.AppSettings
 import fr.vintedassistant.mobile.domain.Finance
+import fr.vintedassistant.mobile.domain.MarginFacts
 import fr.vintedassistant.mobile.domain.NetMargin
 import fr.vintedassistant.mobile.domain.Sale
 import fr.vintedassistant.mobile.reminders.RepublishReminder
@@ -55,30 +56,34 @@ fun netMarginColor(level: NetMargin.Level): Color = when (level) {
     NetMargin.Level.NONE -> MaterialTheme.colorScheme.outline
 }
 
-/** « 62,7 % net · orange (sous la cible) » : le mot accompagne toujours la couleur. */
-fun netMarginSummary(b: NetMargin.Breakdown): String {
-    val pct = b.percentText ?: return "Bénéfice net : sans objet (prix nul)"
+/**
+ * « 62,7 % net · orange (sous la cible) » : le mot accompagne toujours la couleur. [missing] : charges inconnues, voir
+ * [MarginFacts] ; le pourcentage est alors annoncé comme estimé, et absent sans coût d'achat.
+ */
+fun netMarginSummary(b: NetMargin.Breakdown, missing: List<String> = emptyList()): String {
+    if (b.percentText == null) return "Bénéfice net : sans objet (prix nul)"
+    val pct = MarginFacts.percent(b, missing) ?: return "Bénéfice net : non calculé, coût d'achat manquant"
     val word = when (b.level) {
         NetMargin.Level.GREEN -> "vert, au-dessus de la cible de ${NetMargin.formatPercent(b.targetBp)}"
         NetMargin.Level.ORANGE -> "orange, sous la cible de ${NetMargin.formatPercent(b.targetBp)}"
         NetMargin.Level.RED -> "rouge, sous le plancher de ${NetMargin.formatPercent(b.floorBp)}"
         NetMargin.Level.NONE -> "sans objet"
     }
-    return "Bénéfice net toutes charges : $pct ($word)"
+    return if (missing.isEmpty()) "Bénéfice net toutes charges : $pct ($word)" else "Bénéfice net : $pct ($word). À confirmer : ${missing.joinToString(", ")}"
 }
 
 /** Pourcentage coloré ; un appui déplie le détail du calcul. [note] : précision sous le détail (estimation…). */
 @Composable
-fun NetMarginLine(b: NetMargin.Breakdown, note: String? = null, startOpen: Boolean = false) {
+fun NetMarginLine(b: NetMargin.Breakdown, note: String? = null, startOpen: Boolean = false, missing: List<String> = emptyList()) {
     var open by rememberSaveable { mutableStateOf(startOpen) }
     Column(Modifier.fillMaxWidth().clickable { open = !open }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            netMarginSummary(b) + if (open) "" else " ▸ détail",
-            color = netMarginColor(b.level),
+            netMarginSummary(b, missing) + if (open || MarginFacts.COST in missing) "" else " ▸ détail",
+            color = if (MarginFacts.COST in missing) MaterialTheme.colorScheme.error else netMarginColor(b.level),
             style = MaterialTheme.typography.bodyMedium,
         )
-        if (open) {
-            b.lines().forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        if (open && MarginFacts.COST !in missing) {
+            b.lines().forEach { Text(if (missing.isEmpty()) it else it.replace(" %)", " % estimé)"), style = MaterialTheme.typography.bodySmall) }
             note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
@@ -89,19 +94,22 @@ fun NetMarginLine(b: NetMargin.Breakdown, note: String? = null, startOpen: Boole
 fun NetMarginPeriodCard(sales: List<Sale>, params: NetMargin.Params, now: Long = System.currentTimeMillis()) {
     val zone = ZoneId.systemDefault()
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val (month, year) = remember(sales, params, today) {
+    val (monthSales, yearSales) = remember(sales, today) {
         fun day(s: Sale) = Instant.ofEpochMilli(s.soldAt).atZone(zone).toLocalDate()
         val dated = sales.filter { it.dateKnown }
-        NetMargin.ofPeriod(dated.filter { day(it).year == today.year && day(it).month == today.month }, params) to
-            NetMargin.ofPeriod(dated.filter { day(it).year == today.year }, params)
+        dated.filter { day(it).year == today.year && day(it).month == today.month } to dated.filter { day(it).year == today.year }
     }
+    val month = remember(monthSales, params) { NetMargin.ofPeriod(monthSales, params) }
+    val year = remember(yearSales, params) { NetMargin.ofPeriod(yearSales, params) }
+    fun gaps(list: List<Sale>): List<String> =
+        list.count { it.counted && MarginFacts.ofSale(it).isNotEmpty() }.let { n -> if (n == 0) emptyList() else listOf("charges de $n vente(s)") }
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Bénéfice net, toutes charges comprises", style = MaterialTheme.typography.titleSmall)
             Text("Ce mois-ci", style = MaterialTheme.typography.labelLarge)
-            NetMarginLine(month)
+            NetMarginLine(month, missing = gaps(monthSales))
             Text("Depuis le 1er janvier", style = MaterialTheme.typography.labelLarge)
-            NetMarginLine(year)
+            NetMarginLine(year, missing = gaps(yearSales))
             Text(
                 "Vert au-dessus de ${NetMargin.formatPercent(params.targetBp)}, orange de ${NetMargin.formatPercent(params.floorBp)} " +
                     "à ${NetMargin.formatPercent(params.targetBp)}, rouge sous ${NetMargin.formatPercent(params.floorBp)}. " +

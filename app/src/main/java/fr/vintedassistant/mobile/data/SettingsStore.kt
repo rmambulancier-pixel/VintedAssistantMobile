@@ -29,6 +29,13 @@ data class AppSettings(
     /** Offres sur favoris : frais de plateforme estimés (points de base du prix) et envoi à la charge du vendeur, en centimes. */
     val offerFeeBp: Int = 0,
     val offerShippingCents: Long = 0,
+    /** Emballage d'une vente à venir quand aucune fourniture n'est en stock. */
+    val packagingDefaultCents: Long = 9,
+    /** Poids moyen d'un colis fermé, en grammes ; 0 : non pesé. */
+    val packedWeightGrams: Int = 0,
+    /** eBay : port facturé à l'acheteur, et coût moyen d'une étiquette (0 : à renseigner). */
+    val ebayChargedCents: Long = 350,
+    val ebayLabelCents: Long = 0,
     /** Objectif de chiffre d'affaires mensuel en euros, 0 : pas d'objectif. */
     val monthlyGoalEuros: Int = 0,
     /** Point du matin (vers 9 h) et bilan du dimanche. */
@@ -72,6 +79,10 @@ data class AppSettings(
         vintedAccount = vintedAccount.coerceIn(0, 2),
         offerFeeBp = offerFeeBp.coerceIn(0, 5_000),
         offerShippingCents = offerShippingCents.coerceIn(0, 10_000L),
+        packagingDefaultCents = packagingDefaultCents.coerceIn(0, 10_000L),
+        packedWeightGrams = packedWeightGrams.coerceIn(0, 30_000),
+        ebayChargedCents = ebayChargedCents.coerceIn(0, 10_000L),
+        ebayLabelCents = ebayLabelCents.coerceIn(0, 10_000L),
         platformMarkups = fr.vintedassistant.mobile.domain.ParentModels.formatMarkups(markups),
         netTaxRateBp = netTaxRateBp.coerceIn(0, 10_000),
         netFloorBp = netFloorBp.coerceIn(0, 10_000),
@@ -107,6 +118,10 @@ class SettingsStore(private val prefs: SharedPreferences) {
             .putInt(K_ACCOUNT, next.vintedAccount)
             .putInt(K_OFFER_FEE, next.offerFeeBp)
             .putLong(K_OFFER_SHIPPING, next.offerShippingCents)
+            .putLong(K_PACKAGING, next.packagingDefaultCents)
+            .putInt(K_PACKED_WEIGHT, next.packedWeightGrams)
+            .putLong(K_EBAY_CHARGED, next.ebayChargedCents)
+            .putLong(K_EBAY_LABEL, next.ebayLabelCents)
             .putBoolean(K_DYNAMIC, next.dynamicColor)
             .putString(K_MARKUPS, next.platformMarkups)
             .putBoolean(K_NET_ACRE, next.netAcre)
@@ -138,6 +153,10 @@ class SettingsStore(private val prefs: SharedPreferences) {
             vintedAccount = prefs.getInt(K_ACCOUNT, d.vintedAccount),
             offerFeeBp = prefs.getInt(K_OFFER_FEE, d.offerFeeBp),
             offerShippingCents = prefs.getLong(K_OFFER_SHIPPING, d.offerShippingCents),
+            packagingDefaultCents = prefs.getLong(K_PACKAGING, d.packagingDefaultCents),
+            packedWeightGrams = prefs.getInt(K_PACKED_WEIGHT, d.packedWeightGrams),
+            ebayChargedCents = prefs.getLong(K_EBAY_CHARGED, d.ebayChargedCents),
+            ebayLabelCents = prefs.getLong(K_EBAY_LABEL, d.ebayLabelCents),
             dynamicColor = prefs.getBoolean(K_DYNAMIC, d.dynamicColor),
             platformMarkups = prefs.getString(K_MARKUPS, d.platformMarkups) ?: d.platformMarkups,
             netAcre = prefs.getBoolean(K_NET_ACRE, d.netAcre),
@@ -173,6 +192,10 @@ class SettingsStore(private val prefs: SharedPreferences) {
         private const val K_ACCOUNT = "vinted_account"
         private const val K_OFFER_FEE = "offer_fee_bp"
         private const val K_OFFER_SHIPPING = "offer_shipping_cents"
+        private const val K_PACKAGING = "packaging_default_cents"
+        private const val K_PACKED_WEIGHT = "packed_weight_grams"
+        private const val K_EBAY_CHARGED = "ebay_charged_cents"
+        private const val K_EBAY_LABEL = "ebay_label_cents"
         private const val K_DYNAMIC = "dynamic_color"
         private const val K_MARKUPS = "platform_markups"
         private const val K_NET_ACRE = "net_margin_acre"

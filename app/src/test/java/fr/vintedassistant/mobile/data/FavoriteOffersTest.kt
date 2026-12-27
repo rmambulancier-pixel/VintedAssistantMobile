@@ -37,7 +37,7 @@ class FavoriteOffersTest {
     private val clock = { now }
     private val prefs = context.getSharedPreferences("offers", Context.MODE_PRIVATE)
     private val articles = ArticleRepository(db, LegacyInventoryImporter(prefs, db.articleDao()), PhotoStore(context), null, clock)
-    private val settings = SettingsStore(prefs)
+    private val settings = SettingsStore(prefs).apply { update { it.copy(netFloorBp = 4_000, netTargetBp = 5_000) } }
     private val queue = FavoriteOffers(db, articles, SupplyRepository(db, clock), settings, Pacer(context, db.schedulerStateDao()), clock)
     private var n = 0
 
@@ -88,6 +88,31 @@ class FavoriteOffersTest {
         db.articleDao().update(db.articleDao().getById(id)!!.copy(minNetBp = null))
         queue.refresh()
         all().single().let { assertEquals(Status.PENDING, it.status); assertNotNull(it.plannedAt) }
+    }
+
+    @Test fun `fiche plus recente au meme titre, l'offre va a celle en ligne`() = runBlocking {
+        for (other in listOf(ArticleStatus.DRAFT, ArticleStatus.SOLD, ArticleStatus.RESERVED)) {
+            val title = "Bague ${other.name.lowercase()} dorée"
+            val online = article(title)
+            db.articleDao().insert(ArticleEntity(title = title, costCents = 100, priceCents = 1_000, status = other.label, createdAt = 9, updatedAt = 9))
+            favorite("dora_test", title)
+            assertEquals("$other", 1, queue.ingest())
+            assertEquals("$other", online, all().maxByOrNull { it.id }!!.articleId)
+            now += 60_000
+        }
+    }
+
+    @Test fun `favori ecarte, note une seule fois au journal, sans pseudo`() = runBlocking {
+        val id = article("Collier trèfle vert")
+        db.articleDao().update(db.articleDao().getById(id)!!.copy(status = ArticleStatus.SOLD.label))
+        favorite("emma_test", "Collier trèfle vert"); now += 1_000
+        favorite("emma_test", "ton article")
+        assertEquals(0, queue.ingest()); assertEquals(0, queue.ingest())
+        val lines = queue.journal.first()
+        assertEquals("$lines", listOf("DISCARDED", "DISCARDED"), lines.map { it.eventCode })
+        assertTrue(lines.any { "vendu" in it.details } && lines.any { "aucun article reconnu" in it.details })
+        assertTrue(lines.none { "emma" in it.details })
+        assertEquals("le favori reste visible dans Activité", 2, articles.notices.first().count { !it.handled })
     }
 
     @Test fun `article vendu, offre ecartee`() = runBlocking {

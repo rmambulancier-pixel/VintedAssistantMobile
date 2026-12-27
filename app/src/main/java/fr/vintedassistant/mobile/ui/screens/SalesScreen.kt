@@ -363,7 +363,7 @@ private fun SaleCard(
                 color = if (!sale.counted) MaterialTheme.colorScheme.outline
                 else if (netCents >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
-            netMargin?.let { NetMarginLine(it) }
+            netMargin?.let { NetMarginLine(it, missing = fr.vintedassistant.mobile.domain.MarginFacts.ofSale(sale)) }
             if (sale.counted) SalePayoutLine(sale)
             state?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall,

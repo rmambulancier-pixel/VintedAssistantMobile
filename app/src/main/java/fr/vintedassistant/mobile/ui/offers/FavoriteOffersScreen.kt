@@ -29,12 +29,14 @@ import fr.vintedassistant.mobile.domain.Article
 import fr.vintedassistant.mobile.domain.FavoriteOffer
 import fr.vintedassistant.mobile.domain.FavoriteOffer.Status
 import fr.vintedassistant.mobile.domain.HumanScheduler
+import fr.vintedassistant.mobile.domain.MarginFacts
 import fr.vintedassistant.mobile.domain.Money
 import fr.vintedassistant.mobile.domain.NetMargin
 import fr.vintedassistant.mobile.domain.OfferGuard
 import fr.vintedassistant.mobile.domain.OfferTerms
 import fr.vintedassistant.mobile.domain.ReplyTemplates
 import fr.vintedassistant.mobile.domain.SalePlatform
+import fr.vintedassistant.mobile.notifications.NoticeLinks
 import fr.vintedassistant.mobile.reminders.OfferReminder
 import fr.vintedassistant.mobile.ui.Field
 import fr.vintedassistant.mobile.ui.PhotoThumb
@@ -60,6 +62,8 @@ fun FavoriteOffersScreen(modifier: Modifier, onOpenArticle: (Long) -> Unit, onMe
     val scope = rememberCoroutineScope()
     val offers by queue.offers.collectAsStateWithLifecycle(emptyList())
     val articles by c.articleRepository.articles.collectAsStateWithLifecycle(emptyList())
+    val journal by queue.journal.collectAsStateWithLifecycle(emptyList())
+    var showJournal by rememberSaveable { mutableStateOf(false) }
     val terms by queue.terms.collectAsStateWithLifecycle(null)
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var wait by remember { mutableStateOf<HumanScheduler.Decision.Wait?>(null) }
@@ -82,6 +86,7 @@ fun FavoriteOffersScreen(modifier: Modifier, onOpenArticle: (Long) -> Unit, onMe
         items(open, key = { it.id }) { o ->
             OfferCard(
                 o, byId[o.articleId], terms, now, ready = wait == null && (o.plannedAt ?: Long.MAX_VALUE) <= now, copied = copied == o.id,
+                conversation = NoticeLinks.has(o.platform, o.favoritedAt),
                 onCopy = {
                     scope.launch {
                         val a = byId[o.articleId]
@@ -90,7 +95,10 @@ fun FavoriteOffersScreen(modifier: Modifier, onOpenArticle: (Long) -> Unit, onMe
                         else {
                             copyToClipboard(context, "Offre", ReplyTemplates.favoriteMessage(a, fresh.amountCents))
                             copied = o.id
-                            if (SalePlatform.of(o.platform) == SalePlatform.VINTED) openVinted(context, a.vintedUrl.ifBlank { null }) else openSellerApp(context, o.platform)
+                            // La notification de Vinted mène à la conversation avec le membre ; perdue, l'annonce.
+                            if (NoticeLinks.open(context, o.platform, o.favoritedAt))
+                                android.widget.Toast.makeText(context, "Faire une offre : ${Money.formatEuros(fresh.amountCents)}", android.widget.Toast.LENGTH_LONG).show()
+                            else if (SalePlatform.of(o.platform) == SalePlatform.VINTED) openVinted(context, a.vintedUrl.ifBlank { null }) else openSellerApp(context, o.platform)
                         }
                     }
                 },
@@ -122,6 +130,8 @@ fun FavoriteOffersScreen(modifier: Modifier, onOpenArticle: (Long) -> Unit, onMe
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+        item { TextButton(onClick = { showJournal = !showJournal }) { Text(if (showJournal) "Masquer le journal" else "Journal des décisions (${journal.size})") } }
+        if (showJournal) items(journal, key = { "journal-${it.id}" }) { Text("${moment(it.at)} • ${it.eventCode} • ${it.details}", style = MaterialTheme.typography.bodySmall) }
         item { Text(" ", Modifier.padding(bottom = 24.dp)) }
     }
 }
@@ -130,7 +140,7 @@ fun FavoriteOffersScreen(modifier: Modifier, onOpenArticle: (Long) -> Unit, onMe
 fun TermsText(t: OfferTerms) {
     Text(
         "Remise voulue ${t.discountPercent} %. " +
-            (if (t.params.floorBp > 0) "Bénéfice net minimum ${NetMargin.formatPercent(t.params.floorBp)}" else "Aucun bénéfice minimum réglé : l'offre évite seulement la perte") +
+            (if (t.params.floorBp > 0) "Bénéfice net minimum ${NetMargin.formatPercent(t.params.floorBp)}" else "Bénéfice net plancher non réglé : les offres sont bloquées") +
             ", sauf réglage propre à la fiche. Se change dans Réglages › Argent. Étal n'envoie rien : tu colles, tu envoies, tu confirmes.",
         Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
     )
@@ -138,7 +148,7 @@ fun TermsText(t: OfferTerms) {
 
 @Composable
 fun OfferCard(
-    o: FavoriteOffer, article: Article?, terms: OfferTerms?, now: Long, ready: Boolean, copied: Boolean,
+    o: FavoriteOffer, article: Article?, terms: OfferTerms?, now: Long, ready: Boolean, copied: Boolean, conversation: Boolean,
     onCopy: () -> Unit, onSent: () -> Unit, onSkip: () -> Unit, onAmount: (Long) -> Unit, onOpenArticle: () -> Unit,
 ) {
     var editing by rememberSaveable(o.id) { mutableStateOf(false) }
@@ -154,10 +164,11 @@ fun OfferCard(
                 }
             }
             if (article != null && terms != null) {
-                val net = OfferGuard.net(o.amountCents, terms.costs(article))
+                val net = OfferGuard.net(o.amountCents, terms.costs(article, o.platform))
+                val missing = MarginFacts.forecast(article.costCents, terms.packedWeightGrams)
                 Text(
-                    "Bénéfice net ${Money.formatEuros(net.netCents)} (${net.percentText ?: "?"}) • plancher ${o.floorCents?.let(Money::formatEuros) ?: "aucun"}" +
-                        if (o.capped) " • remise réduite pour tenir la marge" else "",
+                    "Bénéfice net ${Money.formatEuros(net.netCents)} (${MarginFacts.percent(net, missing) ?: "?"}) • plancher ${o.floorCents?.let(Money::formatEuros) ?: "aucun"}" +
+                        (if (o.capped) " • remise réduite pour tenir la marge" else "") + ". Emballage ${Money.formatEuros(terms.packagingCents)} compris, à confirmer : ${missing.joinToString(", ")}.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(ReplyTemplates.favoriteMessage(article, o.amountCents), style = MaterialTheme.typography.bodyMedium)
@@ -169,9 +180,14 @@ fun OfferCard(
             if (!ready && !copied) Text(
                 "Tour prévu ${o.plannedAt?.let { if (it > now) moment(it) else "dès la reprise" } ?: "à calculer"}.", style = MaterialTheme.typography.bodySmall,
             )
+            if (o.platform == "Vinted") Text(
+                if (conversation) "Dans la conversation Vinted, touche « Faire une offre » et saisis ${Money.formatEuros(o.amountCents)}."
+                else "Conversation introuvable (Étal a redémarré) : l'annonce s'ouvre. Touche plutôt la notification du favori dans Vinted, puis « Faire une offre » à ${Money.formatEuros(o.amountCents)}.",
+                style = MaterialTheme.typography.bodySmall,
+            )
             if (copied) Button(onClick = onSent, modifier = Modifier.fillMaxWidth()) { Text("C'est envoyé") }
             if (copied) OutlinedButton(onClick = onCopy, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Copier et ouvrir à nouveau") }
-            else Button(onClick = onCopy, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Copier et ouvrir ${o.platform.substringBefore(' ')}") }
+            else Button(onClick = onCopy, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text(if (conversation) "Copier et ouvrir la conversation" else "Copier et ouvrir ${o.platform.substringBefore(' ')}") }
             Row {
                 TextButton(onClick = { editing = !editing }) { Text("Montant") }
                 TextButton(onClick = onOpenArticle) { Text("Fiche") }

@@ -33,12 +33,12 @@ object NetMarginNotifier {
 
     /** Compare l'état actuel au dernier notifié, envoie les alertes et retient les niveaux. Renvoie le plan suivi. */
     fun check(context: Context, sales: List<Sale>, articles: List<Article>, params: NetMargin.Params,
-              weighted: Map<Long, Long> = emptyMap()): NetMarginAlerts.Plan {
+              weighted: Map<Long, Long> = emptyMap(), packagingCents: Long = 0): NetMarginAlerts.Plan {
         val app = context.applicationContext
         synchronized(lock) {
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val memory = NetMarginAlerts.decode(prefs.getString(K_MEMORY, null))
-            val plan = NetMarginAlerts.plan(NetMarginAlerts.subjects(sales, articles, params, weighted), memory)
+            val plan = NetMarginAlerts.plan(NetMarginAlerts.subjects(sales, articles, params, weighted, packagingCents), memory)
             if (plan.memory != memory) prefs.edit().putString(K_MEMORY, NetMarginAlerts.encode(plan.memory)).apply()
             if (plan.all.isEmpty()) return plan
             // Journal local : preuve de l'alerte, même si la permission manque.

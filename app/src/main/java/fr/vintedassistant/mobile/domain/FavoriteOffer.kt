@@ -85,11 +85,19 @@ object OfferGuard {
 }
 
 /** Réglages et charges du moment, pour évaluer l'offre de n'importe quelle fiche. */
-data class OfferTerms(val params: NetMargin.Params, val discountPercent: Int, val feeBp: Int, val shippingCents: Long, val packagingCents: Long) {
-    fun costs(a: Article) = OfferGuard.Costs(a.costCents, packagingCents, shippingCents, feeBp, a.minNetBp ?: params.floorBp, params)
+data class OfferTerms(
+    val params: NetMargin.Params, val discountPercent: Int, val feeBp: Int,
+    /** Envoi à la charge du vendeur hors Vinted ; sur Vinted, l'acheteur paie le port. */
+    val shippingCents: Long, val packagingCents: Long, val packedWeightGrams: Int = 0,
+) {
+    fun shippingOn(platform: String): Long = if (SalePlatform.of(platform) == SalePlatform.VINTED) 0 else shippingCents
 
-    fun evaluate(a: Article, listedCents: Long = a.priceCents, wantedCents: Long = OfferGuard.wanted(listedCents, discountPercent)): OfferGuard.Result =
-        OfferGuard.decide(listedCents, wantedCents, a.floorPriceCents, costs(a))
+    fun costs(a: Article, platform: String = SalePlatform.VINTED.label) =
+        OfferGuard.Costs(a.costCents, packagingCents, shippingOn(platform), feeBp, a.minNetBp ?: params.floorBp, params)
+
+    fun evaluate(a: Article, listedCents: Long = a.priceCents, wantedCents: Long = OfferGuard.wanted(listedCents, discountPercent), platform: String = SalePlatform.VINTED.label): OfferGuard.Result =
+        if (a.minNetBp == null && params.floorBp <= 0) OfferGuard.Result(0, null, false, "bénéfice net plancher non réglé (Réglages › Argent)")
+        else OfferGuard.decide(listedCents, wantedCents, a.floorPriceCents, costs(a, platform))
 }
 
 /** Lecture et déduplication des favoris annoncés par les notifications. */
@@ -106,6 +114,16 @@ object Favorites {
     /** Pseudo de l'acheteur : début du texte (« lea a ajouté … »), sinon titre d'un seul mot. Vide au moindre doute. */
     fun buyer(title: String, text: String): String =
         listOf(text, title).firstNotNullOfOrNull { ACTION.find(it.trim())?.groupValues?.get(1)?.let(::name) } ?: name(title.trim()).orEmpty()
+
+    /**
+     * Fiche en ligne concernée par un favori. [recorded] est la fiche reconnue à la réception : gardée si elle est en ligne.
+     * Sinon, une fiche en ligne reconnue au moins aussi bien (même titre, autre exemplaire), jamais un titre plus court.
+     */
+    fun onlineArticle(text: String, recorded: Article?, articles: List<Article>): Article? {
+        if (recorded?.status == ArticleStatus.ONLINE) return recorded
+        val least = recorded?.let { VintedNotificationClassifier.matchScored(text, listOf(it)).firstOrNull()?.second ?: Int.MAX_VALUE } ?: 0
+        return VintedNotificationClassifier.matchScored(text, articles.filter { it.status == ArticleStatus.ONLINE }).firstOrNull { it.second >= least }?.first
+    }
 
     fun key(buyer: String, articleId: Long) = "${buyer.trim().lowercase()}|$articleId"
 

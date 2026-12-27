@@ -1,11 +1,13 @@
 # STATE
 
 ## État actuel
-- Version 1.91.0 (versionCode 196) sur la branche `feat/1.91-offres-favoris`, au-dessus de `dev/reprise`, qui est en 1.90.0 (PR 42 à 45 fusionnées).
-- Vérifié en local : 597 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Version 1.91.1 (versionCode 197) sur la branche `feat/1.91-offres-favoris` (PR 46, non fusionnée), au-dessus de `dev/reprise`, qui est en 1.90.0 (PR 42 à 45 fusionnées).
+- Vérifié en local : 614 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Aucun retour du Pixel sur la 1.91 : texte réel des favoris Vinted et ouverture de la conversation à confirmer.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.91.1 : offre ouverte dans la conversation Vinted par la notification d'origine (repli sur l'annonce), favori rattaché à la fiche en ligne, favoris écartés au journal ; emballage, poids, port et étiquette eBay séparés, pourcentages annoncés « estimé » tant qu'une charge manque, plancher vide bloquant. Base inchangée (v25).
 - 1.91.0 : offres sur favoris (`domain/FavoriteOffer.kt`, `data/FavoriteOffers.kt`, `ui/offers`) : plancher de marge nette par fiche ou général, doublons écartés sur 14 jours, file cadencée, copie et ouverture en un geste, envoi confirmé à la main. Base v25. Journal des décisions dans `diagnostic_logs`.
 - 1.85.1 : listes de Ventes mises en cache ; Planification, Macros et Optimiseur lisent et écrivent hors du fil d'affichage (`SmallFiles`).
 - 1.85.0 : APK non débogable (`scripts/livrer.sh`), Stock avec la liste en tête, détails de l'accueil en feuille basse, typographie à chiffres fixes, rail latéral dès 600 dp, collecte liée au cycle de vie.
@@ -70,7 +72,8 @@
 - Mesures batterie, mémoire et stabilité sur le Pixel (écran allumé et verrouillé) : à faire par l'utilisateur, avec le rapport du suivi des erreurs.
 
 ## Prochaine étape immédiate
-- Essai de la 1.80.0 sur le Pixel (accueil, export des livres).
+- Essai de la 1.91.1 sur le Pixel : premier favori réel (pseudo, article, conversation ouverte), réglages Emballage et port, coût moyen d'une étiquette eBay à saisir.
+- PR 46 : à fusionner seulement avec l'accord de Mickaël.
 - Depop : corriger Catégorie, Marque, État, Occasion à partir du diagnostic pris après « Remplir ».
 - Restauration prouvée par test local (base, photos, réglages) ; 2.0 après une semaine sans anomalie.
 ## 1.90.0

@@ -148,15 +148,16 @@ object NetMargin {
      * Vert : pas d'alerte, et le souvenir est effacé pour qu'une nouvelle dégradation alerte de nouveau.
      * Renvoie l'alerte éventuelle et le niveau à retenir.
      */
-    fun decide(key: String, subject: String, b: Breakdown, lastNotified: Level?): Pair<Alert?, Level?> {
+    fun decide(key: String, subject: String, b: Breakdown, lastNotified: Level?, estimated: Boolean = false): Pair<Alert?, Level?> {
         val level = b.level
         if (level != Level.ORANGE && level != Level.RED) return null to null
         if (level == lastNotified) return null to lastNotified
         val pct = b.percentText ?: "?"
-        val title = if (level == Level.RED) "Bénéfice net sous le plancher : $pct" else "Bénéfice net sous la cible : $pct"
+        val name = if (estimated) "Bénéfice net estimé" else "Bénéfice net"
+        val title = if (level == Level.RED) "$name sous le plancher : $pct" else "$name sous la cible : $pct"
         val threshold = if (level == Level.RED) "plancher de ${formatPercent(b.floorBp)} franchi"
             else "entre ${formatPercent(b.floorBp)} et ${formatPercent(b.targetBp)}, sous la cible"
-        val text = "${subject.take(60)} : bénéfice net $pct du prix toutes charges comprises ($threshold). " +
+        val text = "${subject.take(60)} : ${name.replaceFirstChar(Char::lowercase)} $pct du prix, ${if (estimated) "charges connues déduites" else "toutes charges comprises"} ($threshold). " +
             "Bénéfice ${Money.formatEuros(b.netCents)} sur ${Money.formatEuros(b.revenueCents)}."
         return Alert(key, level, title, text) to level
     }

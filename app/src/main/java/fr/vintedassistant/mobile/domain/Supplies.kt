@@ -96,6 +96,14 @@ object Supplies {
         return stocks(supplies, sales).filter { it.remaining > 0 }.sumOf { it.unitCents }
     }
 
+    /**
+     * Emballage d'une vente à venir : celui des fournitures en stock (0 € si elles sont offertes), sinon [defaultCents].
+     * Les ventes enregistrées gardent [packagingCents], sans valeur par défaut.
+     */
+    fun forecastCents(supplies: List<Supply>, sales: List<Sale>, platform: String, defaultCents: Long): Long =
+        if (SalePlatform.of(platform) == SalePlatform.DIRECT || stocks(supplies, sales).any { it.remaining > 0 }) packagingCents(supplies, sales, platform)
+        else defaultCents
+
     /** D'où vient l'emballage proposé pour une vente, affiché sous le champ prérempli. */
     fun origin(supplies: List<Supply>, sales: List<Sale>, platform: String): String {
         if (SalePlatform.of(platform) == SalePlatform.DIRECT) return "Remise en main propre : pas d'emballage."
