@@ -222,6 +222,7 @@ fun ArticleEditorScreen(
                 Field("Catégorie", form.category, { v -> vm.edit { it.copy(category = v) } }, Modifier.weight(1f))
                 Field("Couleur", form.color, { v -> vm.edit { it.copy(color = v) } }, Modifier.weight(1f))
             }
+            Field("Bénéfice net minimum d'une offre (%), vide : réglage général", form.minNet, { v -> vm.edit { it.copy(minNet = v) } }, decimal = true)
             Field("Matière", form.material, { v -> vm.edit { it.copy(material = v) } })
             Text("État", style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

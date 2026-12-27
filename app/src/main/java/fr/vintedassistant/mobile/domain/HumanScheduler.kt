@@ -156,6 +156,28 @@ object HumanScheduler {
         return Decision.Go(wait, long)
     }
 
+    /**
+     * Moment de la prochaine action après [now] et après les moments déjà [planned] : plages, délai avec gigue, pauses
+     * longues et plafond du jour (les actions prévues ce jour-là comptent).
+     */
+    fun nextSlot(config: Config, state: State, planned: List<Long>, now: Long, random: Random): Long {
+        var s = roll(state, now, config.zone)
+        var cursor = now
+        planned.sorted().forEach { p -> cursor = maxOf(cursor, p); s = onSuccess(s, cursor, config.zone) }
+        // Borne de sécurité : un plafond réglé à zéro ne doit pas boucler.
+        repeat(60) {
+            when (val d = decide(config, s, cursor, random)) {
+                is Decision.Wait -> cursor = maxOf(d.untilMs, cursor + 1_000)
+                is Decision.Go -> {
+                    val at = cursor + d.delayMs
+                    if (inWindow(config, at)) return at
+                    cursor = nextWindowStart(config, at)
+                }
+            }
+        }
+        return cursor
+    }
+
     fun onSuccess(state: State, now: Long, zone: ZoneId): State =
         roll(state, now, zone).let { it.copy(executedCount = it.executedCount + 1, consecutiveFailures = 0, backoffUntil = 0, lastExecution = now) }
 

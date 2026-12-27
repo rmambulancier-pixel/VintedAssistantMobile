@@ -78,6 +78,7 @@ const val SHORTCUT_NEW = "new"
 const val SHORTCUT_SALES = "sales"
 const val SHORTCUT_OPLA = "opla"
 const val SHORTCUT_CATALOG = "catalog"
+const val SHORTCUT_OFFERS = "offers"
 
 /** Écrans affichés par-dessus les onglets. */
 private enum class Overlay(val title: String) {
@@ -88,6 +89,7 @@ private enum class Overlay(val title: String) {
     BATCH("Préparation en lot"), OPTIMIZER("Optimiseur"), PLANNING("Planification"), MACROS("Macros photo"),
     GUIDED("Inventaire guidé"), DEPOP("Depop intégré"), CATALOG("Catalogue PDF"),
     PREVIEW("Fiche à publier"), LIBRARY("Textes et photos du bijou"),
+    OFFERS("Offres sur favoris"),
 }
 
 /**
@@ -156,6 +158,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             when (shortcut) {
                 SHORTCUT_NEW -> { editorSession++; editorId = 0L }
                 SHORTCUT_OPLA -> { oplaArticle = null; overlayIndex = Overlay.OPLA.ordinal }
+                SHORTCUT_OFFERS -> overlayIndex = Overlay.OFFERS.ordinal
                 SHORTCUT_CATALOG -> overlayIndex = Overlay.CATALOG.ordinal
             }
             // Alerte de bénéfice net touchée : la fiche concernée.
@@ -385,8 +388,9 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 onAllHandled = vm::markAllNoticesHandled,
                 onOpenArticle = { close(); openEditor(it) },
                 onOpenSales = { tabIndex = Tab.SALES.ordinal; close() },
-                priceDropPercent = settings.priceDropPercent,
+                onOpenOffers = { overlayIndex = Overlay.OFFERS.ordinal },
             )
+            Overlay.OFFERS -> fr.vintedassistant.mobile.ui.offers.FavoriteOffersScreen(modifier, onOpenArticle = ::openEditor, onMessage = vm::show)
             Overlay.PURCHASES -> PurchasesScreen(
                 articles = articles,
                 modifier = modifier,

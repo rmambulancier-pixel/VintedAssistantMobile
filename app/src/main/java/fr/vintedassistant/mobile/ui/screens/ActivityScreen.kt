@@ -99,8 +99,7 @@ fun ActivityScreen(
     onHandled: (Long) -> Unit,
     onAllHandled: () -> Unit,
     onOpenArticle: (Long) -> Unit,
-    /** Baisse conseillée aux personnes qui ont mis un favori (Réglages). */
-    priceDropPercent: Int = 10,
+    onOpenOffers: () -> Unit = {},
     onOpenSales: () -> Unit = {},
 ) {
     var pickForNotice by remember { mutableStateOf<Long?>(null) }
@@ -144,6 +143,7 @@ fun ActivityScreen(
         )
     }
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var enabled by remember { mutableStateOf(VintedNotificationListener.isEnabled(context)) }
     LifecycleResumeEffect(Unit) {
         enabled = VintedNotificationListener.isEnabled(context)
@@ -180,6 +180,7 @@ fun ActivityScreen(
         }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onOpenOffers, modifier = Modifier.weight(1f)) { Text("Offres sur favoris") }
                 OutlinedButton(onClick = onAllHandled, enabled = notices.any { !it.handled }, modifier = Modifier.weight(1f)) {
                     Text("Tout marquer vu")
                 }
@@ -196,8 +197,8 @@ fun ActivityScreen(
         }
         items(notices, key = { it.id }) { notice ->
             val article = (notice.articleId ?: chosen[notice.id])?.let { byId[it] }
-            // Message, offre, favori : la réponse est prête dans la carte, à copier ; rien n'est envoyé à ta place.
-            val prepared = article?.let { fr.vintedassistant.mobile.domain.QuickReply.prepare(notice.kind, notice.title, notice.text, it, priceDropPercent) }
+            // Message, offre : la réponse est prête dans la carte, à copier ; rien n'est envoyé à ta place.
+            val prepared = article?.let { fr.vintedassistant.mobile.domain.QuickReply.prepare(notice.kind, notice.title, notice.text, it) }
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -230,6 +231,15 @@ fun ActivityScreen(
                             }
                         }
                     }
+                    if (notice.kind == VintedEventKind.FAVORITE && article != null && notice.platform != "eBay" && !notice.handled) OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                if (!context.container().favoriteOffers.enqueue(notice, article.id)) Toast.makeText(context, "Offre déjà préparée, ou article plus en ligne", Toast.LENGTH_SHORT).show()
+                                onOpenOffers()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Préparer l'offre") }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (article == null && notice.kind in setOf(VintedEventKind.SALE, VintedEventKind.MESSAGE, VintedEventKind.OFFER, VintedEventKind.FAVORITE)) {
                             TextButton(onClick = { pickForNotice = notice.id }) {

@@ -1037,8 +1037,8 @@ class ArticleRepository(
 
     data class Handled(val sale: AutoSale?, val reply: fr.vintedassistant.mobile.domain.QuickReply.Prepared?)
 
-    /** Notification Vinted reçue : vente enregistrée, ou réponse préparée pour un message, une offre, un favori. */
-    suspend fun processNotification(key: String, postedAt: Long, title: String, text: String, priceDropPercent: Int, platform: String = "Vinted"): Handled {
+    /** Notification Vinted reçue : vente enregistrée, ou réponse préparée pour un message ou une offre (favori : [FavoriteOffers]). */
+    suspend fun processNotification(key: String, postedAt: Long, title: String, text: String, platform: String = "Vinted"): Handled {
         if (!recordNotification(key, postedAt, title, text, platform)) return Handled(null, null)
         if (platform == "Vinted") runCatching { fillBuyers() }
         // Fonds libérés ou transfert demandé : chaîne de suivi des fonds (Coffre#33), sans toucher au reste.
@@ -1052,7 +1052,7 @@ class ArticleRepository(
         }
         val article = VintedNotificationClassifier.matchArticle("$title $text", getAllArticles().filter { it.status.inStock })
             ?: return Handled(null, null)
-        return Handled(null, fr.vintedassistant.mobile.domain.QuickReply.prepare(kind, title, text, article, priceDropPercent))
+        return Handled(null, fr.vintedassistant.mobile.domain.QuickReply.prepare(kind, title, text, article))
     }
 
     /** Pseudos d'acheteurs retrouvés dans les notifications, sur les ventes Vinted qui n'en ont pas. */
@@ -1127,6 +1127,7 @@ class ArticleRepository(
         keywords = f.keywords,
         vintedUrl = f.vintedUrl,
         material = f.material ?: material,
+        minNetBp = if (f.minNetBp == fr.vintedassistant.mobile.domain.KEEP_MIN_NET) minNetBp else f.minNetBp,
     )
 }
 

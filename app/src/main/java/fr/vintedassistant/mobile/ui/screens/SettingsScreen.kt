@@ -306,6 +306,15 @@ private fun MoneyPage(settings: AppSettings, onUpdate: ((AppSettings) -> AppSett
     SectionTitle("Bénéfice net")
     NetMarginSettingsSection(settings, onUpdate, onMessage)
 
+    SectionTitle("Offres sur favoris")
+    AutoField("Frais de plateforme estimés (%), 0 si aucun", Money.formatPlain(settings.offerFeeBp.toLong()), "Entre 0 et 50.") { t ->
+        fr.vintedassistant.mobile.domain.Finance.parseRatePercent(t.ifBlank { "0" })?.takeIf { it <= 5_000 }?.let { v -> onUpdate { it.copy(offerFeeBp = v) }; true } ?: false
+    }
+    AutoField("Envoi à ta charge (€), 0 si l'acheteur paie", Money.formatPlain(settings.offerShippingCents), "Entre 0 et 100.") { t ->
+        Money.parseEuros(t.ifBlank { "0" })?.takeIf { it in 0..10_000 }?.let { v -> onUpdate { it.copy(offerShippingCents = v) }; true } ?: false
+    }
+    Hint("Une offre ne descend jamais sous le bénéfice net plancher réglé ci-dessus, ni sous celui de la fiche s'il est rempli. Coût, emballage, frais, cotisations et impôt sont comptés.")
+
     SectionTitle("Objectif")
     AutoField("Chiffre d'affaires par mois (€), 0 pour aucun", settings.monthlyGoalEuros.toString(), "Nombre entier entre 0 et 100 000.") { t ->
         intIn(t.ifBlank { "0" }, 0..100_000)?.let { v -> onUpdate { it.copy(monthlyGoalEuros = v) }; true } ?: false

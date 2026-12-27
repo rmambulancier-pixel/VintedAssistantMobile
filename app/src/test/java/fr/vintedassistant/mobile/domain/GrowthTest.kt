@@ -59,7 +59,7 @@ class GrowthTest {
     }
 
     @Test fun `message aux favoris`() {
-        val m = Growth.favoriteOffer(Article(1, "Bracelet ange doré", 77, 800, ArticleStatus.ONLINE, 0))
+        val m = Growth.favoriteOffer(Article(1, "Bracelet ange doré", 77, 800, ArticleStatus.ONLINE, 0), 650)
         assertTrue(m.contains("6,50") || m.contains("6,50"))
     }
 }

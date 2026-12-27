@@ -129,7 +129,7 @@ class ShippingReminderWorker(context: Context, params: WorkerParameters) : Corou
             val dashboard = fr.vintedassistant.mobile.domain.computeDashboard(articles, sales, settings.dashboard, now, supplies = container.supplies.items.first(), listings = listings)
             val favorites = repo.notices.first().count {
                 !it.handled && it.kind == fr.vintedassistant.mobile.domain.VintedEventKind.FAVORITE && it.postedAt > now - 2 * fr.vintedassistant.mobile.domain.DAY_MS
-            }
+            } + container.favoriteOffers.offers.first().count { it.status == fr.vintedassistant.mobile.domain.FavoriteOffer.Status.PENDING }
             val lines = fr.vintedassistant.mobile.domain.MorningBrief.lines(
                 fr.vintedassistant.mobile.domain.MorningBrief.Input(
                     urgentParcels = dues.count { it.urgent }, lateParcels = dues.count { it.late },

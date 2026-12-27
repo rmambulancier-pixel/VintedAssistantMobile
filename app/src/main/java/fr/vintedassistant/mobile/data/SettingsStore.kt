@@ -26,6 +26,9 @@ data class AppSettings(
     val betaDepopAccepted: Boolean = false,
     /** Type de compte Vinted déclaré par l'utilisateur ([fr.vintedassistant.mobile.domain.ListingHygiene.Account]). */
     val vintedAccount: Int = 0,
+    /** Offres sur favoris : frais de plateforme estimés (points de base du prix) et envoi à la charge du vendeur, en centimes. */
+    val offerFeeBp: Int = 0,
+    val offerShippingCents: Long = 0,
     /** Objectif de chiffre d'affaires mensuel en euros, 0 : pas d'objectif. */
     val monthlyGoalEuros: Int = 0,
     /** Point du matin (vers 9 h) et bilan du dimanche. */
@@ -67,6 +70,8 @@ data class AppSettings(
         monthlyGoalEuros = monthlyGoalEuros.coerceIn(0, 100_000),
         themeMode = themeMode.coerceIn(0, 2),
         vintedAccount = vintedAccount.coerceIn(0, 2),
+        offerFeeBp = offerFeeBp.coerceIn(0, 5_000),
+        offerShippingCents = offerShippingCents.coerceIn(0, 10_000L),
         platformMarkups = fr.vintedassistant.mobile.domain.ParentModels.formatMarkups(markups),
         netTaxRateBp = netTaxRateBp.coerceIn(0, 10_000),
         netFloorBp = netFloorBp.coerceIn(0, 10_000),
@@ -100,6 +105,8 @@ class SettingsStore(private val prefs: SharedPreferences) {
             .putBoolean(K_BRIEF, next.briefEnabled)
             .putInt(K_THEME, next.themeMode)
             .putInt(K_ACCOUNT, next.vintedAccount)
+            .putInt(K_OFFER_FEE, next.offerFeeBp)
+            .putLong(K_OFFER_SHIPPING, next.offerShippingCents)
             .putBoolean(K_DYNAMIC, next.dynamicColor)
             .putString(K_MARKUPS, next.platformMarkups)
             .putBoolean(K_NET_ACRE, next.netAcre)
@@ -129,6 +136,8 @@ class SettingsStore(private val prefs: SharedPreferences) {
             briefEnabled = prefs.getBoolean(K_BRIEF, d.briefEnabled),
             themeMode = prefs.getInt(K_THEME, d.themeMode),
             vintedAccount = prefs.getInt(K_ACCOUNT, d.vintedAccount),
+            offerFeeBp = prefs.getInt(K_OFFER_FEE, d.offerFeeBp),
+            offerShippingCents = prefs.getLong(K_OFFER_SHIPPING, d.offerShippingCents),
             dynamicColor = prefs.getBoolean(K_DYNAMIC, d.dynamicColor),
             platformMarkups = prefs.getString(K_MARKUPS, d.platformMarkups) ?: d.platformMarkups,
             netAcre = prefs.getBoolean(K_NET_ACRE, d.netAcre),
@@ -162,6 +171,8 @@ class SettingsStore(private val prefs: SharedPreferences) {
         private const val K_BRIEF = "brief_enabled"
         private const val K_THEME = "theme_mode"
         private const val K_ACCOUNT = "vinted_account"
+        private const val K_OFFER_FEE = "offer_fee_bp"
+        private const val K_OFFER_SHIPPING = "offer_shipping_cents"
         private const val K_DYNAMIC = "dynamic_color"
         private const val K_MARKUPS = "platform_markups"
         private const val K_NET_ACRE = "net_margin_acre"

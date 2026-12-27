@@ -27,6 +27,8 @@ class RecentMigrationsTest {
 
     @Test fun `depuis la 23, version 1-89`() = keepsData(23)
 
+    @Test fun `depuis la 24, version 1-90`() = keepsData(24)
+
     private fun keepsData(from: Int): Unit = runBlocking {
         val name = "migration$from.db"
         val file = context.getDatabasePath(name).apply { parentFile?.mkdirs() }
@@ -56,6 +58,8 @@ class RecentMigrationsTest {
             assertEquals(0, db.renewalDao().observeLots().first().size)
             assertEquals(0, db.renewalDao().renewals().size)
             assertEquals("", db.articleDao().getById(5)!!.material)
+            assertEquals(null, db.articleDao().getById(5)!!.minNetBp)
+            assertEquals(0, db.favoriteOfferDao().getAll().size)
             assertEquals(VintedBoostDatabase.VERSION, db.openHelper.readableDatabase.version)
             assertEquals(1, PreMigrationBackup.list(File(context.filesDir, PreMigrationBackup.DIR)).count { it.version == from })
         } finally {

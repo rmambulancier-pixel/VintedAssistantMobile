@@ -48,6 +48,9 @@ data class ArticleEntity(
     @ColumnInfo(name = "model_id") val modelId: Long? = null,
     // --- v23 ---
     @ColumnInfo(defaultValue = "") val material: String = "",
+    // --- v25 ---
+    /** Bénéfice net minimum propre à la fiche, en points de base ; null : réglage général. */
+    @ColumnInfo(name = "min_net_bp") val minNetBp: Int? = null,
 )
 
 @Entity(
@@ -259,6 +262,7 @@ fun ArticleEntity.toDomain(photos: List<String> = emptyList()) = Article(
     purchaseItemId = purchaseItemId,
     modelId = modelId,
     material = material,
+    minNetBp = minNetBp,
 )
 
 fun SaleEntity.toDomain() = Sale(

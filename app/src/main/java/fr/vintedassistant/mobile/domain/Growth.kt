@@ -147,10 +147,9 @@ object Growth {
 
     // ---------- 4. Relances ----------
 
-    /** Message à envoyer à qui a mis le bijou en favori : petite remise et rappel des lots. À copier, envoyé par l'utilisateur. */
-    fun favoriteOffer(a: Article): String {
-        val offer = (a.priceCents * 85 / 100).let { it - it % 50 }.coerceAtLeast(100)
-        return "Bonjour ! J'ai vu que « ${a.title.take(60)} » vous plaisait. Je peux vous le faire à ${Money.formatEuros(offer)} " +
+    /** Message à envoyer à qui a mis le bijou en favori : remise [offerCents] déjà vérifiée par [OfferGuard] et rappel des lots. À copier, envoyé par l'utilisateur. */
+    fun favoriteOffer(a: Article, offerCents: Long): String {
+        return "Bonjour ! J'ai vu que « ${a.title.take(60)} » vous plaisait. Je peux vous le faire à ${Money.formatEuros(offerCents)} " +
             "au lieu de ${Money.formatEuros(a.priceCents)}. Et si vous prenez plusieurs bijoux, la remise sur les lots s'applique " +
             "automatiquement. Envoi rapide et soigné."
     }

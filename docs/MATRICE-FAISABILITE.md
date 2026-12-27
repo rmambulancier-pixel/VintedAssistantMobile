@@ -13,7 +13,7 @@ Légende de la preuve : **V** constat vérifié (relevé, réponse de la platefo
 | Remplissage d'annonce dans Vinted intégré | Assisté (bêta) | V | Risque accepté par l'utilisateur ; publication toujours par l'utilisateur. Section 6 des conditions de Vinted : outils non autorisés interdits. |
 | Republication en série (Vinted intégré) | Assisté (bêta) | V | Chaque publication et suppression validée par l'utilisateur. |
 | Republication automatique écran verrouillé | Exclu | H | Pas d'API publique ; automatiser l'appli ou le site sans l'utilisateur = robot interdit, et Android 17 limite l'arrière-plan. Remplacé par rappels planifiés + série assistée. |
-| Offres automatiques aux favoris | Exclu | H | Pas d'API ; envoi par robot = spam au sens de Vinted. Étal prépare l'offre, l'utilisateur l'envoie. |
+| Offres automatiques aux favoris | Exclu | H | Pas d'API ; envoi par robot = spam au sens de Vinted. Étal prépare l'offre, vérifie la marge et cadence la file (1.91.0) ; l'utilisateur l'envoie. |
 | Réponses automatiques aux messages | Assisté | V | Réponses préparées, copie et ouverture de Vinted ; rien n'est envoyé par Étal. |
 | Veille de prix concurrents | Incertain | H | Pas d'API ; lecture répétée des pages = collecte automatisée. Aide au prix à partir des ventes de l'utilisateur à la place. |
 

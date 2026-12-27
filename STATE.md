@@ -1,11 +1,12 @@
 # STATE
 
 ## État actuel
-- Version 1.90.0 (versionCode 195) sur la branche `feat/1.90-hygiene-catalogue`, au-dessus de la 1.89.0 (PR 44), de la 1.88.0 (PR 43) et de la 1.87.0 (PR 42). `dev/reprise` est en 1.86.0.
-- Vérifié en local : 581 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Version 1.91.0 (versionCode 196) sur la branche `feat/1.91-offres-favoris`, au-dessus de `dev/reprise`, qui est en 1.90.0 (PR 42 à 45 fusionnées).
+- Vérifié en local : 597 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.91.0 : offres sur favoris (`domain/FavoriteOffer.kt`, `data/FavoriteOffers.kt`, `ui/offers`) : plancher de marge nette par fiche ou général, doublons écartés sur 14 jours, file cadencée, copie et ouverture en un geste, envoi confirmé à la main. Base v25. Journal des décisions dans `diagnostic_logs`.
 - 1.85.1 : listes de Ventes mises en cache ; Planification, Macros et Optimiseur lisent et écrivent hors du fil d'affichage (`SmallFiles`).
 - 1.85.0 : APK non débogable (`scripts/livrer.sh`), Stock avec la liste en tête, détails de l'accueil en feuille basse, typographie à chiffres fixes, rail latéral dès 600 dp, collecte liée au cycle de vie.
 - 1.84.0 : passage eBay quotidien automatique, retenu sous la marge plancher ou si une mention est à vérifier.

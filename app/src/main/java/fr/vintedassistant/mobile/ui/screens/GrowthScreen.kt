@@ -17,10 +17,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +65,8 @@ fun GrowthScreen(
     onMessage: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val offerFlow = remember { context.container().favoriteOffers.terms }
+    val offerTerms by offerFlow.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
     val repo = context.container().articleRepository
     val all = articles.orEmpty()
@@ -193,7 +197,7 @@ fun GrowthScreen(
                         }
                         Text(
                             when {
-                                (a.favoritesCount ?: 0) > 0 -> "Des gens l'ont en favori : envoie-leur une offre (message prêt ci-dessous)."
+                                (a.favoritesCount ?: 0) > 0 -> "Des gens l'ont en favori : une offre peut les décider."
                                 (a.viewsCount ?: 0) >= 30 -> "Beaucoup de vues, aucune vente : la photo principale ou le prix bloque."
                                 else -> "Peu vu : republie-le avec une nouvelle photo principale."
                             },
@@ -201,7 +205,10 @@ fun GrowthScreen(
                         )
                         Row {
                             if ((a.favoritesCount ?: 0) > 0) {
-                                TextButton(onClick = { copyToClipboard(context, "Message", Growth.favoriteOffer(a)) }) { Text("Copier l'offre") }
+                                val offer = offerTerms?.evaluate(a)
+                                if (offer != null && offer.blocked == null) TextButton(onClick = { copyToClipboard(context, "Message", Growth.favoriteOffer(a, offer.amountCents)) }) {
+                                    Text("Copier l'offre (${Money.formatEuros(offer.amountCents)})")
+                                }
                             }
                             if (a.photos.size > 1) {
                                 TextButton(onClick = {

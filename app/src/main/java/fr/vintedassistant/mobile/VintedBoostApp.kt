@@ -205,6 +205,9 @@ class AppContainer(context: Context) {
     /** Cadencement des tâches automatiques (HumanScheduler). */
     val pacer = fr.vintedassistant.mobile.scheduler.Pacer(context, database.schedulerStateDao())
 
+    /** Offres sur favoris : marge vérifiée, file cadencée, envoi à la main. */
+    val favoriteOffers = fr.vintedassistant.mobile.data.FavoriteOffers(database, articleRepository, supplies, settingsStore, pacer)
+
     val dataExport = fr.vintedassistant.mobile.data.DataExport(context, database, articleRepository, purchaseRepository, incidents, supplies)
 
     val muse = fr.vintedassistant.mobile.data.muse.MuseLink(context)

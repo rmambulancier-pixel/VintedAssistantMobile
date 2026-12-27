@@ -37,6 +37,7 @@ import androidx.room.RoomDatabase
  * - v22 (1.88.0) : renouvellement des fiches (textes d'annonce, lots de photos, fiches préparées après une vente).
  * - v23 (1.89.0) : matière de chaque fiche.
  * - v24 (1.90.0) : empreinte d'origine des photos des fiches et des lots.
+ * - v25 (1.91.0) : offres sur favoris, journal des décisions, bénéfice net minimum par fiche.
  */
 @Database(
     entities = [
@@ -45,6 +46,7 @@ import androidx.room.RoomDatabase
         WishEntity::class, SupplyEntity::class, PlatformListingEntity::class, SchedulerStateEntity::class,
         ModelEntity::class, StockActionEntity::class, FundsDecisionEntity::class,
         ListingTemplateEntity::class, PhotoLotEntity::class, PhotoLotItemEntity::class, RenewalEntity::class,
+        FavoriteOfferEntity::class, DiagnosticLogEntity::class,
     ],
     version = VintedBoostDatabase.VERSION,
     exportSchema = true,
@@ -87,6 +89,8 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 22, to = 23),
         // 24 : empreinte d'origine des photos (deux colonnes avec valeur par défaut).
         AutoMigration(from = 23, to = 24),
+        // 25 : offres sur favoris (deux tables, une colonne facultative).
+        AutoMigration(from = 24, to = 25),
     ],
 )
 abstract class VintedBoostDatabase : RoomDatabase() {
@@ -104,10 +108,12 @@ abstract class VintedBoostDatabase : RoomDatabase() {
     abstract fun stockActionDao(): StockActionDao
     abstract fun fundsDecisionDao(): FundsDecisionDao
     abstract fun renewalDao(): RenewalDao
+    abstract fun favoriteOfferDao(): FavoriteOfferDao
+    abstract fun diagnosticLogDao(): DiagnosticLogDao
 
     companion object {
         const val FILE_NAME = "vinted_boost.db"
-        const val VERSION = 24
+        const val VERSION = 25
 
         fun create(context: Context, name: String? = FILE_NAME): VintedBoostDatabase {
             val builder = if (name == null) {

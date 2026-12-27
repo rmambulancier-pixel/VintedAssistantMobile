@@ -87,6 +87,14 @@ class Pacer(context: Context, private val dao: SchedulerStateDao) {
         d
     }
 
+    /** Moment du prochain passage d'une file d'actions, après ceux déjà [planned]. */
+    suspend fun nextSlot(a: Action, planned: List<Long>, now: Long = System.currentTimeMillis()): Long =
+        lock.withLock { HumanScheduler.nextSlot(config, state(a, now), planned, now, random) }
+
+    /** Attente en cours (plage, plafond, pause après erreur) sans rien noter au journal ; null : action permise. */
+    suspend fun peek(a: Action, now: Long = System.currentTimeMillis()): HumanScheduler.Decision.Wait? =
+        lock.withLock { HumanScheduler.decide(config, state(a, now), now, random) as? HumanScheduler.Decision.Wait }
+
     /**
      * Pause après erreur en cours, pour une action qui ignore volontairement les plages et le délai (synchronisation
      * eBay par l'API officielle). Rien n'est noté quand la voie est libre : pas de fausse « attente » au journal.

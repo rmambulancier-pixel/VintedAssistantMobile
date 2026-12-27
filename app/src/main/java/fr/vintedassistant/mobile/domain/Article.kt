@@ -56,6 +56,8 @@ data class Article(
     val modelId: Long? = null,
     /** Matière saisie par l'utilisateur (« acier inoxydable »). */
     val material: String = "",
+    /** Bénéfice net minimum propre à la fiche pour une offre, en points de base ; null : réglage général. */
+    val minNetBp: Int? = null,
 ) {
     /** Marge brute : prix affiché moins coût d'achat (frais et cotisations non déduits). */
     val marginCents: Long get() = priceCents - costCents
@@ -112,6 +114,7 @@ data class ArticleForm(
     val keywords: String = "",
     val vintedUrl: String = "",
     val material: String = "",
+    val minNet: String = "",
 )
 
 /** Champs validés de la fiche article. */
@@ -130,7 +133,11 @@ data class ArticleFields(
     val vintedUrl: String = "",
     /** Null : la source (import CSV, Muse) ne connaît pas ce champ, la valeur de la fiche est gardée. */
     val material: String? = null,
+    /** Null : réglage général ; [KEEP_MIN_NET] : la source ne connaît pas ce champ. */
+    val minNetBp: Int? = KEEP_MIN_NET,
 )
+
+const val KEEP_MIN_NET = -1
 
 sealed interface FormValidation {
     data class Valid(val fields: ArticleFields) : FormValidation
@@ -151,6 +158,8 @@ fun validateArticleForm(form: ArticleForm): FormValidation {
     if (floor != null && floor > base.priceCents) {
         return FormValidation.Invalid("Le prix plancher doit être inférieur ou égal au prix affiché.")
     }
+    val minNet = if (form.minNet.isBlank()) null else Finance.parseRatePercent(form.minNet)?.takeIf { it < Finance.MAX_RATE_BP }
+        ?: return FormValidation.Invalid("Bénéfice net minimum invalide (exemple : 60).")
     val description = form.description.trim()
     if (description.length > Article.TEXT_MAX_LENGTH) {
         return FormValidation.Invalid("La description ne doit pas dépasser ${Article.TEXT_MAX_LENGTH} caractères.")
@@ -175,6 +184,7 @@ fun validateArticleForm(form: ArticleForm): FormValidation {
             keywords = form.keywords.trim().take(Article.TEXT_MAX_LENGTH),
             vintedUrl = url.take(500),
             material = short(form.material),
+            minNetBp = minNet,
         )
     )
 }
@@ -194,4 +204,5 @@ fun Article.toForm() = ArticleForm(
     keywords = keywords,
     vintedUrl = vintedUrl,
     material = material,
+    minNet = minNetBp?.let { Money.formatPlain(it.toLong()) } ?: "",
 )

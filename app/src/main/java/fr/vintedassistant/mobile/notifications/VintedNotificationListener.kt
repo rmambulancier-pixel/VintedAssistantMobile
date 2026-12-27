@@ -42,7 +42,7 @@ class VintedNotificationListener : NotificationListenerService() {
         scope.launch {
             try {
                 if (!fr.vintedassistant.mobile.domain.SellerApps.keep(sbn.packageName, title, text, repository.articles.first())) return@launch
-                val handled = repository.processNotification(key, sbn.postTime, title, text, container.settingsStore.current().priceDropPercent, platform)
+                val handled = repository.processNotification(key, sbn.postTime, title, text, platform)
                 // eBay : une vente annoncée déclenche la lecture des commandes (prix exact, fiche sortie du stock).
                 if (platform == "eBay") fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.now(applicationContext)
                 handled.sale?.let { sale ->
@@ -66,6 +66,9 @@ class VintedNotificationListener : NotificationListenerService() {
                     }.getOrNull()
                     SaleNotifier.notify(applicationContext, sale, listOfNotNull(insight, reminder, relist).joinToString(" ").ifBlank { null })
                 }
+                if (fr.vintedassistant.mobile.domain.VintedNotificationClassifier.classify(title, text) == fr.vintedassistant.mobile.domain.VintedEventKind.FAVORITE &&
+                    container.favoriteOffers.ingest() > 0
+                ) fr.vintedassistant.mobile.reminders.OfferReminder.schedule(applicationContext)
                 handled.reply?.let { ReplyNotifier.notify(applicationContext, it, platform) }
             } catch (e: Exception) {
                 // Une notification perdue n'est pas grave ; on ne fait jamais planter le service.

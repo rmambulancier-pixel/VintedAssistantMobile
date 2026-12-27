@@ -1788,6 +1788,20 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.91.0
+
+Offres sur favoris avec garde-fou de marge nette. Branche `feat/1.91-offres-favoris`.
+
+- Base v25, migration automatique 24 vers 25 : tables `favorite_offers` et `diagnostic_logs`, colonne facultative `articles.min_net_bp`.
+- Plancher (`OfferGuard.floor`) : plus petit prix, au centime, dont le bénéfice net atteint le minimum voulu. Coût d'achat, emballage, envoi à la charge du vendeur, frais estimés, cotisations et impôt comptés avec `NetMargin`. Minimum de la fiche, sinon plancher général, sinon zéro perte. Le prix plancher saisi sur la fiche reste respecté.
+- Sous le plancher : montant ramené au plancher (arrondi à 0,50 € supérieur). Bloqué si le coût est inconnu, si aucun prix ne tient la marge ou si aucune remise n'est possible. Montant recalculé au moment de copier.
+- Favoris : lus dans les notifications, un couple acheteur et article ne donne qu'une offre en 14 jours. Pseudo illisible : une seule offre par article sur la même durée. eBay exclu, ses offres passent par l'API.
+- File : `HumanScheduler.nextSlot` place chaque offre (plages, gigue, pauses, plafond du jour). Un envoi confirmé compte dans le plafond et repousse les offres en retard. Une notification prévient quand un tour est venu.
+- États : PENDING, BLOCKED_MARGIN, SENT_MANUAL, SKIPPED. Aucun envoi par Étal : copie, ouverture de l'annonce ou de l'application, puis confirmation.
+- Les anciens messages de favori sans contrôle de marge (notification, Activité, Croissance) passent par le même calcul.
+- Journal `diagnostic_logs` : 500 lignes, sans pseudo ni texte de message.
+- Vérifié en local : 597 tests, 0 échec, migrations depuis les schémas 21 à 24 réels comprises. Non vérifié : Pixel, texte réel des notifications de favori de Vinted.
+
 ## 1.90.0
 
 Hygiène des annonces, au-dessus de la 1.89.0. Branche `feat/1.90-hygiene-catalogue`.
