@@ -70,4 +70,13 @@ class MoneyPilotExchangeTest {
         assertEquals(listOf("Mercerie"), bilan.sansCommande.map { it.libelle })
         assertTrue(bilan.ecarts.single().second == 87_42L)
     }
+
+    @Test
+    fun `un paiement ecarte sort de la liste, un seul a la fois`() {
+        val a = MoneyPilotExchange.Achat(LocalDate.parse("2026-11-03"), 2_00, "Plateforme")
+        val autre = MoneyPilotExchange.Achat(LocalDate.parse("2026-11-04"), 9_00, "Mercerie")
+        val bilan = MoneyPilotExchange.Bilan(emptyMap(), emptyMap(), listOf(a, a, autre), emptyList())
+        assertEquals(listOf(a, autre), bilan.without(listOf(a.key)).sansCommande)
+        assertEquals(listOf(a, a, autre), bilan.without(emptyList()).sansCommande)
+    }
 }

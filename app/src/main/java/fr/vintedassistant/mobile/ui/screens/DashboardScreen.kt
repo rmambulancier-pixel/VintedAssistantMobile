@@ -255,8 +255,9 @@ private fun rememberHomeTodo(
     val orders by remember { c.purchaseRepository.orders }.collectAsStateWithLifecycle(initialValue = emptyList())
     val supplies by remember { c.supplies.items }.collectAsStateWithLifecycle(initialValue = emptyList())
     var bank by remember { mutableIntStateOf(0) }
+    val notStock by c.bankChoices.notStock.collectAsStateWithLifecycle()
     var funds by remember { mutableIntStateOf(0) }
-    LaunchedEffect(sales.size, orders.size, supplies.size, refresh) {
+    LaunchedEffect(sales.size, orders.size, supplies.size, refresh, notStock) {
         bank = withContext(Dispatchers.IO) {
             runCatching {
                 val state = fr.vintedassistant.mobile.data.FundsSync.readAndReconcile(context)
@@ -265,7 +266,7 @@ private fun rememberHomeTodo(
                 when {
                     l.etat == "absent" -> 0
                     l.banque == null -> 1
-                    else -> MoneyPilotExchange.bilan(l.banque, sales, orders, supplies, java.time.LocalDate.now()).let { it.sansCommande.size + it.notables.size }
+                    else -> MoneyPilotExchange.bilan(l.banque, sales, orders, supplies, java.time.LocalDate.now()).without(notStock).let { it.sansCommande.size + it.notables.size }
                 }
             }.getOrDefault(0)
         }
@@ -276,7 +277,7 @@ private fun rememberHomeTodo(
         urgent = dues.count { it.urgent },
         late = dues.count { it.late },
         firstDue = dues.minOfOrNull { it.lastDay },
-        toList = (board?.toList ?: 0) + (board?.drafts ?: 0),
+        toList = board?.toPutOnline ?: 0,
         removals = removals,
         stale = stale + stagnantVinted,
         checks = findings.sumOf { it.lines.size } + issues,

@@ -72,3 +72,7 @@
 - Essai de la 1.80.0 sur le Pixel (accueil, export des livres).
 - Depop : corriger Catégorie, Marque, État, Occasion à partir du diagnostic pris après « Remplir ».
 - Restauration prouvée par test local (base, photos, réglages) ; 2.0 après une semaine sans anomalie.
+## 1.85.2
+
+Accueil et Stock affichent le même « à mettre » (brouillons compris) ; « en route » du Stock devient « en réassort » (l'accueil réserve « en route » aux colis vers l'acheteur). Banque : « Pas un achat de stock » sur chaque paiement, réversible, gardé dans la sauvegarde.
+

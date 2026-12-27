@@ -1400,8 +1400,8 @@ private fun StockHeader(stock: StockOverview, sales: List<Sale>, open: Boolean, 
                 Row(Modifier.fillMaxWidth()) {
                     Figure(board.inHand, "chez moi", Modifier.weight(1f))
                     Figure(board.online, "en vente", Modifier.weight(1f))
-                    Figure(board.toList, "à mettre", Modifier.weight(1f), highlight = board.toList > 0)
-                    Figure(board.restocking, "en route", Modifier.weight(1f))
+                    Figure(board.toPutOnline, "à mettre", Modifier.weight(1f), highlight = board.toPutOnline > 0)
+                    Figure(board.restocking, "en réassort", Modifier.weight(1f))
                 }
                 Text(
                     if (open) "Replier le détail" else "Voir le détail",

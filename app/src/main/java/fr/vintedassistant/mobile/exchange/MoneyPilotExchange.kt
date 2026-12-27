@@ -91,7 +91,9 @@ object MoneyPilotExchange {
     // ---------- MoneyPilot → Étal ----------
 
     data class Versement(val date: LocalDate, val montant: Long, val plateforme: String)
-    data class Achat(val date: LocalDate, val montant: Long, val libelle: String)
+    data class Achat(val date: LocalDate, val montant: Long, val libelle: String) {
+        val key: String get() = "$date|$montant|$libelle"
+    }
     data class Banque(val depuis: LocalDate, val versements: List<Versement>, val achats: List<Achat>)
 
     fun parseBanque(json: String): Banque? = runCatching {
@@ -140,6 +142,12 @@ object MoneyPilotExchange {
          */
         val notables: List<Pair<PurchaseOrder, Long>>
             get() = ecarts.filter { (o, debit) -> kotlin.math.abs(debit - o.totalCents).let { it >= 100 && it * 100 >= 3 * o.totalCents } }
+
+        /** Retire les paiements que l'utilisateur a désignés comme n'étant pas du stock : un choix, un paiement. */
+        fun without(notStock: List<String>): Bilan {
+            val left = notStock.toMutableList()
+            return copy(sansCommande = sansCommande.filterNot { left.remove(it.key) })
+        }
     }
 
     fun bilan(b: Banque, sales: List<Sale>, orders: List<PurchaseOrder>, supplies: List<Supply>, today: LocalDate,

@@ -39,6 +39,7 @@ fun MoneyPilotCard(sales: List<Sale>, framed: Boolean = true) {
     val c = ctx.container()
     val orders by c.purchaseRepository.orders.collectAsStateWithLifecycle(emptyList())
     val supplies by c.supplies.items.collectAsStateWithLifecycle(emptyList())
+    val notStock by c.bankChoices.notStock.collectAsStateWithLifecycle()
     var lecture by remember { mutableStateOf<MoneyPilotExchange.Lecture?>(null) }
     LaunchedEffect(sales.size, orders.size, supplies.size) { lecture = withContext(Dispatchers.IO) { runCatching { fr.vintedassistant.mobile.data.FundsSync.readAndReconcile(ctx).lecture }.getOrElse { MoneyPilotExchange.read(ctx) } } }
     val l = lecture ?: return
@@ -53,7 +54,8 @@ fun MoneyPilotCard(sales: List<Sale>, framed: Boolean = true) {
                 }) { Text("Ouvrir MoneyPilot") }
                 return@body
             }
-            val bilan = remember(b, sales, orders, supplies) { MoneyPilotExchange.bilan(b, sales, orders, supplies, LocalDate.now()) }
+            val full = remember(b, sales, orders, supplies) { MoneyPilotExchange.bilan(b, sales, orders, supplies, LocalDate.now()) }
+            val bilan = remember(full, notStock) { full.without(notStock) }
             if (bilan.encaisseMois.isEmpty()) Text("Aucun virement de plateforme arrivé ce mois-ci.", style = MaterialTheme.typography.bodySmall)
             else Text("Arrivé en banque ce mois-ci : " + bilan.encaisseMois.entries.joinToString(", ") { "${it.key} ${Money.formatEuros(it.value)}" },
                 style = MaterialTheme.typography.bodyMedium)
@@ -66,8 +68,11 @@ fun MoneyPilotCard(sales: List<Sale>, framed: Boolean = true) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 bilan.sansCommande.take(5).forEach { a ->
                     Text("${a.date.format(DAY)} · ${a.libelle} · ${Money.formatEuros(a.montant)}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { c.bankChoices.setAside(a.key) }) { Text("Pas un achat de stock") }
                 }
             }
+            val aside = full.sansCommande.size - bilan.sansCommande.size
+            if (aside > 0) TextButton(onClick = { c.bankChoices.restoreAll() }) { Text("Réafficher les paiements écartés ($aside)") }
             bilan.ecarts.take(3).forEach { (o, debit) ->
                 Text("Commande ${o.supplier} du ${java.time.Instant.ofEpochMilli(o.orderedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().format(DAY)} : " +
                     "${Money.formatEuros(o.totalCents)} dans Étal, ${Money.formatEuros(debit)} débités (change, frais).",
