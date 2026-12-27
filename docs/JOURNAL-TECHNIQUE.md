@@ -1773,3 +1773,9 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - eBay : ajout automatique de l'exemplaire suivant à l'annonce groupée gardé.
 - Aucune migration.
 - Non vérifié : échange réel avec Coffre sur le Pixel, partage vers Facebook et Instagram, rendu de ces retouches.
+
+## 1.84.0 (23 décembre 2026)
+
+- eBay : le passage quotidien agit de nouveau seul, choix de Mickaël (remplace la validation obligatoire de la 1.82.0). Interrupteur « Lancer sans me demander », activé par défaut ; chaque automatisme garde le sien, désactivé tant qu'il n'est pas choisi.
+- Garde-fous sans validation : une baisse ou une offre doit garder la marge plancher du téléphone (`EbayAutopilot.keepsMargin` : achat, envoi offert, emballage, cotisations) ; une mention à vérifier retient la publication et la remise en ligne. Ce qui est retenu est notifié et reste à valider dans Republier › eBay.
+- Aucune migration. Non vérifié : passage quotidien réel sur le Pixel.

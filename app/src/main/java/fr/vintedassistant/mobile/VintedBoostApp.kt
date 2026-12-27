@@ -12,6 +12,7 @@ import fr.vintedassistant.mobile.data.files.PhotoStore
 import fr.vintedassistant.mobile.data.legacy.LegacyInventoryImporter
 import fr.vintedassistant.mobile.data.local.VintedBoostDatabase
 import fr.vintedassistant.mobile.reminders.RepublishReminder
+import kotlinx.coroutines.flow.first
 
 class VintedBoostApp : Application() {
     /** Créé à la première utilisation, une seule fois pour toute l'application. */
@@ -184,7 +185,11 @@ class AppContainer(context: Context) {
         val vault = fr.vintedassistant.mobile.data.ebay.EbayVault(context)
         fr.vintedassistant.mobile.data.ebay.EbayService(vault, fr.vintedassistant.mobile.data.ebay.EbayClient(vault), articleRepository, photoStore,
             // Même liste que l'écran Stock : une mention validée là-bas ne retient plus la remise en ligne.
-            wordingChecked = { context.getSharedPreferences("coherence", Context.MODE_PRIVATE).getStringSet("ignored", emptySet()).orEmpty() })
+            wordingChecked = { context.getSharedPreferences("coherence", Context.MODE_PRIVATE).getStringSet("ignored", emptySet()).orEmpty() },
+            keepsMargin = { price, cost ->
+                val packaging = fr.vintedassistant.mobile.domain.Supplies.packagingCents(supplies.items.first(), articleRepository.sales.first(), "eBay")
+                fr.vintedassistant.mobile.domain.EbayAutopilot.keepsMargin(price, cost, packaging, settingsStore.current().netMargin)
+            })
     }
 
     fun watchFreshness(context: Context) = fr.vintedassistant.mobile.data.Freshness.watch(context, database)

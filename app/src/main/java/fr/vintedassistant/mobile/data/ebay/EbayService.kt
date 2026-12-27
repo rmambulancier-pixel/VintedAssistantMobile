@@ -28,6 +28,8 @@ class EbayService(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Mentions d'annonce déjà validées à la main (contrôle des annonces). */
     private val wordingChecked: () -> Set<String> = { emptySet() },
+    /** Prix (centimes) et coût envoi compris : la marge plancher tient-elle ? Par défaut non : rien ne baisse seul. */
+    private val keepsMargin: suspend (Long, Long) -> Boolean = { _, _ -> false },
 ) {
     /** Dates de suivi (offres, baisses, remises en ligne) et remises en ligne en attente, gardées sur le téléphone. */
     interface Marks {
@@ -205,15 +207,17 @@ class EbayService(
     private fun wordingHits(pieces: List<Article>) = wordingChecked().let { ok -> pieces.flatMap { fr.vintedassistant.mobile.domain.WordingCheck.open(it, ok) }.distinctBy { it.term } }
 
     /**
-     * Passage validé à la main des automatismes activés, dans cet ordre : remises en ligne en attente (toujours), offres aux acheteurs
+     * Passage des automatismes activés, validé à la main ou quotidien ([auto]), dans cet ordre : remises en ligne en attente (toujours), offres aux acheteurs
      * intéressés, relance des annonces qui stagnent (baisse et/ou remise en ligne, voir [EbayBoost]), publication des
      * fiches complètes. Rien que des fonctions officielles d'eBay ; une erreur sur une annonce n'arrête pas les autres,
-     * une limite de vente arrête les publications et les remises en ligne.
+     * une limite de vente arrête les publications et les remises en ligne. Sans personne pour relire ([auto]) : une offre
+     * ou une baisse sous la marge plancher, et une fiche avec une mention à vérifier, restent à valider.
      */
-    suspend fun autopilot(offers: Boolean, drops: Boolean, publish: Boolean, relist: Boolean = false, marks: Marks): fr.vintedassistant.mobile.domain.EbayAutopilot.Report {
+    suspend fun autopilot(offers: Boolean, drops: Boolean, publish: Boolean, relist: Boolean = false, marks: Marks, auto: Boolean = false): fr.vintedassistant.mobile.domain.EbayAutopilot.Report {
         if (!vault.ready) return fr.vintedassistant.mobile.domain.EbayAutopilot.Report(errors = listOf("eBay n'est pas prêt (Réglages › eBay)."))
         val now = clock()
         val errors = mutableListOf<String>()
+        val held = mutableListOf<String>()
         var published = 0
         var added = 0
         var toComplete = 0
@@ -224,7 +228,7 @@ class EbayService(
         var buyers = 0
         if (offers) {
             eligible = runCatching { client.eligibleListings() }.onFailure { errors += "Offres : ${it.message}" }.getOrNull()
-            eligible?.let { val r = sendOffers(it, marks); offerCount = r.offers; buyers = r.buyers; errors += r.errors }
+            eligible?.let { val r = sendOffers(it, marks, auto); offerCount = r.offers; buyers = r.buyers; errors += r.errors; held += r.held }
         }
         var boost = BoostResult()
         if (drops || relist) {
@@ -235,7 +239,9 @@ class EbayService(
             val advice = advice(ins, now, marks)
             val budget = budget(ins.limits, marks, now)
             val plan = EbayBoost.plan(advice, relistOn = relist && ins.interested != null, dropOn = drops, budget = budget)
-            boost = runBoost(plan, marks)
+            val (go, wait) = if (!auto) plan to emptyList() else plan.partition { a -> mayRunAlone(a) }
+            held += wait.map { a -> "« ${a.group.lead.title.take(30)} » " + if (a.action == EbayBoost.Action.DROP) "baisse sous ta marge plancher" else "mention à vérifier" }
+            boost = runBoost(go, marks)
             errors += boost.errors
             if (boost.limit) limit = true
         }
@@ -249,6 +255,7 @@ class EbayService(
                         added += g.quantity
                         continue
                     }
+                    if (auto && wordingHits(g.pieces).isNotEmpty()) { held += "« ${g.lead.title.take(30)} » mention à vérifier avant publication"; continue }
                     val p = prepare(g.lead)
                     if (p.category == null || p.missing.isNotEmpty()) { toComplete++; continue }
                     publishGroup(g, p)
@@ -261,8 +268,14 @@ class EbayService(
         }
         return fr.vintedassistant.mobile.domain.EbayAutopilot.Report(
             offerCount, buyers, boost.dropped, published, added, toComplete, errors, limit,
-            relisted = boost.relisted, restored = restored, pendingLeft = marks.pending().size,
+            relisted = boost.relisted, restored = restored, pendingLeft = marks.pending().size, held = held,
         )
+    }
+
+    private suspend fun mayRunAlone(a: EbayBoost.Advice): Boolean = when (a.action) {
+        EbayBoost.Action.DROP -> a.dropTo?.let { to -> keepsMargin(to, a.group.pieces.maxOf { it.costCents }) } ?: false
+        EbayBoost.Action.RELIST -> wordingHits(a.group.pieces).isEmpty()
+        EbayBoost.Action.WAIT -> true
     }
 
     // ---------- Livraison offerte ----------
@@ -497,7 +510,7 @@ class EbayService(
         } catch (e: EbayException) {
             marks.addPending(EbayBoost.Pending(sku, head.externalId, rows.map { it.articleId }, price))
             rows.forEach { repository.removeFrom(it.articleId, "eBay") }
-            throw EbayException("annonce terminée, mais eBay a refusé de la remettre en ligne (${Ebay.explain(e.message) ?: e.message}). Elle attend ta validation dans Republier › eBay.", e.code)
+            throw EbayException("annonce terminée, mais eBay a refusé de la remettre en ligne (${Ebay.explain(e.message) ?: e.message}). Elle reste en attente dans Republier › eBay.", e.code)
         }
         val url = Ebay.listingUrl(listingId)
         repository.ebayRelisted(sku, url)
@@ -531,16 +544,18 @@ class EbayService(
         return ok to errors
     }
 
-    data class OfferResult(val offers: Int = 0, val buyers: Int = 0, val errors: List<String> = emptyList())
+    data class OfferResult(val offers: Int = 0, val buyers: Int = 0, val errors: List<String> = emptyList(), val held: List<String> = emptyList())
 
-    /** Offres aux acheteurs intéressés par ces annonces ([eligible]), une fois par semaine au plus par annonce. */
-    suspend fun sendOffers(eligible: List<String>, marks: Marks): OfferResult {
+    /** Offres aux acheteurs intéressés par ces annonces ([eligible]), une fois par semaine au plus par annonce ; [auto] : jamais sous la marge plancher. */
+    suspend fun sendOffers(eligible: List<String>, marks: Marks, auto: Boolean = false): OfferResult {
         val now = clock()
         val plans = fr.vintedassistant.mobile.domain.EbayAutopilot.offers(eligible, forEbay(repository.articles.first()), repository.ebayRows(), marks::lastOffer, now)
         var offers = 0
         var buyers = 0
         val errors = mutableListOf<String>()
+        val held = mutableListOf<String>()
         for (p in plans) {
+            if (auto && !keepsMargin(p.offerCents, p.costCents)) { held += "« ${p.title.take(30)} » offre sous ta marge plancher"; continue }
             try {
                 buyers += client.sendOffer(p.listingId, p.offerCents, fr.vintedassistant.mobile.domain.EbayAutopilot.message(p.offerCents))
                 offers++
@@ -551,7 +566,7 @@ class EbayService(
                 if (!Regex("1500(1[1-9]|2[0-3])").containsMatchIn(e.message.orEmpty())) errors += "Offre « ${p.title.take(40)} » : ${e.message}"
             }
         }
-        return OfferResult(offers, buyers, errors)
+        return OfferResult(offers, buyers, errors, held)
     }
 
     /**
