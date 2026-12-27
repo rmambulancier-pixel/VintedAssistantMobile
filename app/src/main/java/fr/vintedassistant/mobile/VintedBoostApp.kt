@@ -204,6 +204,8 @@ class AppContainer(context: Context) {
     val muse = fr.vintedassistant.mobile.data.muse.MuseLink(context)
     val registerChoices = fr.vintedassistant.mobile.data.RegisterChoices(context)
 
+    val costCorrections = fr.vintedassistant.mobile.data.CostCorrections(database, context.getSharedPreferences(SettingsStore.PREFS_NAME, Context.MODE_PRIVATE))
+
     val backup = fr.vintedassistant.mobile.data.Backup(
         context = context,
         db = database,
