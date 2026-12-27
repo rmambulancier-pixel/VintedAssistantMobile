@@ -50,6 +50,10 @@ fun AccountingSection(onMessage: (String) -> Unit) {
             },
         ) { Text("Recettes et achats $year") }
     }
+    var auditingCosts by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    Text("Coût déduit de chaque vente comparé au lot payé. Rien n'est corrigé sans ta validation.", style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = { auditingCosts = true }) { Text("Audit des coûts") }
+    if (auditingCosts) CostAuditDialog(onDismiss = { auditingCosts = false })
     Text("Marge par bijou, par référence et par canal, écarts d'achat et prix cible. Lecture seule, aucun nom d'acheteur.", style = MaterialTheme.typography.bodySmall)
     OutlinedButton(
         enabled = !busy,
