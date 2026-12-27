@@ -36,6 +36,8 @@ class CentrePublicationGuardTest {
         // La requête passe par trusted() (paquet et certificat), le document contient le bénéfice net.
         assertTrue(Regex("""fun query\(.*?trusted\(""", RegexOption.DOT_MATCHES_ALL).containsMatchIn(src))
         assertTrue(src.contains("EtalLine.netProfit("))
+        // « estime » suit la même règle que Ventes et l'accueil (1.91.3).
+        assertTrue(src.contains("MarginFacts.gaps(sales, all)") && src.contains("details, estimated)"))
         // Date des données : jamais l'heure de la réponse.
         assertTrue(src.contains("Freshness.last("))
         assertTrue("sans empreinte, personne ne lit", src.contains("CENTRE_CERT_SHA256.isBlank()) return false"))

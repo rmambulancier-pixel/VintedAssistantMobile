@@ -1,12 +1,13 @@
 # STATE
 
 ## État actuel
-- Version 1.91.2 (versionCode 198) sur la branche `feat/1.91-offres-favoris` (PR 46, non fusionnée), au-dessus de `dev/reprise`, qui est en 1.90.0 (PR 42 à 45 fusionnées).
-- Vérifié en local : 624 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Version 1.91.3 (versionCode 199) sur la branche `feat/1.91-offres-favoris` (PR 46, non fusionnée), au-dessus de `dev/reprise`, qui est en 1.90.0 (PR 42 à 45 fusionnées).
+- Vérifié en local : 625 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
 - Retour du Pixel sur la 1.91.1 : réglages, compteurs, stock et ventes lus à l'écran. Restent à confirmer : texte réel des favoris Vinted et ouverture de la conversation.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.91.3 : ligne pour Centre, champ facultatif `benefice.estime` (contrat toujours en version 1).
 - 1.91.2 : retours du Pixel. Raison de la pause des baisses et offres eBay affichée avec le champ à remplir ; compteurs de Republier complétés (« À publier », « En attente ») et liste vide expliquée ; pochettes offertes avant le premier emballage payé plus comptées comme charge manquante, détail des charges à confirmer ; chiffre d'affaires et argent reçu distingués ; marge de l'accueil « estimée ». Base inchangée (v25).
 - 1.91.1 : offre ouverte dans la conversation Vinted par la notification d'origine (repli sur l'annonce), favori rattaché à la fiche en ligne, favoris écartés au journal ; emballage, poids, port et étiquette eBay séparés, pourcentages annoncés « estimé » tant qu'une charge manque, plancher vide bloquant. Base inchangée (v25).
 - 1.91.0 : offres sur favoris (`domain/FavoriteOffer.kt`, `data/FavoriteOffers.kt`, `ui/offers`) : plancher de marge nette par fiche ou général, doublons écartés sur 14 jours, file cadencée, copie et ouverture en un geste, envoi confirmé à la main. Base v25. Journal des décisions dans `diagnostic_logs`.
@@ -73,7 +74,7 @@
 - Mesures batterie, mémoire et stabilité sur le Pixel (écran allumé et verrouillé) : à faire par l'utilisateur, avec le rapport du suivi des erreurs.
 
 ## Prochaine étape immédiate
-- Essai de la 1.91.2 sur le Pixel : premier favori réel (pseudo, article, conversation ouverte), réglages Emballage et port, coût moyen d'une étiquette eBay à saisir.
+- Essai de la 1.91.3 sur le Pixel : premier favori réel (pseudo, article, conversation ouverte), réglages Emballage et port, coût moyen d'une étiquette eBay à saisir.
 - PR 46 : à fusionner seulement avec l'accord de Mickaël.
 - Depop : corriger Catégorie, Marque, État, Occasion à partir du diagnostic pris après « Remplir ».
 - Restauration prouvée par test local (base, photos, réglages) ; 2.0 après une semaine sans anomalie.

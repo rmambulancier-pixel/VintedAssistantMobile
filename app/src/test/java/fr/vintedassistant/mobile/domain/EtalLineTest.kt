@@ -108,6 +108,21 @@ class EtalLineTest {
         assertEquals("1", parcels(sold(1, "eBay")).value)
     }
 
+    @Test fun `benefice estime, booleen facultatif, texte et version inchanges`() {
+        fun doc(e: Boolean?) = JSONObject(EtalLine.document(Reading("x"), "Bénéfice après charges 42,00 € · 40,0 %" to Tone.ORANGE, "t", estimated = e).toString())
+        assertEquals(true, doc(true).getJSONObject("benefice").get("estime"))
+        assertEquals(false, doc(false).getJSONObject("benefice").get("estime"))
+        assertFalse("inconnu : champ omis", doc(null).getJSONObject("benefice").has("estime"))
+        listOf(true, false, null).forEach {
+            assertEquals("Bénéfice après charges 42,00 € · 40,0 %", doc(it).getJSONObject("benefice").getString("texte"))
+            assertEquals(1, doc(it).getInt("version"))
+        }
+        assertFalse("sans bénéfice, rien à qualifier", EtalLine.document(Reading("x"), null, "t", estimated = true).has("benefice"))
+        // Règle suivie : une charge manquante suffit ; toutes notées, le bénéfice est confirmé.
+        assertTrue(MarginFacts.gaps(listOf(sold(1), sold(2, cost = 0))).isNotEmpty())
+        assertTrue(MarginFacts.gaps(listOf(sold(1), sold(2, "eBay"))).isEmpty())
+    }
+
     @Test fun `document publie pour Centre, contrat version 1`() {
         val d = EtalLine.document(Reading("Ventes du mois : 95,00 € net", "Aucun colis à déposer · CA 120,00 €", Tone.GREEN),
             "Bénéfice net du mois 57,5 %" to Tone.ORANGE, "2026-12-18T19:00:00+01:00")
