@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,7 +12,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +42,7 @@ import java.util.Locale
 fun LoosePieceDialog(sheets: List<StockRegister.Sheet>, onOpenArticle: (Long) -> Unit, onDismiss: () -> Unit) {
     val container = LocalContext.current.container()
     val purchases = container.purchaseRepository
-    val parents by container.articleRepository.parentModels.collectAsState(initial = emptyList())
+    val parents by container.articleRepository.parentModels.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     val day = remember { SimpleDateFormat("d MMM yyyy", Locale.FRANCE) }
     var query by remember { mutableStateOf("") }

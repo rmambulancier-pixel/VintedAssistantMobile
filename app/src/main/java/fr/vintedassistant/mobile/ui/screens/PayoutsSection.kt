@@ -2,6 +2,7 @@
 
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +31,6 @@ import fr.vintedassistant.mobile.domain.Payouts
 import fr.vintedassistant.mobile.domain.Sale
 import fr.vintedassistant.mobile.data.FundsSync
 import fr.vintedassistant.mobile.domain.FundsTracking
-import androidx.compose.runtime.collectAsState
 import java.time.YearMonth
 import fr.vintedassistant.mobile.ui.container
 import kotlinx.coroutines.Dispatchers
@@ -90,7 +90,7 @@ fun moneyPilotLine(state: FundsSync.State?): String = when {
 fun FundsReviewSection(state: FundsSync.State?, sales: List<Sale>, onState: (FundsSync.State) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val journal by remember { context.container().articleRepository.fundsDecisions }.collectAsState(initial = emptyList())
+    val journal by remember { context.container().articleRepository.fundsDecisions }.collectAsStateWithLifecycle(initialValue = emptyList())
     val byId = remember(sales) { sales.associateBy { it.id } }
     val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRANCE) }
     var failure by remember { mutableStateOf<String?>(null) }

@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -11,7 +12,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +32,7 @@ import java.util.Locale
 @Composable
 fun StockJournalDialog(onDismiss: () -> Unit) {
     val purchases = LocalContext.current.container().purchaseRepository
-    val actions by purchases.journal.collectAsState(initial = emptyList())
+    val actions by purchases.journal.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     var info by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<StockJournal.Action?>(null) }

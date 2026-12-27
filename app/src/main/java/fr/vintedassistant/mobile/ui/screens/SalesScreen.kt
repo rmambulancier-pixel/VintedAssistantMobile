@@ -133,6 +133,34 @@ fun SalesScreen(
     val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.FRANCE) }
     val shortDate = remember { java.text.SimpleDateFormat("d MMM", Locale.FRANCE) }
 
+    // Onze listes filtrées et triées : calculées hors de la liste, pas à chaque défilement ni à chaque appui.
+    val today = java.time.LocalDate.now()
+    val prepared = remember(sales, funds, duplicates, today) {
+        val all = sales ?: return@remember null
+        val now = System.currentTimeMillis()
+    val dupOf = duplicates.flatMap { i -> listOfNotNull(i.otherId, i.pairId).map { it to i } }.toMap()
+    val orphans = all.filter { it.counted && it.articleId == null }
+    val inReview = funds?.reviews.orEmpty().filter { it.issue != FT.Issue.LEFT_PENDING && it.issue != FT.Issue.HISTORY }
+        .flatMap { it.proposal + it.alternatives.flatten() }.toSet()
+    val status = all.associate { it.id to FT.mainStatus(FT.fromSale(it), it.id in inReview) }
+    val lists = mapOf(
+        SalesFilter.ALL to all.filter { it.counted },
+        SalesFilter.TO_SHIP to all.filter { it.shippingStatus == ShippingStatus.TO_SHIP }
+            .sortedBy { ShippingDeadline.due(it, now)?.lastDay?.toEpochDay() ?: Long.MAX_VALUE },
+        SalesFilter.SHIPPED to all.filter { it.onTheWay },
+        // Fonds en attente : livrées, argent pas encore arrivé ; plus anciennes d'abord.
+        SalesFilter.FUNDS to all.filter { status[it.id] == FT.MainStatus.FUNDS_PENDING }.sortedBy { it.soldAt },
+        SalesFilter.RECEIVED to all.filter { status[it.id] == FT.MainStatus.RECEIVED },
+        SalesFilter.REVIEW to all.filter { status[it.id] == FT.MainStatus.REVIEW },
+        SalesFilter.DELIVERED to all.filter { it.counted && (it.shippingStatus == ShippingStatus.DELIVERED || (it.shippingStatus == ShippingStatus.SHIPPED && !it.onTheWay)) },
+        SalesFilter.RETURNS to all.filter { it.inReturn },
+        SalesFilter.CANCELLED to all.filter { it.shippingStatus == ShippingStatus.CANCELLED },
+        SalesFilter.LOST to all.filter { it.shippingStatus == ShippingStatus.LOST },
+        SalesFilter.FIX to all.filter { it in orphans || it.id in dupOf },
+    )
+        PreparedSales(lists, dupOf, orphans.toSet(), status)
+    }
+
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         message?.let { msg -> item { Column(Modifier.padding(top = 8.dp)) { fr.vintedassistant.mobile.ui.MessageCard(msg, onDismissMessage) } } }
         if (sales == null) {
@@ -140,26 +168,10 @@ fun SalesScreen(
             return@LazyColumn
         }
         val now = System.currentTimeMillis()
-        val dupOf = duplicates.flatMap { i -> listOfNotNull(i.otherId, i.pairId).map { it to i } }.toMap()
-        val orphans = sales.filter { it.counted && it.articleId == null }
-        val inReview = funds?.reviews.orEmpty().filter { it.issue != FT.Issue.LEFT_PENDING && it.issue != FT.Issue.HISTORY }
-            .flatMap { it.proposal + it.alternatives.flatten() }.toSet()
-        val status = sales.associate { it.id to FT.mainStatus(FT.fromSale(it), it.id in inReview) }
-        val lists = mapOf(
-            SalesFilter.ALL to sales.filter { it.counted },
-            SalesFilter.TO_SHIP to sales.filter { it.shippingStatus == ShippingStatus.TO_SHIP }
-                .sortedBy { ShippingDeadline.due(it, now)?.lastDay?.toEpochDay() ?: Long.MAX_VALUE },
-            SalesFilter.SHIPPED to sales.filter { it.onTheWay },
-            // Fonds en attente : livrées, argent pas encore arrivé ; plus anciennes d'abord.
-            SalesFilter.FUNDS to sales.filter { status[it.id] == FT.MainStatus.FUNDS_PENDING }.sortedBy { it.soldAt },
-            SalesFilter.RECEIVED to sales.filter { status[it.id] == FT.MainStatus.RECEIVED },
-            SalesFilter.REVIEW to sales.filter { status[it.id] == FT.MainStatus.REVIEW },
-            SalesFilter.DELIVERED to sales.filter { it.counted && (it.shippingStatus == ShippingStatus.DELIVERED || (it.shippingStatus == ShippingStatus.SHIPPED && !it.onTheWay)) },
-            SalesFilter.RETURNS to sales.filter { it.inReturn },
-            SalesFilter.CANCELLED to sales.filter { it.shippingStatus == ShippingStatus.CANCELLED },
-            SalesFilter.LOST to sales.filter { it.shippingStatus == ShippingStatus.LOST },
-            SalesFilter.FIX to sales.filter { it in orphans || it.id in dupOf },
-        )
+        val lists = prepared?.lists.orEmpty()
+        val dupOf = prepared?.dupOf.orEmpty()
+        val orphans = prepared?.orphans.orEmpty()
+        val status = prepared?.status.orEmpty()
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                 SalesFilter.entries.forEach { f ->
@@ -458,3 +470,11 @@ private fun AttachPurchaseDialog(sale: Sale, orders: List<PurchaseOrder>, onDism
         confirmButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }
+
+/** Les listes prêtes à afficher, et les ventes qui ressemblent à un doublon. */
+private class PreparedSales(
+    val lists: Map<SalesFilter, List<Sale>>,
+    val dupOf: Map<Long, fr.vintedassistant.mobile.domain.Coherence.Issue>,
+    val orphans: Set<Sale>,
+    val status: Map<Long, FT.MainStatus>,
+)

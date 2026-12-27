@@ -2,6 +2,7 @@
 
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Refresh
@@ -33,7 +34,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -231,9 +231,9 @@ private fun intIn(text: String, range: IntRange): Int? = text.trim().toIntOrNull
 private fun SettingsHome(settings: AppSettings, aiStatus: AiAvailability?, notificationsOn: Boolean, onPage: (String?) -> Unit) {
     val context = LocalContext.current
     val c = context.container()
-    val sales by c.articleRepository.sales.collectAsState(initial = emptyList())
-    val errors by fr.vintedassistant.mobile.data.ErrorStore.get(context).entries.collectAsState()
-    val log by c.incidents.entries.collectAsState()
+    val sales by c.articleRepository.sales.collectAsStateWithLifecycle(initialValue = emptyList())
+    val errors by fr.vintedassistant.mobile.data.ErrorStore.get(context).entries.collectAsStateWithLifecycle()
+    val log by c.incidents.entries.collectAsStateWithLifecycle()
     val now = System.currentTimeMillis()
     val year = java.time.LocalDate.now().year
     val reached = remember(sales) {
@@ -485,14 +485,14 @@ private fun DataPage(onMessage: (String) -> Unit) {
 private fun DiagnosticPage() {
     val context = LocalContext.current
     var journal by remember { mutableStateOf(false) }
-    val log by context.container().incidents.entries.collectAsState()
+    val log by context.container().incidents.entries.collectAsStateWithLifecycle()
     OutlinedButton(onClick = { journal = true }, modifier = Modifier.fillMaxWidth()) {
         val r = fr.vintedassistant.mobile.domain.IncidentLog.readiness(log, System.currentTimeMillis())
         Text("Journal de Vinted intégré" + if (r.fills > 0) " • série ${r.streak.coerceAtMost(20)}/20 • ${r.incidents7d} incident(s) en 7 j" else "")
     }
     if (journal) fr.vintedassistant.mobile.ui.vinted.IncidentJournalDialog(onDismiss = { journal = false })
     var errorsOpen by remember { mutableStateOf(false) }
-    val errorEntries by fr.vintedassistant.mobile.data.ErrorStore.get(context).entries.collectAsState()
+    val errorEntries by fr.vintedassistant.mobile.data.ErrorStore.get(context).entries.collectAsStateWithLifecycle()
     OutlinedButton(onClick = { errorsOpen = true }, modifier = Modifier.fillMaxWidth()) {
         val week = errorEntries.count { System.currentTimeMillis() - it.at < 7L * 24 * 3600 * 1000 }
         Text("Suivi des erreurs" + if (errorEntries.isNotEmpty()) " • $week sur 7 jours" else "")
@@ -562,7 +562,7 @@ private fun FiscalSection(onMessage: (String) -> Unit) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val c = context.container()
-    val sales by c.articleRepository.sales.collectAsState(initial = emptyList())
+    val sales by c.articleRepository.sales.collectAsStateWithLifecycle(initialValue = emptyList())
     val year = java.time.LocalDate.now().year
     val years = remember(sales) {
         fr.vintedassistant.mobile.domain.Fiscal.platformsOf(sales, year).map { fr.vintedassistant.mobile.domain.Fiscal.year(sales, year, it) }

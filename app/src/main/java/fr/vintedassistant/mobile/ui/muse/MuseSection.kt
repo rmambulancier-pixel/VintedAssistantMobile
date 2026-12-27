@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.muse
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,7 +21,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,9 +62,9 @@ fun MuseSection(onMessage: (String) -> Unit) {
     var syncOn by remember { mutableStateOf(link.syncEnabled) }
     var serverOn by remember { mutableStateOf(link.serverEnabled) }
     var preview by remember { mutableStateOf<Preview?>(null) }
-    val sync by link.sync.collectAsState()
-    val proposals by importer.proposals.collectAsState()
-    val journal by importer.journal.collectAsState()
+    val sync by link.sync.collectAsStateWithLifecycle()
+    val proposals by importer.proposals.collectAsStateWithLifecycle()
+    val journal by importer.journal.collectAsStateWithLifecycle()
 
     fun send(uri: Uri) {
         busy = true
@@ -256,8 +256,8 @@ private fun PreviewDialog(p: Preview, onDismiss: () -> Unit, onDiscard: (() -> U
 @Composable
 private fun TailscalePanel(link: MuseLink, app: VintedBoostApp, onMessage: (String) -> Unit) {
     val context = LocalContext.current
-    val server by link.server.collectAsState()
-    val client by link.client.collectAsState()
+    val server by link.server.collectAsStateWithLifecycle()
+    val client by link.client.collectAsStateWithLifecycle()
     var showToken by remember { mutableStateOf(false) }
     var confirmRegen by remember { mutableStateOf(false) }
     var refresh by remember { mutableStateOf(0) }

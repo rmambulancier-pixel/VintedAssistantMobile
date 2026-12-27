@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.vinted
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,7 +32,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,7 +96,7 @@ fun ReportDialog(onDismiss: () -> Unit, onSend: (reason: String, note: String) -
 fun IncidentJournalDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val store = context.container().incidents
-    val entries by store.entries.collectAsState()
+    val entries by store.entries.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
     val now = System.currentTimeMillis()

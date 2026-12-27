@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.ebay
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -35,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -331,8 +331,8 @@ fun EbayLoginDialog(url: String, onCode: (String) -> Unit, onDismiss: () -> Unit
 fun EbayPublishDialog(article: Article, body: String, onDismiss: () -> Unit, priceCents: Long? = null, onDone: (String) -> Unit) {
     val context = LocalContext.current
     val service = remember { context.container().ebay }
-    val all by context.container().articleRepository.articles.collectAsState(initial = emptyList())
-    val rows by context.container().articleRepository.platformListings.collectAsState(initial = emptyList())
+    val all by context.container().articleRepository.articles.collectAsStateWithLifecycle(initialValue = emptyList())
+    val rows by context.container().articleRepository.platformListings.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     var categories by remember { mutableStateOf<List<Ebay.Category>?>(null) }
     var category by remember { mutableStateOf<Ebay.Category?>(null) }

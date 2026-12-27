@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.ebay
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,8 +66,8 @@ fun EbayRepublishTab(modifier: Modifier, onOpenArticle: (Long) -> Unit) {
     val service = remember { container.ebay }
     val vault = service.vault
     val marks = remember { EbayAutopilotPrefs.tracker(context) }
-    val articles by container.articleRepository.articles.collectAsState(initial = null)
-    val rows by container.articleRepository.platformListings.collectAsState(initial = null)
+    val articles by container.articleRepository.articles.collectAsStateWithLifecycle(initialValue = null)
+    val rows by container.articleRepository.platformListings.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
     var insight by remember { mutableStateOf<EbayService.Insight?>(null) }
     var loading by remember { mutableStateOf(false) }

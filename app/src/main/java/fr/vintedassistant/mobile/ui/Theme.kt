@@ -11,6 +11,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -79,6 +82,24 @@ private val EtalShapes = Shapes(
 )
 
 /**
+ * Typographie d'Étal : chiffres à chasse fixe (« tnum ») partout, pour que montants et compteurs s'alignent et ne
+ * sautent pas en changeant ; titres plus marqués pour lire un écran en diagonale.
+ */
+private val EtalType = Typography().run {
+    fun TextStyle.tnum(weight: FontWeight? = null) = copy(fontFeatureSettings = "tnum", fontWeight = weight ?: fontWeight)
+    Typography(
+        displayLarge = displayLarge.tnum(FontWeight.Bold), displayMedium = displayMedium.tnum(FontWeight.Bold),
+        displaySmall = displaySmall.tnum(FontWeight.Bold),
+        headlineLarge = headlineLarge.tnum(FontWeight.Bold), headlineMedium = headlineMedium.tnum(FontWeight.Bold),
+        headlineSmall = headlineSmall.tnum(FontWeight.SemiBold),
+        titleLarge = titleLarge.tnum(FontWeight.SemiBold), titleMedium = titleMedium.tnum(FontWeight.SemiBold),
+        titleSmall = titleSmall.tnum(FontWeight.SemiBold),
+        bodyLarge = bodyLarge.tnum(), bodyMedium = bodyMedium.tnum(), bodySmall = bodySmall.tnum(),
+        labelLarge = labelLarge.tnum(), labelMedium = labelMedium.tnum(), labelSmall = labelSmall.tnum(),
+    )
+}
+
+/**
  * Thème d'Étal : couleurs du logo en clair et en sombre. Réglages, Apparence : suivre le téléphone, forcer clair
  * ou sombre, ou prendre les couleurs du fond d'écran (Android 12 et plus).
  */
@@ -96,7 +117,7 @@ fun VintedTheme(themeMode: Int = 0, dynamicColor: Boolean = false, content: @Com
         dark -> Dark
         else -> Light
     }
-    MaterialTheme(colorScheme = scheme, shapes = EtalShapes, content = content)
+    MaterialTheme(colorScheme = scheme, shapes = EtalShapes, typography = EtalType, content = content)
 }
 
 /** Pastille d'une plateforme (même couleur partout dans l'appli). */

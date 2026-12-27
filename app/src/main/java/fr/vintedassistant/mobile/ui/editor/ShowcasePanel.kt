@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.editor
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -18,7 +19,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,9 +47,9 @@ private fun open(context: Context, url: String) {
 fun ShowcasePanel(article: Article, listings: List<PlatformListing>, dirty: Boolean) {
     val context = LocalContext.current
     val c = remember { context.container() }
-    val posts by c.showcase.posts.collectAsState()
-    val articles by remember { c.articleRepository.articles }.collectAsState(initial = emptyList())
-    val all by remember { c.articleRepository.platformListings }.collectAsState(initial = emptyList())
+    val posts by c.showcase.posts.collectAsStateWithLifecycle()
+    val articles by remember { c.articleRepository.articles }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val all by remember { c.articleRepository.platformListings }.collectAsStateWithLifecycle(initialValue = emptyList())
     val checked = remember(article) { context.getSharedPreferences("coherence", Context.MODE_PRIVATE).getStringSet("ignored", emptySet()).orEmpty() }
     ShowcaseContent(
         article, listings, posts, checked, dirty, stateOf = { Showcase.stateOf(it, articles, all) },
@@ -125,9 +125,9 @@ fun PostRow(post: Showcase.Post, state: Showcase.State, onOpen: (Showcase.Post) 
 fun ShowcaseTodo() {
     val context = LocalContext.current
     val c = remember { context.container() }
-    val posts by c.showcase.posts.collectAsState()
-    val articles by remember { c.articleRepository.articles }.collectAsState(initial = null)
-    val listings by remember { c.articleRepository.platformListings }.collectAsState(initial = null)
+    val posts by c.showcase.posts.collectAsStateWithLifecycle()
+    val articles by remember { c.articleRepository.articles }.collectAsStateWithLifecycle(initialValue = null)
+    val listings by remember { c.articleRepository.platformListings }.collectAsStateWithLifecycle(initialValue = null)
     val a = articles ?: return
     val l = listings ?: return
     val list = posts.map { it to Showcase.stateOf(it, a, l) }.filter { it.second != Showcase.State.OK }

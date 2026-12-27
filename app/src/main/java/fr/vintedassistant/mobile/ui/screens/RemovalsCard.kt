@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,8 +39,8 @@ fun RemovalsCard(onOpenArticle: (Long) -> Unit, framed: Boolean = true) {
     val context = LocalContext.current
     val repo = remember { context.container().articleRepository }
     val ebay = remember { context.container().ebay }
-    val articles by repo.articles.collectAsState(initial = emptyList())
-    val rows by repo.platformListings.collectAsState(initial = emptyList())
+    val articles by repo.articles.collectAsStateWithLifecycle(initialValue = emptyList())
+    val rows by repo.platformListings.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     val items = EbayBulk.removals(articles, MultiListing.withVinted(rows, articles), ebayAutomatic = ebay.vault.connected)
     if (items.isEmpty()) {

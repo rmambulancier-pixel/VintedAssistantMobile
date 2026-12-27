@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.ebay
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -235,8 +235,8 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
         )
     }
 
-    val allArticles by repo.articles.collectAsState(initial = emptyList())
-    val allRows by repo.platformListings.collectAsState(initial = emptyList())
+    val allArticles by repo.articles.collectAsStateWithLifecycle(initialValue = emptyList())
+    val allRows by repo.platformListings.collectAsStateWithLifecycle(initialValue = emptyList())
     val duplicates = remember(allArticles, allRows) { EbayBulk.duplicates(allArticles, allRows) }
     val ready = lines.count { it.selected && it.step == Step.READY }
     val pieces = lines.filter { it.selected && it.step == Step.READY }.sumOf { it.group.quantity }

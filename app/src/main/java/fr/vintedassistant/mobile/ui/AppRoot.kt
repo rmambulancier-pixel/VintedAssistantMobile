@@ -2,6 +2,12 @@
 
 package fr.vintedassistant.mobile.ui
 
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -277,8 +283,27 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             .filter { it.key !in ignored }
     }
 
+    // Android 17 ne laisse plus bloquer l'orientation à partir de 600 dp de large : la navigation passe alors sur le
+    // côté et le contenu reste à une largeur lisible.
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val tabIcon: @Composable (Tab) -> Unit = { t ->
+        if (t == Tab.STOCK && issues.isNotEmpty()) {
+            BadgedBox(badge = { Badge { Text(issues.size.toString()) } }) { Icon(t.icon, contentDescription = "${issues.size} point(s) à vérifier") }
+        } else Icon(t.icon, contentDescription = null)
+    }
+    val selectTab: (Tab) -> Unit = { t -> tabIndex = t.ordinal; vm.refreshClock() }
+
     fr.vintedassistant.mobile.ui.screens.ProvideLivePlatforms {
+    Row(Modifier.fillMaxSize()) {
+    if (wide && overlay == Overlay.NONE) {
+        NavigationRail {
+            Tab.entries.forEach { t ->
+                NavigationRailItem(selected = t == tab, onClick = { selectTab(t) }, icon = { tabIcon(t) }, label = { Text(t.label) })
+            }
+        }
+    }
     Scaffold(
+        modifier = Modifier.weight(1f),
         topBar = {
             TopAppBar(
                 title = {
@@ -306,22 +331,10 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             )
         },
         bottomBar = {
-            if (overlay == Overlay.NONE) {
+            if (!wide && overlay == Overlay.NONE) {
                 NavigationBar {
                     Tab.entries.forEach { t ->
-                        NavigationBarItem(
-                            selected = t == tab,
-                            onClick = {
-                                tabIndex = t.ordinal
-                                vm.refreshClock()
-                            },
-                            icon = {
-                                if (t == Tab.STOCK && issues.isNotEmpty()) {
-                                    BadgedBox(badge = { Badge { Text(issues.size.toString()) } }) { Icon(t.icon, contentDescription = "${issues.size} point(s) à vérifier") }
-                                } else Icon(t.icon, contentDescription = null)
-                            },
-                            label = { Text(t.label) },
-                        )
+                        NavigationBarItem(selected = t == tab, onClick = { selectTab(t) }, icon = { tabIcon(t) }, label = { Text(t.label) })
                     }
                 }
             }
@@ -332,7 +345,10 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             }
         },
     ) { padding ->
-        val modifier = Modifier.fillMaxSize().padding(padding)
+        // Les navigateurs intégrés gardent toute la largeur ; le reste est centré, 720 dp au plus.
+        val fullWidth = overlay == Overlay.VINTED || overlay == Overlay.SUPPLIER || overlay == Overlay.OPLA || overlay == Overlay.DEPOP
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        val modifier = if (fullWidth) Modifier.fillMaxSize() else Modifier.widthIn(max = 720.dp).fillMaxSize()
         when (overlay) {
             Overlay.SETTINGS -> SettingsScreen(
                 settings = settings,
@@ -590,6 +606,8 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 )
             }
         }
+        }
+    }
     }
     }
 }

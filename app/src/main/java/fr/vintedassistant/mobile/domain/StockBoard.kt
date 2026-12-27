@@ -32,6 +32,8 @@ data class StockBoard(
 ) {
     /** Pièces en main : tout ce qui est physiquement chez l'utilisateur. */
     val inHand: Int get() = toList + drafts + online + reserved + toShip
+    /** Pas encore en ligne : reçues sans annonce et brouillons. Même chiffre sur l'accueil et dans Stock. */
+    val toPutOnline: Int get() = toList + drafts
     val sold: Int get() = toShip + shipping + done
     val total: Int get() = inHand + restocking + shipping + done + withdrawn + lostParcels
 

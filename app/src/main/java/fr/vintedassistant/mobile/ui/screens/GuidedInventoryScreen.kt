@@ -1,5 +1,6 @@
 package fr.vintedassistant.mobile.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -51,7 +51,7 @@ fun GuidedInventoryScreen(
     onOpenArticle: (Long) -> Unit,
 ) {
     val context = LocalContext.current
-    val parents by context.container().articleRepository.parentModels.collectAsState(initial = emptyList())
+    val parents by context.container().articleRepository.parentModels.collectAsStateWithLifecycle(initialValue = emptyList())
     val notHere = rememberNotHere()
     val models = remember(stock, sales, parents, notHere) {
         stock?.let { GuidedInventory.models(StockRegister.build(it, sales, notHere), it.unlinked, sales, parents) }.orEmpty()
