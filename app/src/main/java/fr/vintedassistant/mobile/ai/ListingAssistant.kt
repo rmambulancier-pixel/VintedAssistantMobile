@@ -89,6 +89,29 @@ class ListingAssistant(@Suppress("unused") private val context: Context) {
         }
     }
 
+    /**
+     * Propositions de textes par le modèle du téléphone, une par structure. Rien n'est enregistré. Liste vide avec une note
+     * si l'IA n'est pas prête ou n'a rien rendu d'exploitable.
+     */
+    suspend fun proposeTexts(
+        article: Article, knownTitles: List<String>, structures: List<fr.vintedassistant.mobile.domain.TextStructure>,
+    ): AssistantResult<List<ListingDraft>> {
+        if (availability() != AiAvailability.READY) return AssistantResult(emptyList(), usedAi = false, note = "IA du téléphone non prête (Réglages › Apparence et IA).")
+        val drafts = mutableListOf<ListingDraft>()
+        for (structure in structures) {
+            try {
+                val prompt = AiPrompts.variant(article, structure, knownTitles + drafts.map { it.title })
+                val text = model.generateContent(generateContentRequest(TextPart(prompt)) { temperature = 0.7f }).candidates.firstOrNull()?.text.orEmpty()
+                AiPrompts.parseListing(text, article)?.let { drafts += it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return AssistantResult(drafts, usedAi = drafts.isNotEmpty(), note = "L'IA s'est interrompue : ${drafts.size} proposition(s) reçue(s).")
+            }
+        }
+        return AssistantResult(drafts, usedAi = drafts.isNotEmpty(), note = if (drafts.isEmpty()) "Réponses de l'IA inexploitables." else null)
+    }
+
     suspend fun reply(article: Article, buyerMessage: String, aiEnabled: Boolean): AssistantResult<String> {
         val fallback = ReplyTemplates.reply(buyerMessage, article)
         if (!aiEnabled || availability() != AiAvailability.READY) return AssistantResult(fallback, usedAi = false)

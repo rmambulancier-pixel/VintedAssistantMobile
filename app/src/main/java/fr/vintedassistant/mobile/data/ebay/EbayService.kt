@@ -130,7 +130,7 @@ class EbayService(
      * de modèles fusionnés.
      */
     suspend fun mergeDuplicates(): Int {
-        val merges = fr.vintedassistant.mobile.domain.EbayBulk.duplicates(repository.articles.first(), repository.ebayRows())
+        val merges = fr.vintedassistant.mobile.domain.EbayBulk.duplicates(repository.articles.first(), repository.ebayRows(), repository.renewals.first())
         for (m in merges) {
             val rows = repository.ebayRows().filter { it.live }
             val head = rows.firstOrNull { it.sku == m.keep && it.externalId.isNotBlank() } ?: continue
@@ -198,7 +198,7 @@ class EbayService(
             }
         }
         if (publish) {
-            val n = fr.vintedassistant.mobile.domain.EbayBulk.plan(repository.articles.first(), repository.platformListings.first()).size
+            val n = fr.vintedassistant.mobile.domain.EbayBulk.plan(repository.articles.first(), repository.platformListings.first(), renewals = repository.renewals.first()).size
             if (n > 0) out += "$n annonce(s) à publier ou à compléter en quantité."
         }
         return out
@@ -246,7 +246,7 @@ class EbayService(
             if (boost.limit) limit = true
         }
         if (publish && !limit) {
-            val groups = fr.vintedassistant.mobile.domain.EbayBulk.plan(repository.articles.first(), repository.platformListings.first())
+            val groups = fr.vintedassistant.mobile.domain.EbayBulk.plan(repository.articles.first(), repository.platformListings.first(), renewals = repository.renewals.first())
             for (g in groups) {
                 if (limit) break
                 try {

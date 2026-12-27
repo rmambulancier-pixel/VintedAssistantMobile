@@ -16,13 +16,14 @@ object OplaPlan {
 
     private fun inStock(a: Article) = a.status == ArticleStatus.ONLINE || a.status == ArticleStatus.DRAFT
 
-    fun of(articles: List<Article>, listings: List<PlatformListing>): Plan {
+    fun of(articles: List<Article>, listings: List<PlatformListing>, renewals: List<Renewal> = emptyList()): Plan {
+        val model = ListingRenewal.identity(articles, renewals)
         val opla = PlatformTally.of(articles, listings).firstOrNull { it.platform == SalePlatform.OPLA }?.entries.orEmpty()
         val byId = articles.associateBy { it.id }
         // Modèles déjà sur Opla (par n'importe laquelle de leurs pièces) : une annonce par bijou suffit.
-        val onOpla = opla.filter { it.pieces > 0 }.flatMap { e -> e.articleIds.mapNotNull { byId[it]?.title } }
-            .map { StockLedger.normalize(it) }.toSet()
-        val toPublish = articles.filter(::inStock).groupBy { StockLedger.normalize(it.title) }
+        val onOpla = opla.filter { it.pieces > 0 }.flatMap { e -> e.articleIds.mapNotNull { byId[it] } }
+            .map(model).toSet()
+        val toPublish = articles.filter(::inStock).groupBy(model)
             .filterKeys { it.isNotBlank() && it !in onOpla }
             .map { (key, pieces) ->
                 val sorted = pieces.sortedWith(compareBy<Article> { if (it.status == ArticleStatus.ONLINE) 0 else 1 }.thenBy { it.id })

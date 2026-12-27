@@ -68,6 +68,8 @@ fun ArticleEditorScreen(
     onClose: () -> Unit,
     /** Ouvre « Opla intégré » sur cette fiche. */
     onOpenOpla: (Long) -> Unit = {},
+    /** Textes et lots de photos du bijou (référence). */
+    onOpenLibrary: (String) -> Unit = {},
 ) {
     val vm: EditorViewModel = viewModel(key = sessionKey, factory = EditorViewModel.factory(articleId))
     val context = LocalContext.current
@@ -157,7 +159,7 @@ fun ArticleEditorScreen(
                     }
                 }
                 if (current.status == ArticleStatus.SOLD) Text("Vendu : voir l'onglet Ventes.", color = MaterialTheme.colorScheme.primary)
-                ModelCard(current)
+                ModelCard(current, onOpenLibrary = if (dirty) null else onOpenLibrary)
             }
 
             SectionTitle("Photos")
@@ -214,12 +216,13 @@ fun ArticleEditorScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Marque", form.brand, { v -> vm.edit { it.copy(brand = v) } }, Modifier.weight(1f))
-                Field("Taille", form.size, { v -> vm.edit { it.copy(size = v) } }, Modifier.weight(1f))
+                Field("Taille, dimensions", form.size, { v -> vm.edit { it.copy(size = v) } }, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Catégorie", form.category, { v -> vm.edit { it.copy(category = v) } }, Modifier.weight(1f))
                 Field("Couleur", form.color, { v -> vm.edit { it.copy(color = v) } }, Modifier.weight(1f))
             }
+            Field("Matière", form.material, { v -> vm.edit { it.copy(material = v) } })
             Text("État", style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(Conditions.ALL) { c ->

@@ -558,7 +558,7 @@ class PurchaseRepository(
             val store = photoStore ?: return@mapNotNull null
             try {
                 val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.file(photo.fileName).readBytes() }
-                store.importBytes(bytes)
+                store.importBytes(bytes) to photo.originPrint
             } catch (e: Exception) {
                 null
             }
@@ -568,7 +568,7 @@ class PurchaseRepository(
             if (copies.isNotEmpty()) {
                 photoDao.forArticle(articleId).forEach { photoStore?.delete(it.fileName) }
                 photoDao.deleteForArticle(articleId)
-                copies.forEachIndexed { i, name -> photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = i, createdAt = now)) }
+                copies.forEachIndexed { i, (name, print) -> photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = i, createdAt = now, originPrint = print)) }
             }
             articleDao.update(template.copy(
                 id = target.id, status = target.status, costCents = target.costCents, purchaseItemId = target.purchaseItemId,
@@ -591,7 +591,7 @@ class PurchaseRepository(
             val store = photoStore ?: return@mapNotNull null
             try {
                 val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.file(photo.fileName).readBytes() }
-                store.importBytes(bytes)
+                store.importBytes(bytes) to photo.originPrint
             } catch (e: Exception) {
                 null
             }
@@ -612,7 +612,7 @@ class PurchaseRepository(
                     viewsCount = null,
                 )
             )
-            copies.forEachIndexed { i, name -> photoDao.insert(PhotoEntity(articleId = id, fileName = name, position = i, createdAt = now)) }
+            copies.forEachIndexed { i, (name, print) -> photoDao.insert(PhotoEntity(articleId = id, fileName = name, position = i, createdAt = now, originPrint = print)) }
             id
         }
     }

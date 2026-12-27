@@ -87,6 +87,7 @@ private enum class Overlay(val title: String) {
     WISHLIST("À acheter plus tard"), OPLA("Opla intégré"), EBAY_BULK("Mise en vente sur eBay"),
     BATCH("Préparation en lot"), OPTIMIZER("Optimiseur"), PLANNING("Planification"), MACROS("Macros photo"),
     GUIDED("Inventaire guidé"), DEPOP("Depop intégré"), CATALOG("Catalogue PDF"),
+    PREVIEW("Fiche à publier"), LIBRARY("Textes et photos du bijou"),
 }
 
 /**
@@ -111,6 +112,10 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
     var sheetKey by rememberSaveable { mutableStateOf("") }
     var sheetFromRegister by rememberSaveable { mutableStateOf(false) }
     var sheetFromGuided by rememberSaveable { mutableStateOf(false) }
+    // Aperçu d'une fiche à publier, et bibliothèque de son bijou (ouverte depuis l'aperçu ou la fiche article).
+    var previewId by rememberSaveable { mutableLongStateOf(-1L) }
+    var libraryKey by rememberSaveable { mutableStateOf("") }
+    var libraryFromPreview by rememberSaveable { mutableStateOf(false) }
     var expressIds by rememberSaveable { mutableStateOf<ArrayList<Long>>(ArrayList()) }
     // Mise en vente groupée sur eBay : vide = tout le stock publiable, sinon ces fiches seulement.
     var ebayOnly by rememberSaveable { mutableStateOf<ArrayList<Long>>(ArrayList()) }
@@ -224,6 +229,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             aiEnabled = settings.aiEnabled,
             onClose = { editorId = -1L; vm.refreshClock() },
             onOpenOpla = { id -> editorId = -1L; oplaArticle = id; overlayIndex = Overlay.OPLA.ordinal },
+            onOpenLibrary = { key -> editorId = -1L; libraryKey = key; libraryFromPreview = false; overlayIndex = Overlay.LIBRARY.ordinal },
         )
         return
     }
@@ -237,6 +243,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             overlay == Overlay.SHEET && sheetFromGuided -> Overlay.GUIDED.ordinal
             overlay == Overlay.SHEET && sheetFromRegister -> Overlay.REGISTER.ordinal
             overlay == Overlay.GUIDED -> Overlay.INVENTORY.ordinal
+            overlay == Overlay.LIBRARY && libraryFromPreview -> Overlay.PREVIEW.ordinal
             else -> Overlay.NONE.ordinal
         }
     }
@@ -463,6 +470,16 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
             Overlay.OPTIMIZER -> fr.vintedassistant.mobile.ui.optimizer.OptimizerScreen(
                 articles = articles, modifier = modifier, onOpenArticle = { close(); openEditor(it) },
             )
+            Overlay.PREVIEW -> fr.vintedassistant.mobile.ui.renewal.ListingPreviewScreen(
+                articleId = previewId,
+                wordingChecked = ignored,
+                modifier = modifier,
+                onWordingOk = ignoreIssue,
+                onPublished = { id, platform -> vm.publishedOn(id, platform) },
+                onOpenLibrary = { key -> libraryKey = key; libraryFromPreview = true; overlayIndex = Overlay.LIBRARY.ordinal },
+                onOpenArticle = ::openEditor,
+            )
+            Overlay.LIBRARY -> fr.vintedassistant.mobile.ui.renewal.ListingLibraryScreen(refKey = libraryKey, aiEnabled = settings.aiEnabled, modifier = modifier, onOpenArticle = ::openEditor)
             Overlay.DEPOP -> fr.vintedassistant.mobile.ui.depop.DepopWebScreen(
                 articles = articles,
                 origins = remember(stock) { fr.vintedassistant.mobile.ui.pieceOrigins(stock) },
@@ -580,7 +597,10 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     modifier = modifier,
                     wordingChecked = ignored,
                     onWordingOk = ignoreIssue,
+                    onUpdateSettings = vm::updateSettings,
+                    onUpdated = vm::markUpdated,
                     onRepublished = vm::markRepublished,
+                    onPrepare = { id -> previewId = id; overlayIndex = Overlay.PREVIEW.ordinal },
                     onApplyPrice = vm::applyPrice,
                     onApplyAllPrices = vm::applyPrices,
                     onOpenArticle = ::openEditor,

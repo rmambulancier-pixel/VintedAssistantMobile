@@ -33,6 +33,10 @@ import androidx.room.RoomDatabase
  * - v18 (1.57.0) : journal annulable des corrections de stock (table stock_actions).
  * - v19 (1.60.0) : retours de ventes (litige cliente, colis non récupéré, réception, remboursement).
  * - v20 (1.61.0) : suivi des virements (livraison, libération des fonds, virement reçu, dates constatées).
+ * - v21 (1.75.0) : suivi des fonds (demande de transfert, sources des dates, journal des décisions).
+ * - v22 (1.88.0) : renouvellement des fiches (textes d'annonce, lots de photos, fiches préparées après une vente).
+ * - v23 (1.89.0) : matière de chaque fiche.
+ * - v24 (1.90.0) : empreinte d'origine des photos des fiches et des lots.
  */
 @Database(
     entities = [
@@ -40,6 +44,7 @@ import androidx.room.RoomDatabase
         VintedNotificationEntity::class, PurchaseOrderEntity::class, PurchaseItemEntity::class,
         WishEntity::class, SupplyEntity::class, PlatformListingEntity::class, SchedulerStateEntity::class,
         ModelEntity::class, StockActionEntity::class, FundsDecisionEntity::class,
+        ListingTemplateEntity::class, PhotoLotEntity::class, PhotoLotItemEntity::class, RenewalEntity::class,
     ],
     version = VintedBoostDatabase.VERSION,
     exportSchema = true,
@@ -76,6 +81,12 @@ import androidx.room.RoomDatabase
         // 21 : suivi des fonds (Coffre#33) : demande de transfert, sources des dates, journal des décisions
         // (ajouts seulement : colonne nullable, colonne avec défaut, nouvelle table). Copie de la base avant migration.
         AutoMigration(from = 20, to = 21),
+        // 22 : renouvellement des fiches (quatre nouvelles tables, aucune table existante modifiée).
+        AutoMigration(from = 21, to = 22),
+        // 23 : matière (une colonne avec valeur par défaut).
+        AutoMigration(from = 22, to = 23),
+        // 24 : empreinte d'origine des photos (deux colonnes avec valeur par défaut).
+        AutoMigration(from = 23, to = 24),
     ],
 )
 abstract class VintedBoostDatabase : RoomDatabase() {
@@ -92,10 +103,11 @@ abstract class VintedBoostDatabase : RoomDatabase() {
     abstract fun modelDao(): ModelDao
     abstract fun stockActionDao(): StockActionDao
     abstract fun fundsDecisionDao(): FundsDecisionDao
+    abstract fun renewalDao(): RenewalDao
 
     companion object {
         const val FILE_NAME = "vinted_boost.db"
-        const val VERSION = 21
+        const val VERSION = 24
 
         fun create(context: Context, name: String? = FILE_NAME): VintedBoostDatabase {
             val builder = if (name == null) {

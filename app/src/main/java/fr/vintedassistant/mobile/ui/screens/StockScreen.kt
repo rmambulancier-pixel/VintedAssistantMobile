@@ -1034,15 +1034,20 @@ val LocalLivePlatforms = androidx.compose.runtime.staticCompositionLocalOf<Map<L
 /** Annonces en ligne (toutes plateformes, Vinted d'avant le suivi compris), avec leur référence eBay. */
 val LocalLiveListings = androidx.compose.runtime.staticCompositionLocalOf<List<fr.vintedassistant.mobile.domain.PlatformListing>> { emptyList() }
 
+/** Fiches préparées après une vente, pour reconnaître un même bijou sous deux titres. */
+val LocalRenewals = androidx.compose.runtime.staticCompositionLocalOf<List<fr.vintedassistant.mobile.domain.Renewal>> { emptyList() }
+
 /** Fournit à tout l'écran les plateformes où chaque fiche est en ligne. */
 @Composable
 fun ProvideLivePlatforms(content: @Composable () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val flow = androidx.compose.runtime.remember { context.container().articleRepository.platformListings }
     val rows: List<fr.vintedassistant.mobile.domain.PlatformListing> = flow.collectAsStateWithLifecycle(initialValue = emptyList()).value
+    val renewalFlow = androidx.compose.runtime.remember { context.container().articleRepository.renewals }
+    val renewals = renewalFlow.collectAsStateWithLifecycle(initialValue = emptyList()).value
     val live = androidx.compose.runtime.remember(rows) { rows.filter { it.live } }
     val map = androidx.compose.runtime.remember(live) { live.groupBy({ it.articleId }, { it.platform }) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalLivePlatforms provides map, LocalLiveListings provides live, content = content)
+    androidx.compose.runtime.CompositionLocalProvider(LocalLivePlatforms provides map, LocalLiveListings provides live, LocalRenewals provides renewals, content = content)
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

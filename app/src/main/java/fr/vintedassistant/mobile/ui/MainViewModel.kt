@@ -20,7 +20,6 @@ import fr.vintedassistant.mobile.data.legacy.LegacyInventoryImporter.Outcome
 import fr.vintedassistant.mobile.domain.Article
 import fr.vintedassistant.mobile.domain.DashboardStats
 import fr.vintedassistant.mobile.domain.RepublishPlan
-import fr.vintedassistant.mobile.domain.RepublishPlanner
 import fr.vintedassistant.mobile.domain.Sale
 import fr.vintedassistant.mobile.domain.ShippingStatus
 import fr.vintedassistant.mobile.domain.VintedNotice
@@ -50,6 +49,7 @@ class MainViewModel(
     private val assistant: ListingAssistant,
     private val purchases: PurchaseRepository,
     private val supplies: fr.vintedassistant.mobile.data.SupplyRepository,
+    private val republishPlans: fr.vintedassistant.mobile.data.RepublishPlans,
 ) : ViewModel() {
 
     private val clock = MutableStateFlow(System.currentTimeMillis())
@@ -113,9 +113,7 @@ class MainViewModel(
             .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val republishPlan: StateFlow<RepublishPlan?> =
-        combine(repository.articles, repository.republishedTimestamps, settingsStore.settings, clock, repository.platformListings) { a, t, st, now, l ->
-            RepublishPlanner.plan(a, t, st.republish, now, listings = l)
-        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        republishPlans.observe(clock).flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
         viewModelScope.launch {
@@ -182,6 +180,11 @@ class MainViewModel(
 
     fun show(message: String) {
         _message.value = message
+    }
+
+    fun markUpdated(id: Long) = launchSafely("Impossible d'enregistrer la mise à jour.") {
+        repository.markUpdated(id)
+        refreshClock()
     }
 
     fun markRepublished(id: Long) = launchSafely("Impossible d'enregistrer la republication.") {
@@ -574,7 +577,7 @@ class MainViewModel(
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as VintedBoostApp
                 val c = app.container
-                MainViewModel(app.applicationContext, c.articleRepository, c.settingsStore, c.assistant, c.purchaseRepository, c.supplies)
+                MainViewModel(app.applicationContext, c.articleRepository, c.settingsStore, c.assistant, c.purchaseRepository, c.supplies, c.republishPlans)
             }
         }
     }

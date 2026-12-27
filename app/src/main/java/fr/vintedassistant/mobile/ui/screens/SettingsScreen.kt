@@ -175,7 +175,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            SettingsPage.DIAGNOSTIC -> DiagnosticPage()
+            SettingsPage.DIAGNOSTIC -> DiagnosticPage(settings, onUpdate)
             SettingsPage.APROPOS -> Text(
                 "Étal ${appVersion(context)}. Toutes les données restent sur ce téléphone. " +
                     "Vinted et Leboncoin : l'application ne se connecte pas à tes comptes ; elle prépare, tu publies. " +
@@ -209,23 +209,24 @@ private fun Hint(text: String) =
 
 /** Champ enregistré dès que sa valeur est valide ; sinon l'erreur s'affiche sous le champ. */
 @Composable
-private fun AutoField(
+internal fun AutoField(
     label: String,
     initial: String,
     error: String,
     modifier: Modifier = Modifier,
     decimal: Boolean = false,
+    text: Boolean = false,
     save: (String) -> Boolean,
 ) {
-    var text by rememberSaveable(label) { mutableStateOf(initial) }
+    var value by rememberSaveable(label) { mutableStateOf(initial) }
     var bad by rememberSaveable(label) { mutableStateOf(false) }
     Column(modifier) {
-        Field(label, text, { text = it; bad = !save(it) }, decimal = decimal, number = !decimal)
+        Field(label, value, { value = it; bad = !save(it) }, decimal = decimal, number = !decimal && !text)
         if (bad) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
 
-private fun intIn(text: String, range: IntRange): Int? = text.trim().toIntOrNull()?.takeIf { it in range }
+internal fun intIn(text: String, range: IntRange): Int? = text.trim().toIntOrNull()?.takeIf { it in range }
 
 @Composable
 private fun SettingsHome(settings: AppSettings, aiStatus: AiAvailability?, notificationsOn: Boolean, onPage: (String?) -> Unit) {
@@ -412,22 +413,9 @@ private fun PlatformsPage(
 @Composable
 private fun RepublishPage(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit, onEnableReminder: () -> Unit) {
     SectionTitle("Republication")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AutoField("Âge minimal (jours)", settings.republishMinAgeDays.toString(), "Entre 7 et 90.", Modifier.weight(1f)) { t ->
-            intIn(t, 7..90)?.let { v -> onUpdate { it.copy(republishMinAgeDays = v) }; true } ?: false
-        }
-        AutoField("Maximum par jour", settings.republishMaxPerDay.toString(), "Entre 1 et 100.", Modifier.weight(1f)) { t ->
-            intIn(t, 1..100)?.let { v -> onUpdate { it.copy(republishMaxPerDay = v) }; true } ?: false
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AutoField("Stagnant après (jours)", settings.stagnantDays.toString(), "Entre 1 et 365.", Modifier.weight(1f)) { t ->
-            intIn(t, 1..365)?.let { v -> onUpdate { it.copy(stagnantDays = v) }; true } ?: false
-        }
-        AutoField("Baisse suggérée (%)", settings.priceDropPercent.toString(), "Entre 0 et 50.", Modifier.weight(1f)) { t ->
-            intIn(t, 0..50)?.let { v -> onUpdate { it.copy(priceDropPercent = v) }; true } ?: false
-        }
-    }
+    val pacer = LocalContext.current.container().pacer
+    var windows by remember { mutableStateOf(pacer.config.windows) }
+    RepublishRhythm(settings, windows, onUpdate) { windows = it; pacer.save(pacer.config.copy(windows = it)) }
 
     SectionTitle("Rappel quotidien")
     fr.vintedassistant.mobile.ui.SwitchRow("Me rappeler les annonces à republier", settings.reminderEnabled, { enabled ->
@@ -482,8 +470,10 @@ private fun DataPage(onMessage: (String) -> Unit) {
 }
 
 @Composable
-private fun DiagnosticPage() {
+private fun DiagnosticPage(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
     val context = LocalContext.current
+    CadenceSection(settings, onUpdate)
+    SectionTitle("Journaux")
     var journal by remember { mutableStateOf(false) }
     val log by context.container().incidents.entries.collectAsStateWithLifecycle()
     OutlinedButton(onClick = { journal = true }, modifier = Modifier.fillMaxWidth()) {

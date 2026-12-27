@@ -35,7 +35,7 @@ import java.util.Locale
  * lots repliable (commande, date, quantité, coût rendu port et frais compris).
  */
 @Composable
-fun ModelCard(article: Article) {
+fun ModelCard(article: Article, onOpenLibrary: ((String) -> Unit)? = null) {
     val c = LocalContext.current.container()
     val orders by c.purchaseRepository.orders.collectAsStateWithLifecycle(initialValue = emptyList())
     val articles by c.articleRepository.articles.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -61,6 +61,7 @@ fun ModelCard(article: Article) {
                 style = MaterialTheme.typography.bodySmall)
             if (p.costVaries) Text("Le coût varie d'une commande à l'autre (port, frais) : le plancher de bénéfice utilise le coût moyen pondéré, les ventes gardent le coût de leur lot.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (onOpenLibrary != null && article.purchaseItemId != null) TextButton(onClick = { onOpenLibrary(p.key) }) { Text("Textes et lots de photos pour les prochaines ventes") }
             TextButton(onClick = { open = !open }) { Text(if (open) "Masquer les lots (${p.lots.size})" else "Historique des lots (${p.lots.size})") }
             if (open) p.lots.asReversed().forEach { lot ->
                 Text("${day.format(Date(lot.orderedAt))} • ${lot.orderRef} • ${lot.quantity} × ${Money.formatEuros(lot.landedUnitCents)} " +

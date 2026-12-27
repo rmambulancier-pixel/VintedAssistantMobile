@@ -18,8 +18,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import fr.vintedassistant.mobile.MainActivity
 import fr.vintedassistant.mobile.VintedBoostApp
-import fr.vintedassistant.mobile.domain.RepublishPlanner
-import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
 /**
@@ -92,14 +90,7 @@ class RepublishReminderWorker(context: Context, params: WorkerParameters) : Coro
         val settings = container.settingsStore.current()
         if (!settings.reminderEnabled) return Result.success()
         return try {
-            val repository = container.articleRepository
-            val plan = RepublishPlanner.plan(
-                articles = repository.articles.first(),
-                republishedTimestamps = repository.republishedTimestamps.first(),
-                settings = settings.republish,
-                now = System.currentTimeMillis(),
-                listings = repository.platformListings.first(),
-            )
+            val plan = container.republishPlans.current()
             if (plan.today.isNotEmpty()) {
                 // Rappel dans les plages horaires choisies, dans la limite du jour (cadencement).
                 when (val d = container.pacer.decide(fr.vintedassistant.mobile.domain.HumanScheduler.Action.REPUBLISH)) {

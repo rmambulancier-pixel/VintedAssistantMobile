@@ -54,6 +54,8 @@ data class Article(
     val purchaseItemId: Long? = null,
     /** Modèle parent validé (issue #5, étape 3) ; null si l'exemplaire n'est rattaché à aucun. */
     val modelId: Long? = null,
+    /** Matière saisie par l'utilisateur (« acier inoxydable »). */
+    val material: String = "",
 ) {
     /** Marge brute : prix affiché moins coût d'achat (frais et cotisations non déduits). */
     val marginCents: Long get() = priceCents - costCents
@@ -109,6 +111,7 @@ data class ArticleForm(
     val description: String = "",
     val keywords: String = "",
     val vintedUrl: String = "",
+    val material: String = "",
 )
 
 /** Champs validés de la fiche article. */
@@ -125,6 +128,8 @@ data class ArticleFields(
     val description: String,
     val keywords: String,
     val vintedUrl: String = "",
+    /** Null : la source (import CSV, Muse) ne connaît pas ce champ, la valeur de la fiche est gardée. */
+    val material: String? = null,
 )
 
 sealed interface FormValidation {
@@ -169,6 +174,7 @@ fun validateArticleForm(form: ArticleForm): FormValidation {
             description = description,
             keywords = form.keywords.trim().take(Article.TEXT_MAX_LENGTH),
             vintedUrl = url.take(500),
+            material = short(form.material),
         )
     )
 }
@@ -187,4 +193,5 @@ fun Article.toForm() = ArticleForm(
     description = description,
     keywords = keywords,
     vintedUrl = vintedUrl,
+    material = material,
 )

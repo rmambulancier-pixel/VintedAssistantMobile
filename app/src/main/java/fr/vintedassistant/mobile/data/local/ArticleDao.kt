@@ -55,11 +55,17 @@ interface PhotoDao {
     @Insert
     suspend fun insert(photo: PhotoEntity): Long
 
+    @Query("UPDATE article_photos SET position = :position WHERE id = :id")
+    suspend fun setPosition(id: Long, position: Int): Int
+
     @Query("DELETE FROM article_photos WHERE id = :id")
     suspend fun deleteById(id: Long): Int
 
     @Query("DELETE FROM article_photos WHERE article_id = :articleId")
     suspend fun deleteForArticle(articleId: Long): Int
+
+    @Query("SELECT file_name, origin_print FROM article_photos WHERE origin_print != ''")
+    suspend fun originPrints(): List<OriginPrint>
 
     @Query("SELECT * FROM article_photos")
     suspend fun getAll(): List<PhotoEntity>
@@ -113,6 +119,9 @@ interface ListingEventDao {
 
     @Query("SELECT COUNT(*) FROM listing_events WHERE type = :type AND at >= :since")
     suspend fun countSince(type: String, since: Long): Int
+
+    @Query("SELECT * FROM listing_events WHERE type IN ('PUBLISHED', 'REPUBLISHED', 'UPDATED') ORDER BY at DESC")
+    fun observeActions(): Flow<List<ListingEventEntity>>
 
     @Insert
     suspend fun insert(event: ListingEventEntity): Long

@@ -44,7 +44,10 @@ fun RepublishScreen(
     stagnant: List<StagnantArticle>,
     settings: AppSettings,
     modifier: Modifier,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onUpdated: (Long) -> Unit,
     onRepublished: (Long) -> Unit,
+    onPrepare: (Long) -> Unit,
     onApplyPrice: (Long, Long) -> Unit,
     onOpenArticle: (Long) -> Unit,
     onOpenInVinted: (Long) -> Unit = {},
@@ -62,7 +65,7 @@ fun RepublishScreen(
         }
         if (tab == 0) {
             VintedRepublish(
-                plan, stagnant, settings, Modifier.weight(1f).fillMaxWidth(), onRepublished, onApplyPrice, onOpenArticle,
+                plan, stagnant, settings, Modifier.weight(1f).fillMaxWidth(), onUpdateSettings, onUpdated, onRepublished, onPrepare, onApplyPrice, onOpenArticle,
                 onOpenInVinted, onRepublishAll, onApplyAllPrices, wordingChecked, onWordingOk,
             )
         } else {
@@ -77,7 +80,10 @@ private fun VintedRepublish(
     stagnant: List<StagnantArticle>,
     settings: AppSettings,
     modifier: Modifier,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onUpdated: (Long) -> Unit,
     onRepublished: (Long) -> Unit,
+    onPrepare: (Long) -> Unit,
     onApplyPrice: (Long, Long) -> Unit,
     onOpenArticle: (Long) -> Unit,
     onOpenInVinted: (Long) -> Unit,
@@ -95,7 +101,8 @@ private fun VintedRepublish(
         }
         item {
             StatRow(
-                "À faire" to plan.today.size.toString(),
+                "À mettre à jour" to plan.updates.size.toString(),
+                "À republier" to plan.today.size.toString(),
                 "Fait aujourd'hui" to "${plan.doneToday} / ${settings.republishMaxPerDay}",
                 "Trop récents" to plan.waiting.toString(),
             )
@@ -107,24 +114,42 @@ private fun VintedRepublish(
                         "1. « Préparer » copie le texte et ouvre le partage des photos (choisis Vinted). " +
                         "2. Dans Vinted, colle le texte, publie la nouvelle annonce, puis supprime l'ancienne. " +
                         "3. Reviens ici et appuie sur « C'est republié ». " +
-                        "Règles actuelles : annonces en ligne depuis au moins ${daysLabel(settings.republishMinAgeDays)}, " +
-                        "${settings.republishMaxPerDay} par jour au maximum, de la plus ancienne à la plus récente. Rien n'est publié sans ton appui.",
+                        "De la plus ancienne à la plus récente. Rien n'est publié sans ton appui.",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(12.dp),
                 )
             }
         }
-        item { SectionTitle("Plan du jour") }
+        item { RhythmCard(settings, onUpdateSettings) }
+        item { fr.vintedassistant.mobile.ui.renewal.ToPublishSection(onPrepare) }
+        if (plan.updates.isNotEmpty()) {
+            item {
+                SectionTitle("À mettre à jour sur place (${plan.updates.size})")
+                Text(
+                    "Modifie l'annonce dans Vinted, sans la recréer. Une fois confirmée, elle attend ${daysLabel(settings.republishMinAgeDays)} avant d'être proposée à la republication.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            items(plan.updates, key = { "update-${it.article.id}" }) { advice ->
+                UpdateCard(advice, onUpdated = { onUpdated(advice.article.id) }, onOpen = { onOpenArticle(advice.article.id) })
+            }
+        }
+        item { SectionTitle("À republier aujourd'hui") }
         if (settings.betaVintedAccepted && plan.today.isNotEmpty()) {
             item {
                 // Sans lien vers l'ancienne annonce, elle ne pourrait pas être supprimée : doublon garanti. Écartée.
                 val linked = plan.today.filter { it.vintedUrl.isNotBlank() }
-                val ready = linked.filter { WordingCheck.open(it, wordingChecked).isEmpty() }
+                val checked = linked.filter { WordingCheck.open(it, wordingChecked).isEmpty() }
+                val ready = checked.filter { it.id !in plan.close }
                 Button(onClick = { onRepublishAll(ready.map { it.id }) }, enabled = ready.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                     Text("Tout republier en série (${ready.size})")
                 }
-                if (ready.size < linked.size) Text(
-                    "${linked.size - ready.size} annonce(s) retenue(s) : mention à vérifier, détail sur la carte ci-dessous.",
+                if (ready.size < checked.size) Text(
+                    "${checked.size - ready.size} annonce(s) hors série : rotation rapprochée, à traiter une par une ci-dessous.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                )
+                if (checked.size < linked.size) Text(
+                    "${linked.size - checked.size} annonce(s) retenue(s) : mention à vérifier, détail sur la carte ci-dessous.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                 )
                 (plan.today - linked.toSet()).forEach { a ->
@@ -153,6 +178,7 @@ private fun VintedRepublish(
         items(plan.today, key = { "plan-${it.id}" }) { article ->
             PlanCard(
                 article = article,
+                close = plan.close[article.id],
                 hits = WordingCheck.open(article, wordingChecked),
                 onWordingOk = { onWordingOk(WordingCheck.key(article)) },
                 onPrepare = {
@@ -237,8 +263,44 @@ private fun VintedRepublish(
     }
 }
 
+/** Réglages du rythme, repliés sur leur résumé ; un changement recalcule aussitôt le plan du jour. */
 @Composable
-private fun PlanCard(article: Article, hits: List<WordingCheck.Hit>, onWordingOk: () -> Unit, onPrepare: () -> Unit, onDone: () -> Unit, onOpen: () -> Unit, onBeta: (() -> Unit)?) {
+private fun RhythmCard(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
+    val pacer = LocalContext.current.container().pacer
+    var windows by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(pacer.config.windows) }
+    RhythmCardContent(settings, windows, onUpdate, cadence = { CadenceSection(settings, onUpdate) }) { windows = it; pacer.save(pacer.config.copy(windows = it)) }
+}
+
+@Composable
+fun RhythmCardContent(
+    settings: AppSettings, windows: List<fr.vintedassistant.mobile.domain.HumanScheduler.Window>,
+    onUpdate: ((AppSettings) -> AppSettings) -> Unit, startOpen: Boolean = false,
+    cadence: @Composable () -> Unit = {},
+    onWindows: (List<fr.vintedassistant.mobile.domain.HumanScheduler.Window>) -> Unit,
+) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(startOpen) }
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Rythme", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Dès ${daysLabel(settings.republishMinAgeDays)} en ligne, ${settings.republishMaxPerDay} par jour au plus, ${windows.joinToString(", ")}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                androidx.compose.material3.TextButton(onClick = { open = !open }) { Text(if (open) "Fermer" else "Régler") }
+            }
+            if (open) {
+                RepublishRhythm(settings, windows, onUpdate, onWindows)
+                cadence()
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanCard(article: Article, close: fr.vintedassistant.mobile.domain.ListingHygiene.Close?, hits: List<WordingCheck.Hit>, onWordingOk: () -> Unit, onPrepare: () -> Unit, onDone: () -> Unit, onOpen: () -> Unit, onBeta: (() -> Unit)?) {
     val since = article.lastVisibleAt?.let { ((System.currentTimeMillis() - it) / DAY_MS).toInt() }
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -253,6 +315,7 @@ private fun PlanCard(article: Article, hits: List<WordingCheck.Hit>, onWordingOk
                     }
                 }
             }
+            close?.let { CloseWarning(it, article.id) }
             if (hits.isNotEmpty()) {
                 Text("Retenue, mention à vérifier.\n" + WordingCheck.line(hits), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 androidx.compose.material3.TextButton(onClick = onWordingOk) { Text("J'ai la preuve, valider ces mentions") }

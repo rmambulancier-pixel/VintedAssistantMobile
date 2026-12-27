@@ -24,6 +24,8 @@ data class AppSettings(
     val betaOplaAccepted: Boolean = false,
     /** Bêta « Remplir » de Depop intégré, activée par l'utilisateur après l'avertissement sur les conditions de Depop. */
     val betaDepopAccepted: Boolean = false,
+    /** Type de compte Vinted déclaré par l'utilisateur ([fr.vintedassistant.mobile.domain.ListingHygiene.Account]). */
+    val vintedAccount: Int = 0,
     /** Objectif de chiffre d'affaires mensuel en euros, 0 : pas d'objectif. */
     val monthlyGoalEuros: Int = 0,
     /** Point du matin (vers 9 h) et bilan du dimanche. */
@@ -64,6 +66,7 @@ data class AppSettings(
         priceDropPercent = priceDropPercent.coerceIn(0, 50),
         monthlyGoalEuros = monthlyGoalEuros.coerceIn(0, 100_000),
         themeMode = themeMode.coerceIn(0, 2),
+        vintedAccount = vintedAccount.coerceIn(0, 2),
         platformMarkups = fr.vintedassistant.mobile.domain.ParentModels.formatMarkups(markups),
         netTaxRateBp = netTaxRateBp.coerceIn(0, 10_000),
         netFloorBp = netFloorBp.coerceIn(0, 10_000),
@@ -96,6 +99,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
             .putInt(K_GOAL, next.monthlyGoalEuros)
             .putBoolean(K_BRIEF, next.briefEnabled)
             .putInt(K_THEME, next.themeMode)
+            .putInt(K_ACCOUNT, next.vintedAccount)
             .putBoolean(K_DYNAMIC, next.dynamicColor)
             .putString(K_MARKUPS, next.platformMarkups)
             .putBoolean(K_NET_ACRE, next.netAcre)
@@ -124,6 +128,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
             monthlyGoalEuros = prefs.getInt(K_GOAL, d.monthlyGoalEuros),
             briefEnabled = prefs.getBoolean(K_BRIEF, d.briefEnabled),
             themeMode = prefs.getInt(K_THEME, d.themeMode),
+            vintedAccount = prefs.getInt(K_ACCOUNT, d.vintedAccount),
             dynamicColor = prefs.getBoolean(K_DYNAMIC, d.dynamicColor),
             platformMarkups = prefs.getString(K_MARKUPS, d.platformMarkups) ?: d.platformMarkups,
             netAcre = prefs.getBoolean(K_NET_ACRE, d.netAcre),
@@ -156,6 +161,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
         private const val K_GOAL = "monthly_goal_euros"
         private const val K_BRIEF = "brief_enabled"
         private const val K_THEME = "theme_mode"
+        private const val K_ACCOUNT = "vinted_account"
         private const val K_DYNAMIC = "dynamic_color"
         private const val K_MARKUPS = "platform_markups"
         private const val K_NET_ACRE = "net_margin_acre"

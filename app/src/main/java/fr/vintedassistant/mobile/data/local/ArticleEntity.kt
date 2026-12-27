@@ -46,6 +46,8 @@ data class ArticleEntity(
     // --- v17 ---
     /** Modèle parent validé par l'utilisateur ([ModelEntity]) ; null tant que rien n'est rattaché. */
     @ColumnInfo(name = "model_id") val modelId: Long? = null,
+    // --- v23 ---
+    @ColumnInfo(defaultValue = "") val material: String = "",
 )
 
 @Entity(
@@ -67,6 +69,15 @@ data class PhotoEntity(
     @ColumnInfo(name = "file_name") val fileName: String,
     val position: Int,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    // --- v24 ---
+    /** Empreinte de la photo d'origine, gardée à la retouche et à la copie ; vide : celle du fichier. */
+    @ColumnInfo(name = "origin_print", defaultValue = "") val originPrint: String = "",
+)
+
+/** Empreinte d'origine d'un fichier photo. */
+data class OriginPrint(
+    @ColumnInfo(name = "file_name") val fileName: String,
+    @ColumnInfo(name = "origin_print") val originPrint: String,
 )
 
 @Entity(
@@ -219,6 +230,8 @@ data class ListingEventEntity(
         const val PUBLISHED = "PUBLISHED"
         const val REPUBLISHED = "REPUBLISHED"
         const val PRICE_CHANGED = "PRICE_CHANGED"
+        /** Annonce modifiée sur place, confirmée par l'utilisateur (1.90.0). */
+        const val UPDATED = "UPDATED"
     }
 }
 
@@ -245,6 +258,7 @@ fun ArticleEntity.toDomain(photos: List<String> = emptyList()) = Article(
     viewsCount = viewsCount,
     purchaseItemId = purchaseItemId,
     modelId = modelId,
+    material = material,
 )
 
 fun SaleEntity.toDomain() = Sale(

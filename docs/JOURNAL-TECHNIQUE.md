@@ -1788,6 +1788,48 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.90.0
+
+Hygiène des annonces, au-dessus de la 1.89.0. Branche `feat/1.90-hygiene-catalogue`.
+
+- Base v24, migration automatique 23 vers 24 : `origin_print` sur `article_photos` et `photo_lot_items`. Les mises à jour confirmées sont un nouveau type (`UPDATED`) de `listing_events`, sans changement de schéma.
+- Textes : cinq structures (`TextStructure`), forme comparée à la rotation (`TextShape`), contrôle matière, dimensions, état (`TextProposals.check`). Un état contredit bloque l'enregistrement, le reste avertit. L'IA du téléphone reçoit la structure voulue.
+- Photos : empreinte visuelle locale (`domain/PhotoPrint.kt`), comparée aux fiches du même bijou mises en ligne depuis moins de 30 jours. Information seulement. Une photo retouchée garde l'empreinte de son original : la retouche n'efface pas l'alerte. Seuils (0,9 et 0,6) réglés sur images dessinées, à vérifier sur de vraies photos.
+- Republier : « À mettre à jour sur place » séparé de « À republier aujourd'hui » (`domain/ListingHygiene.kt`, `data/RepublishPlans.kt`, partagé avec le rappel et le point du matin). Une mise à jour confirmée repousse la republication de l'âge minimal. Même bijou mis en ligne depuis moins de 30 jours : avertissement, et hors série.
+- Cadence sur 7 et 30 jours et type de compte Vinted, dans la carte « Rythme » et dans Réglages › Diagnostic. Aucun seuil Vinted affiché : aucun n'est publié.
+- Règles du catalogue Vinted (vinted.fr/catalog-rules, consultées le 27 décembre 2026) : revente commerciale interdite en compte particulier ; articles achetés en gros exclus aussi en compte Pro. Étal le rappelle, rien ne le contourne.
+- Protection contre les doublons eBay et Opla testée pour chaque structure de texte.
+- Vérifié en local : 581 tests, 0 échec, migrations depuis les schémas 21, 22 et 23 réels comprises. Non vérifié : Pixel, empreintes sur vraies photos de bijoux.
+
+## 1.89.0
+
+Assistant de textes et retouche des lots, au-dessus de la 1.88.0. Branche `feat/1.89-variantes-photos`.
+
+- Base v23, migration automatique 22 vers 23 : colonne `articles.material` (matière), vide par défaut. Un import qui ne connaît pas ce champ (CSV, Muse) garde la valeur de la fiche.
+- Propositions de textes : `domain/TextProposals.kt`, à partir des seuls attributs de la fiche. IA du téléphone en option (Gemini Nano, `ListingAssistant.proposeTexts`, un appel par ton) : aucun service distant. Une proposition se modifie, puis se garde ou s'écarte ; rien n'entre dans la rotation sans ce geste. Tout chiffre ou toute matière absents de la fiche est signalé.
+- Photos : ordre, retrait, rotation par quart de tour, recadrage libre, carré ou 4:5, luminosité, contraste (`domain/PhotoEdit.kt`, `data/files/PhotoEditing.kt`), réencodage sans EXIF. Un lot donné à une fiche est figé : ses photos se retouchent dans l'aperçu de la fiche. Un lot vide est ignoré.
+- Bilan de la bibliothèque (`LibraryCounts`) : exemplaires encore à publier, lots libres, lots vides.
+- Rythme (`ui/screens/RepublishRhythm.kt`), dans Republier et dans Réglages : âge minimal, maximum par jour, ancienneté de stagnation, baisse, plages horaires. Le plafond affiché est celui du plan du jour ; celui de l'action « Republication » du cadencement ne compte que les rappels envoyés. Les plages valent aussi pour le pilote eBay.
+- Protection contre les doublons eBay et Opla (1.88.0) inchangée : un texte gardé change le titre, pas l'identité du bijou.
+- Vérifié en local : 566 tests, 0 échec, migrations depuis les schémas 21 et 22 réels comprises. Non vérifié : Pixel (gestes du recadrage, sélecteur de photos, réponses de Gemini Nano, partage).
+
+## 1.88.0
+
+Renouvellement des fiches après une vente. `data/PrepareNextListing.kt` (cas d'usage, appelé par `NextPieceRunner`) prépare un brouillon pour l'exemplaire suivant et y met le texte et le lot de photos suivants du bijou ; règles pures dans `domain/ListingRenewal.kt`.
+
+- Base v22, migration automatique 21 vers 22 : `listing_templates`, `photo_lots`, `photo_lot_items`, `listing_renewals`. Quatre tables ajoutées, aucune table existante modifiée, copie de la base avant migration.
+- Référence du bijou : code fournisseur et variante, sinon modèle parent validé.
+- Textes : le premier jamais utilisé dans l'ordre, puis le plus anciennement utilisé. Sans texte enregistré, celui de la pièce vendue. Un brouillon retouché à la main n'est pas réécrit.
+- Lots de photos facultatifs, un par exemplaire. Réencodés à l'import, donc sans EXIF. Sans lot libre, photos de la pièce vendue.
+- Écrans : Republier › « À publier » (remplace « Après une vente » de la 1.87.0), aperçu de la fiche, bibliothèque de textes et de lots (aussi depuis la carte « Ce bijou » de la fiche).
+- Identité du bijou : `ListingRenewal.identity` relie les exemplaires dont le titre a changé. Utilisée par eBay (`EbayBulk`), Opla (`OplaPlan`), le passage d'annonce (`ListingHandover`) et `AfterSale`, qui comparaient les titres et auraient sinon proposé, ou publié sur eBay, une seconde annonce du même bijou.
+- Aucune publication ni envoi ajoutés. L'ajout de la pièce à l'annonce eBay existante (1.76.4) est inchangé.
+- Vérifié en local : 549 tests, 0 échec, dont migration depuis le schéma 21 réel. Non vérifié : Pixel (sélecteur de photos, partage, mise à jour depuis la 1.86.0 ou la 1.87.0).
+
+## 1.87.0 (bêta)
+
+Republier › « Après une vente » : après une vente Vinted (30 jours), propose l'exemplaire identique suivant, seulement s'il n'y en a pas déjà un en ligne sur Vinted. Nouvelles photos choisies par l'utilisateur, titre et description réécrits à la main, contrôle des mentions, partage vers Vinted, confirmation manuelle. Aucune variante automatique de texte ou d'image. Étal ne vérifie pas que les photos sont nouvelles.
+
 ## 1.86.0
 
 Réglages › Données › « Audit des coûts » : coût déduit de chaque vente comparé au lot. Corrections, arrondis (moins de 0,20 €) et lignes bloquées à part ; cases décochées à l'ouverture ; sauvegarde « avant-correction-couts » puis confirmation ; seul le coût de la vente change ; journal dans les réglages (donc sauvegardé) ; annulation par lot de corrections, refusée en entier si une vente a changé. Code : `domain/CostAudit.kt`, `data/CostCorrections.kt`, `ui/screens/CostAuditScreen.kt`. Sans migration. Maquettes (données inventées) : docs/captures/.

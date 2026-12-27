@@ -71,6 +71,9 @@ class ArticleRepository(
             articles.map { it.toDomain(byArticle[it.id].orEmpty()) }
         }
 
+    /** Fiches préparées après une vente : elles restent le même bijou que la pièce vendue, même sous un autre titre. */
+    val renewals: Flow<List<fr.vintedassistant.mobile.domain.Renewal>> = db.renewalDao().observeRenewals().map { l -> l.map { it.toDomain() } }
+
     private val modelDao = db.modelDao()
 
     /** Modèles parents validés (issue #5, étape 3). */
@@ -264,6 +267,17 @@ class ArticleRepository(
         return ids.size
     }
 
+    /** Mises en ligne, republications et mises à jour confirmées sur Vinted, la plus récente d'abord. */
+    val listingActions: Flow<List<fr.vintedassistant.mobile.domain.ListingEvent>> = eventDao.observeActions().map { l ->
+        l.map { fr.vintedassistant.mobile.domain.ListingEvent(it.articleId, fr.vintedassistant.mobile.domain.ListingEvent.Kind.valueOf(it.type), it.at) }
+    }
+
+    /** L'utilisateur a modifié son annonce Vinted sur place : la date de mise en ligne ne change pas. */
+    suspend fun markUpdated(id: Long) = db.withTransaction {
+        val current = articleDao.getById(id) ?: return@withTransaction
+        eventDao.insert(ListingEventEntity(articleId = id, type = ListingEventEntity.UPDATED, at = clock(), priceCents = current.priceCents))
+    }
+
     val republishedTimestamps: Flow<List<Long>> = eventDao.observeTimestamps(ListingEventEntity.REPUBLISHED)
 
     suspend fun importLegacyIfNeeded(): LegacyInventoryImporter.Outcome = importer.importIfNeeded()
@@ -453,7 +467,8 @@ class ArticleRepository(
         val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.file(fileName).readBytes() }
         val result = enhancer.enhanceFile(bytes)
         val name = store.importBytes(result.bytes)
-        photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = photoDao.minPosition(articleId) - 1, createdAt = clock()))
+        val print = photoDao.find(articleId, fileName)?.originPrint.orEmpty().ifEmpty { store.print(fileName)?.hex.orEmpty() }
+        photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = photoDao.minPosition(articleId) - 1, createdAt = clock(), originPrint = print))
         return result.cutOut
     }
 
@@ -464,13 +479,23 @@ class ArticleRepository(
     suspend fun replacePhoto(articleId: Long, fileName: String, bytes: ByteArray): String {
         val store = photoStore ?: throw IllegalStateException("Photos indisponibles")
         val name = store.importBytes(bytes)
+        val print = store.print(fileName)?.hex.orEmpty()
         db.withTransaction {
             val old = photoDao.find(articleId, fileName) ?: throw IllegalStateException("Photo introuvable")
-            photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = old.position, createdAt = clock()))
+            photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = old.position, createdAt = clock(), originPrint = old.originPrint.ifEmpty { print }))
             photoDao.deleteById(old.id)
             articleDao.getById(articleId)?.let { articleDao.update(it.copy(updatedAt = clock())) }
         }
         return name
+    }
+
+    /** Déplace une photo de [by] rangs ; l'ordre affiché est celui du partage. */
+    suspend fun movePhoto(articleId: Long, fileName: String, by: Int) = db.withTransaction {
+        val photos = photoDao.forArticle(articleId).toMutableList()
+        val from = photos.indexOfFirst { it.fileName == fileName }
+        if (from < 0) return@withTransaction
+        photos.add((from + by).coerceIn(0, photos.lastIndex), photos.removeAt(from))
+        photos.forEachIndexed { i, p -> if (p.position != i) photoDao.setPosition(p.id, i) }
     }
 
     suspend fun removePhoto(articleId: Long, fileName: String) {
@@ -534,7 +559,10 @@ class ArticleRepository(
     suspend fun handOver(onlyFrom: Long? = null): Int = db.withTransaction {
         val articles = getAllArticles()
         val rows = listingDao.getAll().map { it.toDomain() }
-        val moves = fr.vintedassistant.mobile.domain.ListingHandover.plan(articles, rows, onlyFrom)
+        val moves = fr.vintedassistant.mobile.domain.ListingHandover.plan(
+            articles, rows, onlyFrom,
+            db.renewalDao().renewals().map { it.toDomain() },
+        )
         val now = clock()
         for (m in moves) {
             val from = articleDao.getById(m.fromId) ?: continue
@@ -1098,6 +1126,7 @@ class ArticleRepository(
         description = f.description,
         keywords = f.keywords,
         vintedUrl = f.vintedUrl,
+        material = f.material ?: material,
     )
 }
 

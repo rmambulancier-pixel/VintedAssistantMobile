@@ -15,6 +15,7 @@ object AiPrompts {
         if (article.condition.isNotBlank()) add("condition: ${article.condition}")
         if (article.color.isNotBlank()) add("color: ${article.color}")
         if (article.category.isNotBlank()) add("category: ${article.category}")
+        if (article.material.isNotBlank()) add("material: ${article.material}")
     }.joinToString("\n")
 
     /*
@@ -32,6 +33,15 @@ object AiPrompts {
         DESCRIPTION: <3 to 5 short French sentences: what it is, condition, size, a friendly closing>
         MOTS-CLES: <5 to 8 French keywords separated by spaces, no # sign>
     """.trimIndent()
+
+    /** Variante d'annonce : mêmes consignes que [listing], une structure imposée, et des titres à ne pas reprendre. */
+    fun variant(article: Article, structure: fr.vintedassistant.mobile.domain.TextStructure, avoid: List<String>): String = buildString {
+        append(listing(article, hasPhoto = false))
+        append("\nStructure of the description, it replaces the sentence count above: ").append(structure.hint).append('.')
+        val source = article.description.trim().take(600)
+        if (source.isNotEmpty()) append("\nSeller's own description, also a source of facts:\n").append(source)
+        if (avoid.isNotEmpty()) append("\nThe title must differ from:\n").append(avoid.takeLast(6).joinToString("\n") { "- ${it.take(80)}" })
+    }
 
     fun reply(article: Article, buyerMessage: String, floorCents: Long): String = """
         You help a private seller answer a buyer on Vinted France.
