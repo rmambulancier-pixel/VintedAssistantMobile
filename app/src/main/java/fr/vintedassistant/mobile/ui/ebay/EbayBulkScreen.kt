@@ -100,7 +100,7 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
     LaunchedEffect(Unit) {
         val articles = repo.articles.first()
         val listings = repo.platformListings.first()
-        val groups = EbayBulk.plan(articles, listings, only?.toSet())
+        val groups = EbayBulk.plan(articles, listings, only?.toSet(), repo.renewals.first())
         lines.clear()
         // Livraison offerte : prix proposé au palier « ,90 » port compris (le prix de la fiche ne paierait pas l'envoi).
         lines.addAll(groups.map { Line(it, EbayBulk.elsewhere(it, listings), priceCents = service.ebayPrice(it.priceCents)) })
@@ -237,7 +237,8 @@ fun EbayBulkScreen(only: List<Long>?, modifier: Modifier, onOpenArticle: (Long) 
 
     val allArticles by repo.articles.collectAsStateWithLifecycle(initialValue = emptyList())
     val allRows by repo.platformListings.collectAsStateWithLifecycle(initialValue = emptyList())
-    val duplicates = remember(allArticles, allRows) { EbayBulk.duplicates(allArticles, allRows) }
+    val renewals by repo.renewals.collectAsStateWithLifecycle(initialValue = emptyList())
+    val duplicates = remember(allArticles, allRows, renewals) { EbayBulk.duplicates(allArticles, allRows, renewals) }
     val ready = lines.count { it.selected && it.step == Step.READY }
     val pieces = lines.filter { it.selected && it.step == Step.READY }.sumOf { it.group.quantity }
     val preparing = lines.count { it.step == Step.PREPARING }

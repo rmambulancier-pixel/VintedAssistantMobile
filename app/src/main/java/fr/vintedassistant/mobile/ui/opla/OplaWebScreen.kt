@@ -77,6 +77,7 @@ import fr.vintedassistant.mobile.ui.PhotoThumb
 import fr.vintedassistant.mobile.ui.container
 import fr.vintedassistant.mobile.ui.copyToClipboard
 import fr.vintedassistant.mobile.ui.screens.LocalLiveListings
+import fr.vintedassistant.mobile.ui.screens.LocalRenewals
 import fr.vintedassistant.mobile.ui.screens.platformTint
 import fr.vintedassistant.mobile.ui.vinted.evalJs
 import kotlinx.coroutines.Dispatchers
@@ -137,7 +138,8 @@ fun OplaWebScreen(
 ) {
     val context = LocalContext.current
     val live = LocalLiveListings.current
-    val plan = remember(articles, live) { articles?.let { OplaPlan.of(it, live) } }
+    val renewals = LocalRenewals.current
+    val plan = remember(articles, live, renewals) { articles?.let { OplaPlan.of(it, live, renewals) } }
     val session = remember { OplaSession() }
     val scope = rememberCoroutineScope()
     var selectedId by rememberSaveable { mutableStateOf(initialArticleId) }

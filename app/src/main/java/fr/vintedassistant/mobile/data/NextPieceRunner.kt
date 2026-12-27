@@ -10,12 +10,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import fr.vintedassistant.mobile.MainActivity
 import fr.vintedassistant.mobile.VintedBoostApp
-import fr.vintedassistant.mobile.domain.NextPiece
 import fr.vintedassistant.mobile.domain.Sale
-import fr.vintedassistant.mobile.domain.StockLedger
 import fr.vintedassistant.mobile.notifications.NetMarginNotifier
 import fr.vintedassistant.mobile.reminders.RepublishReminder
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -55,10 +52,11 @@ object NextPieceRunner {
     }
 
     private suspend fun handle(app: Context, c: fr.vintedassistant.mobile.AppContainer, sale: Sale) {
-        val sold = c.articleRepository.getArticle(sale.articleId ?: return) ?: return
-        val overview = StockLedger.build(c.purchaseRepository.orders.first(), c.articleRepository.articles.first())
-        val plan = NextPiece.plan(sold, overview, c.articleRepository.platformListings.first()) ?: return
-        val newId = plan.reuse?.id ?: c.purchaseRepository.duplicateForSale(sold.id, plan.lot!!.itemId)
+        val prepared = c.prepareNextListing(sale) ?: return
+        prepared.lotError?.let { ErrorStore.record(app, fr.vintedassistant.mobile.domain.ErrorLog.Source.ACTION, "Lot de photos", it, "PrepareNextListing") }
+        val plan = prepared.plan
+        val sold = plan.sold
+        val newId = prepared.articleId
         val ebayDone = plan.ebaySku?.let { sku ->
             runCatching { c.articleRepository.getArticle(newId)?.let { c.ebay.addPieces(sku, listOf(it)) } }.isSuccess
         } ?: false
@@ -70,7 +68,11 @@ object NextPieceRunner {
         val origin = plan.lot?.let { "Fiche n° $newId copiée de la pièce vendue, pièce de la commande du " +
             java.text.SimpleDateFormat("d MMM", java.util.Locale.FRANCE).format(java.util.Date(it.orderedAt)) }
             ?: if (plan.reuse?.status == fr.vintedassistant.mobile.domain.ArticleStatus.DRAFT) "Fiche n° $newId, en attente en brouillon" else "Fiche n° $newId, déjà sur eBay"
-        val text = "$origin : " + parts.joinToString(" ; ") + "."
+        val library = listOfNotNull(
+            prepared.template?.let { "texte n° ${it.position + 1}" },
+            prepared.lot?.let { "photos du lot ${it.position + 1}" },
+        ).joinToString(" et ")
+        val text = "$origin : " + parts.joinToString(" ; ") + "." + if (library.isEmpty()) "" else " Repris : $library."
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(K_LOG, "« $name » : $text").apply()
         notify(app, newId, "Exemplaire suivant prêt : $name", text)

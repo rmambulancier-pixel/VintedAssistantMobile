@@ -347,9 +347,10 @@ fun EbayPublishDialog(article: Article, body: String, onDismiss: () -> Unit, pri
     val onEbay = remember(rows) { rows.filter { it.live && it.platform == "eBay" }.map { it.articleId }.toSet() }
     val twins = remember(all, onEbay) { Ebay.twins(article, all, onEbay) }
     // Modèle déjà en vente sur eBay : cette pièce (et ses jumelles) rejoint l'annonce existante, pas de doublon.
-    val existing = remember(all, rows) {
-        if (all.isEmpty()) null
-        else fr.vintedassistant.mobile.domain.EbayBulk.plan(all, rows, only = (listOf(article) + twins).map { it.id }.toSet())
+    val renewals by context.container().articleRepository.renewals.collectAsStateWithLifecycle(initialValue = null)
+    val existing = remember(all, rows, renewals) {
+        if (all.isEmpty() || renewals == null) null
+        else fr.vintedassistant.mobile.domain.EbayBulk.plan(all, rows, only = (listOf(article) + twins).map { it.id }.toSet(), renewals = renewals.orEmpty())
             .firstOrNull { it.existingSku != null }
     }
     if (existing != null) {

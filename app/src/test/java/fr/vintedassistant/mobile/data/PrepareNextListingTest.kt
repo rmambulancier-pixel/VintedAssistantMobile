@@ -1,0 +1,199 @@
+package fr.vintedassistant.mobile.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.vintedassistant.mobile.data.files.PhotoStore
+import fr.vintedassistant.mobile.data.legacy.LegacyInventoryImporter
+import fr.vintedassistant.mobile.data.local.ArticleEntity
+import fr.vintedassistant.mobile.data.local.PhotoEntity
+import fr.vintedassistant.mobile.data.local.PurchaseItemEntity
+import fr.vintedassistant.mobile.data.local.PurchaseOrderEntity
+import fr.vintedassistant.mobile.data.local.VintedBoostDatabase
+import fr.vintedassistant.mobile.domain.ArticleStatus
+import fr.vintedassistant.mobile.domain.ListingRenewal
+import fr.vintedassistant.mobile.domain.SaleValidation
+import fr.vintedassistant.mobile.domain.StockLedger
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.SQLiteMode
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+/** Base Room et fichiers réels, données inventées. */
+@RunWith(AndroidJUnit4::class)
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = android.app.Application::class)
+class PrepareNextListingTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val db = VintedBoostDatabase.create(context, null)
+    private val store = PhotoStore(context)
+    private var now = 1_000L
+    private val clock = { now++ }
+    private val articles = ArticleRepository(db, LegacyInventoryImporter(context.getSharedPreferences("x", Context.MODE_PRIVATE), db.articleDao()), store, null, clock)
+    private val purchases = PurchaseRepository(db, store, clock)
+    private val library = ListingLibrary(db, store, clock)
+    private val prepare = PrepareNextListing(db, articles, purchases, library, clock)
+
+    @After fun close() = db.close()
+
+    private fun jpeg(): ByteArray = ByteArrayOutputStream().also {
+        Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
+    }.toByteArray()
+
+    /** Photo avec un segment EXIF (APP1) placé juste après l'en-tête JPEG, comme en écrit un téléphone. */
+    private fun photoWithExif(name: String): Uri {
+        val exif = "Exif\u0000\u0000".toByteArray() + byteArrayOf(0x4D, 0x4D, 0, 0x2A, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0) + "GPS-SECRET".toByteArray()
+        val size = exif.size + 2
+        val bytes = jpeg()
+        val out = bytes.copyOfRange(0, 2) + byteArrayOf(0xFF.toByte(), 0xE1.toByte(), (size shr 8).toByte(), size.toByte()) + exif + bytes.copyOfRange(2, bytes.size)
+        return Uri.fromFile(File(context.cacheDir, name).apply { writeBytes(out) })
+    }
+
+    private fun contains(file: File, text: String) = String(file.readBytes(), Charsets.ISO_8859_1).contains(text)
+
+    /** Un bijou acheté en [quantity] pièces, une fiche en ligne sur Vinted avec une photo. */
+    private suspend fun stock(quantity: Int): Long {
+        val order = db.purchaseDao().insertOrder(PurchaseOrderEntity(supplier = "F", orderRef = "R", orderedAt = 1, itemsTotalCents = 0, shippingCents = 0, feesCents = 0, url = "", importedAt = 1))
+        val item = db.purchaseDao().insertItem(
+            PurchaseItemEntity(orderId = order, name = "Bague (Or)", imageFile = null, imageUrl = "", productUrl = "", unitPriceCents = 50, quantity = quantity, landedUnitCents = 60, sku = "NH1"),
+        )
+        val id = db.articleDao().insert(
+            ArticleEntity(title = "Bague d'origine", costCents = 60, priceCents = 900, status = ArticleStatus.ONLINE.label, createdAt = 2, updatedAt = 2,
+                description = "Texte d'origine", vintedUrl = "https://www.vinted.fr/items/1", purchaseItemId = item),
+        )
+        db.photoDao().insert(PhotoEntity(articleId = id, fileName = store.importBytes(jpeg()), position = 0, createdAt = 2))
+        return id
+    }
+
+    private suspend fun sell(id: Long, platform: String = "Vinted"): PrepareNextListing.Result? {
+        val saleId = articles.recordSale(id, SaleValidation.Valid(900, 0, "", platform = platform, packagingCents = 0))
+        return prepare(articles.sales.first().first { it.id == saleId })
+    }
+
+    private suspend fun refKey(id: Long) =
+        ListingRenewal.refKey(articles.getArticle(id)!!, StockLedger.build(purchases.orders.first(), articles.articles.first()))!!
+
+    @Test fun `chaque vente prepare un brouillon avec le texte et le lot suivants`() = runBlocking {
+        val first = stock(4)
+        val ref = refKey(first)
+        library.saveTemplate(ref, null, "Titre A", "Description A")
+        library.saveTemplate(ref, null, "Titre B", "")
+        assertEquals(0, library.addLot(ref, listOf(photoWithExif("a.jpg"), photoWithExif("b.jpg"))))
+
+        val a = sell(first)!!
+        val draft = articles.getArticle(a.articleId)!!
+        assertEquals(ArticleStatus.DRAFT, draft.status)
+        assertEquals(Triple("Titre A", "Description A", 900L), Triple(draft.title, draft.description, draft.priceCents))
+        assertEquals("", draft.vintedUrl)
+        assertEquals(2, draft.photos.size)
+        assertEquals(draft.id, library.lotsOf(ref).single().articleId)
+        assertEquals(listOf("Vinted"), ListingRenewal.toPublish(articles.articles.first(), articles.renewals.first(), articles.platformListings.first()).single().platforms)
+
+        // Plus de lot libre : la fiche suivante reprend les photos de la pièce vendue ; champ vide : son texte aussi.
+        articles.publishOn(a.articleId, "Vinted", 900, "https://www.vinted.fr/items/2")
+        val b = articles.getArticle(sell(a.articleId)!!.articleId)!!
+        assertEquals("Titre B" to "Description A", b.title to b.description)
+        assertEquals(2, b.photos.size)
+        assertTrue(b.photos.none { it in draft.photos })
+
+        articles.publishOn(b.id, "Vinted", 900, "https://www.vinted.fr/items/3")
+        assertEquals("Titre A", articles.getArticle(sell(b.id)!!.articleId)!!.title)
+    }
+
+    @Test fun `stock nul, aucune fiche creee`() = runBlocking {
+        val id = stock(1)
+        library.saveTemplate(refKey(id), null, "Titre A", "")
+        assertNull(sell(id))
+        assertEquals(1, articles.getAllArticles().size)
+        assertEquals(0, articles.renewals.first().size)
+    }
+
+    @Test fun `sans texte prepare, la fiche garde celui de la piece vendue`() = runBlocking {
+        val out = sell(stock(2))!!
+        assertNull(out.template)
+        val a = articles.getArticle(out.articleId)!!
+        assertEquals("Bague d'origine" to "Texte d'origine", a.title to a.description)
+        assertEquals(1, a.photos.size)
+    }
+
+    @Test fun `un autre exemplaire deja en ligne, rien n'est prepare`() = runBlocking {
+        val id = stock(3)
+        db.articleDao().insert(db.articleDao().getById(id)!!.copy(id = 0, vintedUrl = "https://www.vinted.fr/items/9"))
+        assertNull(sell(id))
+    }
+
+    @Test fun `un brouillon retouche a la main garde son texte et ses photos`() = runBlocking {
+        val id = stock(3)
+        val ref = refKey(id)
+        library.saveTemplate(ref, null, "Titre A", "")
+        library.addLot(ref, listOf(photoWithExif("a.jpg")))
+        val waiting = purchases.duplicateForSale(id, articles.getArticle(id)!!.purchaseItemId)
+        db.articleDao().update(db.articleDao().getById(waiting)!!.copy(title = "Mon titre"))
+        val photos = articles.getArticle(waiting)!!.photos
+        val out = sell(id)!!
+        assertEquals(waiting, out.articleId)
+        assertEquals("Mon titre", articles.getArticle(waiting)!!.title)
+        assertEquals(photos, articles.getArticle(waiting)!!.photos)
+        assertNull(library.lotsOf(ref).single().articleId)
+    }
+
+    @Test fun `import sans EXIF, fichiers du lot distincts de ceux de la fiche`() = runBlocking {
+        val id = stock(2)
+        val ref = refKey(id)
+        val source = photoWithExif("exif.jpg")
+        assertTrue(contains(File(source.path!!), "GPS-SECRET"))
+        library.addLot(ref, listOf(source))
+        val lot = library.lotsOf(ref).single()
+        val file = store.file(lot.photos.single())
+        assertTrue(file.length() > 0)
+        assertFalse(contains(file, "Exif"))
+        assertFalse(contains(file, "GPS-SECRET"))
+
+        library.assignLot(id, lot.id)
+        val photo = articles.getArticle(id)!!.photos.single()
+        library.deleteLot(lot.id)
+        assertFalse(file.exists())
+        assertTrue(store.file(photo).exists())
+    }
+
+    @Test fun `un lot sert a un seul exemplaire et redevient libre avec sa fiche`() = runBlocking {
+        val id = stock(3)
+        val ref = refKey(id)
+        library.addLot(ref, listOf(photoWithExif("a.jpg")))
+        val lot = library.lotsOf(ref).single()
+        val next = sell(id)!!.articleId
+        val other = purchases.duplicateForSale(id, articles.getArticle(id)!!.purchaseItemId)
+        val before = articles.getArticle(other)!!.photos
+        assertTrue(runCatching { library.assignLot(other, lot.id) }.exceptionOrNull() is IllegalStateException)
+        assertEquals(before, articles.getArticle(other)!!.photos)
+        articles.delete(next)
+        assertNull(library.lotsOf(ref).single().articleId)
+        assertEquals(0, articles.renewals.first().size)
+    }
+
+    @Test fun `ordre des textes et plateforme ecartee`() = runBlocking {
+        val id = stock(2)
+        val ref = refKey(id)
+        val a = library.saveTemplate(ref, null, "A", "")
+        val b = library.saveTemplate(ref, null, "B", "")
+        library.moveTemplateUp(b)
+        assertEquals(listOf(b, a), library.templatesOf(ref).map { it.id })
+        val next = sell(id)!!
+        assertEquals("B", next.template!!.title)
+        library.skipPlatform(next.articleId, "Vinted")
+        assertEquals(0, ListingRenewal.toPublish(articles.articles.first(), articles.renewals.first(), emptyList()).size)
+    }
+}

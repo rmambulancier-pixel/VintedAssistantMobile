@@ -71,6 +71,9 @@ class ArticleRepository(
             articles.map { it.toDomain(byArticle[it.id].orEmpty()) }
         }
 
+    /** Fiches préparées après une vente : elles restent le même bijou que la pièce vendue, même sous un autre titre. */
+    val renewals: Flow<List<fr.vintedassistant.mobile.domain.Renewal>> = db.renewalDao().observeRenewals().map { l -> l.map { it.toDomain() } }
+
     private val modelDao = db.modelDao()
 
     /** Modèles parents validés (issue #5, étape 3). */
@@ -534,7 +537,10 @@ class ArticleRepository(
     suspend fun handOver(onlyFrom: Long? = null): Int = db.withTransaction {
         val articles = getAllArticles()
         val rows = listingDao.getAll().map { it.toDomain() }
-        val moves = fr.vintedassistant.mobile.domain.ListingHandover.plan(articles, rows, onlyFrom)
+        val moves = fr.vintedassistant.mobile.domain.ListingHandover.plan(
+            articles, rows, onlyFrom,
+            db.renewalDao().renewals().map { it.toDomain() },
+        )
         val now = clock()
         for (m in moves) {
             val from = articleDao.getById(m.fromId) ?: continue

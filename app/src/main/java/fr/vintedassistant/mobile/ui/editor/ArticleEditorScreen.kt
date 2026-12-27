@@ -68,6 +68,8 @@ fun ArticleEditorScreen(
     onClose: () -> Unit,
     /** Ouvre « Opla intégré » sur cette fiche. */
     onOpenOpla: (Long) -> Unit = {},
+    /** Textes et lots de photos du bijou (référence). */
+    onOpenLibrary: (String) -> Unit = {},
 ) {
     val vm: EditorViewModel = viewModel(key = sessionKey, factory = EditorViewModel.factory(articleId))
     val context = LocalContext.current
@@ -157,7 +159,7 @@ fun ArticleEditorScreen(
                     }
                 }
                 if (current.status == ArticleStatus.SOLD) Text("Vendu : voir l'onglet Ventes.", color = MaterialTheme.colorScheme.primary)
-                ModelCard(current)
+                ModelCard(current, onOpenLibrary = if (dirty) null else onOpenLibrary)
             }
 
             SectionTitle("Photos")

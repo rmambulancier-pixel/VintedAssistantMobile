@@ -31,8 +31,8 @@ object EbayBulk {
             .entries.sortedWith(compareByDescending<Map.Entry<Long, Int>> { it.value }.thenByDescending { it.key })
             .first().key
 
-    /** Clé de modèle : titre sans accents, casse ni espaces en trop. */
-    fun modelKey(title: String): String = norm(title)
+    /** Clé de modèle : titre d'origine du bijou ([ListingRenewal.identity]) sans accents, casse ni espaces en trop. */
+    private fun modelKey(articles: List<Article>, renewals: List<Renewal>): (Article) -> String = ListingRenewal.identity(articles, renewals, ::norm)
 
     private fun norm(s: String) = java.text.Normalizer.normalize(s.lowercase().trim(), java.text.Normalizer.Form.NFD)
         .replace(Regex("\\p{M}+"), "").replace(Regex("\\s+"), " ")
@@ -53,16 +53,17 @@ object EbayBulk {
      * Annonces à créer : une par modèle (même titre), quel que soit le prix de chaque fiche ailleurs ; en tête, la
      * fiche qui a le plus de photos ; prix commun proposé par [defaultPrice], modifiable avant publication.
      */
-    fun plan(articles: List<Article>, listings: List<PlatformListing>, only: Set<Long>? = null): List<Group> =
+    fun plan(articles: List<Article>, listings: List<PlatformListing>, only: Set<Long>? = null, renewals: List<Renewal> = emptyList()): List<Group> =
         run {
+            val model = modelKey(articles, renewals)
             val byId = articles.associateBy { it.id }
             // Annonces eBay en ligne par modèle : la plus fournie si le modèle en a plusieurs.
             val onEbay = listings.filter { it.live && SalePlatform.of(it.platform) == SalePlatform.EBAY && it.sku.isNotBlank() }
-                .groupBy { byId[it.articleId]?.title?.let(::norm) }
+                .groupBy { byId[it.articleId]?.let(model) }
                 .filterKeys { it != null }
                 .mapValues { (_, rows) -> rows.groupBy { it.sku }.maxBy { it.value.size } }
             eligible(articles, listings, only)
-                .groupBy { norm(it.title) }
+                .groupBy(model)
                 .map { (key, same) ->
                     val sorted = same.sortedWith(compareByDescending<Article> { it.photos.size }.thenBy { it.id })
                     val existing = onEbay[key]
@@ -82,10 +83,11 @@ object EbayBulk {
      */
     data class Merge(val keep: String, val drop: List<String>, val pieces: Int)
 
-    fun duplicates(articles: List<Article>, listings: List<PlatformListing>): List<Merge> {
+    fun duplicates(articles: List<Article>, listings: List<PlatformListing>, renewals: List<Renewal> = emptyList()): List<Merge> {
+        val model = modelKey(articles, renewals)
         val byId = articles.associateBy { it.id }
         return listings.filter { it.live && SalePlatform.of(it.platform) == SalePlatform.EBAY && it.sku.isNotBlank() }
-            .groupBy { byId[it.articleId]?.title?.let(::norm) }
+            .groupBy { byId[it.articleId]?.let(model) }
             .filterKeys { it != null }
             .values
             .mapNotNull { rows ->

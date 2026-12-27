@@ -176,6 +176,10 @@ class AppContainer(context: Context) {
         labelStore = labelStore,
     )
 
+    /** Textes et lots de photos préparés par bijou, et fiche de l'exemplaire suivant après une vente. */
+    val listingLibrary = fr.vintedassistant.mobile.data.ListingLibrary(database, photoStore)
+    val prepareNextListing = fr.vintedassistant.mobile.data.PrepareNextListing(database, articleRepository, purchaseRepository, listingLibrary)
+
     val corrections = fr.vintedassistant.mobile.data.Corrections(articleRepository, purchaseRepository)
 
     val wishes = fr.vintedassistant.mobile.data.WishRepository(database, photoStore)

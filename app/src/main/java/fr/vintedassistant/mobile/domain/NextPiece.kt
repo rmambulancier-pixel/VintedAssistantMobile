@@ -28,10 +28,11 @@ object NextPiece {
     /**
      * [listings] : toutes les lignes d'annonce connues (en ligne ou retirées). Une fiche brouillon du même bijou
      * existe déjà : elle est l'exemplaire suivant, rien n'est créé (pas de doublon à chaque vente).
+     * [soldOn] : plateforme de la vente, comptée même si aucune annonce n'y était notée.
      */
-    fun plan(sold: Article, overview: StockOverview, listings: List<PlatformListing>): Plan? {
+    fun plan(sold: Article, overview: StockOverview, listings: List<PlatformListing>, soldOn: String? = null): Plan? {
         if (sold.status != ArticleStatus.SOLD) return null
-        val product = overview.productOf(sold) ?: return null
+        val product = overview.productOf(sold) ?: parentProduct(sold, overview) ?: return null
         val lot = product.nextLot
         val others = product.articles.filter { it.id != sold.id }
         // Un brouillon complet (texte et prix) attend déjà, créé à la mise en vente de la commande (1.76.6) : c'est
@@ -44,7 +45,7 @@ object NextPiece {
             val vinted = if (a.vintedUrl.isNotBlank() && (!liveOnly || a.status == ArticleStatus.ONLINE || a.status == ArticleStatus.RESERVED)) listOf("Vinted") else emptyList()
             return (rows + vinted).toSet()
         }
-        val wasOn = platformsOf(sold, liveOnly = false)
+        val wasOn = platformsOf(sold, liveOnly = false) + listOfNotNull(soldOn?.let { SalePlatform.of(it).label }?.takeIf { it in ONE_PIECE })
         val busy = others.filter { it.status == ArticleStatus.ONLINE || it.status == ArticleStatus.RESERVED }
             .flatMap { platformsOf(it, liveOnly = true) }.toSet()
         // Pièce vendue encore comptée sur eBay (la synchronisation ne l'a pas encore retirée) : on n'ajoute rien,
@@ -70,5 +71,11 @@ object NextPiece {
             return Plan(sold, null, product, onePiece, null, reuse = onlyEbay)
         }
         return Plan(sold, lot, product, prepare.sortedBy { listOf("Vinted", "Opla", "Leboncoin", "Depop", "eBay").indexOf(it) }, ebaySku)
+    }
+
+    /** Fiche sans achat rattaché : ses exemplaires sont les fiches du même modèle parent validé, sans réserve cachée. */
+    private fun parentProduct(sold: Article, overview: StockOverview): StockProduct? = sold.modelId?.let { id ->
+        val pieces = (overview.unlinked + overview.products.flatMap { it.articles }).filter { it.modelId == id }
+        StockProduct("model:$id", sold.title, null, emptyList(), pieces)
     }
 }

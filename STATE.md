@@ -1,8 +1,8 @@
 # STATE
 
 ## État actuel
-- Version 1.85.1 (versionCode 189) sur la branche `feat/1.85`, empilée sur `feat/1.84` (PR 37), rien de fusionné. 1.83.0 fusionnée (PR 36).
-- Vérifié en local : 516 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Version 1.88.0 (versionCode 193) sur la branche `claude/etal-renouvellement-fiches`, au-dessus de la 1.87.0 (PR 42). `dev/reprise` est en 1.86.0.
+- Vérifié en local : 549 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
@@ -72,6 +72,19 @@
 - Essai de la 1.80.0 sur le Pixel (accueil, export des livres).
 - Depop : corriger Catégorie, Marque, État, Occasion à partir du diagnostic pris après « Remplir ».
 - Restauration prouvée par test local (base, photos, réglages) ; 2.0 après une semaine sans anomalie.
+## 1.88.0
+
+Renouvellement des fiches après une vente. `data/PrepareNextListing.kt` (cas d'usage, appelé par `NextPieceRunner`) prépare un brouillon pour l'exemplaire suivant et y met le texte et le lot de photos suivants du bijou ; règles pures dans `domain/ListingRenewal.kt`.
+
+- Base v22, migration automatique 21 vers 22 : `listing_templates`, `photo_lots`, `photo_lot_items`, `listing_renewals`. Quatre tables ajoutées, aucune table existante modifiée, copie de la base avant migration.
+- Référence du bijou : code fournisseur et variante, sinon modèle parent validé.
+- Textes : le premier jamais utilisé dans l'ordre, puis le plus anciennement utilisé. Sans texte enregistré, celui de la pièce vendue. Un brouillon retouché à la main n'est pas réécrit.
+- Lots de photos facultatifs, un par exemplaire. Réencodés à l'import, donc sans EXIF. Sans lot libre, photos de la pièce vendue.
+- Écrans : Republier › « À publier » (remplace « Après une vente » de la 1.87.0), aperçu de la fiche, bibliothèque de textes et de lots (aussi depuis la carte « Ce bijou » de la fiche).
+- Identité du bijou : `ListingRenewal.identity` relie les exemplaires dont le titre a changé. Utilisée par eBay (`EbayBulk`), Opla (`OplaPlan`), le passage d'annonce (`ListingHandover`) et `AfterSale`, qui comparaient les titres et auraient sinon proposé, ou publié sur eBay, une seconde annonce du même bijou.
+- Aucune publication ni envoi ajoutés. L'ajout de la pièce à l'annonce eBay existante (1.76.4) est inchangé.
+- Vérifié en local : 549 tests, 0 échec, dont migration depuis le schéma 21 réel. Non vérifié : Pixel (sélecteur de photos, partage, mise à jour depuis la 1.86.0 ou la 1.87.0).
+
 ## 1.87.0 (bêta)
 
 Republier › « Après une vente » : après une vente Vinted (30 jours), propose l'exemplaire identique suivant, seulement s'il n'y en a pas déjà un en ligne sur Vinted. Nouvelles photos choisies par l'utilisateur, titre et description réécrits à la main, contrôle des mentions, partage vers Vinted, confirmation manuelle. Aucune variante automatique de texte ou d'image. Étal ne vérifie pas que les photos sont nouvelles.

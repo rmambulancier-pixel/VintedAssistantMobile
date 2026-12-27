@@ -50,6 +50,17 @@ class PhotoStore(private val context: Context) {
         file(name).delete()
     }
 
+    /** Copie d'une photo déjà importée (donc sans EXIF), octet pour octet. */
+    suspend fun duplicate(name: String): String = withContext(Dispatchers.IO) {
+        val copy = "${UUID.randomUUID()}.jpg"
+        try {
+            file(name).copyTo(file(copy)).name
+        } catch (e: IOException) {
+            file(copy).delete()
+            throw e
+        }
+    }
+
     /** Importe une image déjà téléchargée (octets JPEG/PNG/WebP), réduite et réencodée comme les autres. */
     suspend fun importBytes(bytes: ByteArray): String = withContext(Dispatchers.IO) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

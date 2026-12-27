@@ -9,11 +9,11 @@ object AfterSale {
 
     data class Todo(val saleId: Long, val soldAt: Long, val next: Article)
 
-    fun plan(articles: List<Article>, sales: List<Sale>, listings: List<PlatformListing>, now: Long): List<Todo> {
-        fun model(a: Article) = a.title.trim().lowercase()
+    fun plan(articles: List<Article>, sales: List<Sale>, listings: List<PlatformListing>, now: Long, renewals: List<Renewal> = emptyList()): List<Todo> {
+        val model = ListingRenewal.identity(articles, renewals)
         val byId = articles.associateBy { it.id }
         val onVinted = listings.filter { it.live && SalePlatform.of(it.platform) == SalePlatform.VINTED }.map { it.articleId }.toSet()
-        val covered = articles.filter { it.id in onVinted && it.status != ArticleStatus.SOLD }.map(::model).toSet()
+        val covered = articles.filter { it.id in onVinted && it.status != ArticleStatus.SOLD }.map(model).toSet()
         val soldIds = sales.filter { it.counted }.mapNotNull { it.articleId }.toSet()
         return sales
             .filter { it.counted && SalePlatform.of(it.platform) == SalePlatform.VINTED && now - it.soldAt <= WINDOW_DAYS * 86_400_000L }

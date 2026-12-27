@@ -1788,6 +1788,19 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.88.0
+
+Renouvellement des fiches après une vente. `data/PrepareNextListing.kt` (cas d'usage, appelé par `NextPieceRunner`) prépare un brouillon pour l'exemplaire suivant et y met le texte et le lot de photos suivants du bijou ; règles pures dans `domain/ListingRenewal.kt`.
+
+- Base v22, migration automatique 21 vers 22 : `listing_templates`, `photo_lots`, `photo_lot_items`, `listing_renewals`. Quatre tables ajoutées, aucune table existante modifiée, copie de la base avant migration.
+- Référence du bijou : code fournisseur et variante, sinon modèle parent validé.
+- Textes : le premier jamais utilisé dans l'ordre, puis le plus anciennement utilisé. Sans texte enregistré, celui de la pièce vendue. Un brouillon retouché à la main n'est pas réécrit.
+- Lots de photos facultatifs, un par exemplaire. Réencodés à l'import, donc sans EXIF. Sans lot libre, photos de la pièce vendue.
+- Écrans : Republier › « À publier » (remplace « Après une vente » de la 1.87.0), aperçu de la fiche, bibliothèque de textes et de lots (aussi depuis la carte « Ce bijou » de la fiche).
+- Identité du bijou : `ListingRenewal.identity` relie les exemplaires dont le titre a changé. Utilisée par eBay (`EbayBulk`), Opla (`OplaPlan`), le passage d'annonce (`ListingHandover`) et `AfterSale`, qui comparaient les titres et auraient sinon proposé, ou publié sur eBay, une seconde annonce du même bijou.
+- Aucune publication ni envoi ajoutés. L'ajout de la pièce à l'annonce eBay existante (1.76.4) est inchangé.
+- Vérifié en local : 549 tests, 0 échec, dont migration depuis le schéma 21 réel. Non vérifié : Pixel (sélecteur de photos, partage, mise à jour depuis la 1.86.0 ou la 1.87.0).
+
 ## 1.87.0 (bêta)
 
 Republier › « Après une vente » : après une vente Vinted (30 jours), propose l'exemplaire identique suivant, seulement s'il n'y en a pas déjà un en ligne sur Vinted. Nouvelles photos choisies par l'utilisateur, titre et description réécrits à la main, contrôle des mentions, partage vers Vinted, confirmation manuelle. Aucune variante automatique de texte ou d'image. Étal ne vérifie pas que les photos sont nouvelles.
