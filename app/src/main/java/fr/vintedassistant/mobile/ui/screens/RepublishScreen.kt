@@ -45,6 +45,7 @@ fun RepublishScreen(
     settings: AppSettings,
     modifier: Modifier,
     onRepublished: (Long) -> Unit,
+    onPublished: (Long) -> Unit,
     onApplyPrice: (Long, Long) -> Unit,
     onOpenArticle: (Long) -> Unit,
     onOpenInVinted: (Long) -> Unit = {},
@@ -62,7 +63,7 @@ fun RepublishScreen(
         }
         if (tab == 0) {
             VintedRepublish(
-                plan, stagnant, settings, Modifier.weight(1f).fillMaxWidth(), onRepublished, onApplyPrice, onOpenArticle,
+                plan, stagnant, settings, Modifier.weight(1f).fillMaxWidth(), onRepublished, onPublished, onApplyPrice, onOpenArticle,
                 onOpenInVinted, onRepublishAll, onApplyAllPrices, wordingChecked, onWordingOk,
             )
         } else {
@@ -78,6 +79,7 @@ private fun VintedRepublish(
     settings: AppSettings,
     modifier: Modifier,
     onRepublished: (Long) -> Unit,
+    onPublished: (Long) -> Unit,
     onApplyPrice: (Long, Long) -> Unit,
     onOpenArticle: (Long) -> Unit,
     onOpenInVinted: (Long) -> Unit,
@@ -114,6 +116,7 @@ private fun VintedRepublish(
                 )
             }
         }
+        item { AfterSaleSection(onPublished) }
         item { SectionTitle("Plan du jour") }
         if (settings.betaVintedAccepted && plan.today.isNotEmpty()) {
             item {

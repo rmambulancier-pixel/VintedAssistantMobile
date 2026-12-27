@@ -1788,6 +1788,10 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.87.0 (bêta)
+
+Republier › « Après une vente » : après une vente Vinted (30 jours), propose l'exemplaire identique suivant, seulement s'il n'y en a pas déjà un en ligne sur Vinted. Nouvelles photos choisies par l'utilisateur, titre et description réécrits à la main, contrôle des mentions, partage vers Vinted, confirmation manuelle. Aucune variante automatique de texte ou d'image. Étal ne vérifie pas que les photos sont nouvelles.
+
 ## 1.86.0
 
 Réglages › Données › « Audit des coûts » : coût déduit de chaque vente comparé au lot. Corrections, arrondis (moins de 0,20 €) et lignes bloquées à part ; cases décochées à l'ouverture ; sauvegarde « avant-correction-couts » puis confirmation ; seul le coût de la vente change ; journal dans les réglages (donc sauvegardé) ; annulation par lot de corrections, refusée en entier si une vente a changé. Code : `domain/CostAudit.kt`, `data/CostCorrections.kt`, `ui/screens/CostAuditScreen.kt`. Sans migration. Maquettes (données inventées) : docs/captures/.

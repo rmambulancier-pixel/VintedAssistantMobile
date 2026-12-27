@@ -72,6 +72,10 @@
 - Essai de la 1.80.0 sur le Pixel (accueil, export des livres).
 - Depop : corriger Catégorie, Marque, État, Occasion à partir du diagnostic pris après « Remplir ».
 - Restauration prouvée par test local (base, photos, réglages) ; 2.0 après une semaine sans anomalie.
+## 1.87.0 (bêta)
+
+Republier › « Après une vente » : après une vente Vinted (30 jours), propose l'exemplaire identique suivant, seulement s'il n'y en a pas déjà un en ligne sur Vinted. Nouvelles photos choisies par l'utilisateur, titre et description réécrits à la main, contrôle des mentions, partage vers Vinted, confirmation manuelle. Aucune variante automatique de texte ou d'image. Étal ne vérifie pas que les photos sont nouvelles.
+
 ## 1.86.0
 
 Réglages › Données › « Audit des coûts » : coût déduit de chaque vente comparé au lot. Corrections, arrondis (moins de 0,20 €) et lignes bloquées à part ; cases décochées à l'ouverture ; sauvegarde « avant-correction-couts » puis confirmation ; seul le coût de la vente change ; journal dans les réglages (donc sauvegardé) ; annulation par lot de corrections, refusée en entier si une vente a changé. Code : `domain/CostAudit.kt`, `data/CostCorrections.kt`, `ui/screens/CostAuditScreen.kt`. Sans migration. Maquettes (données inventées) : docs/captures/.

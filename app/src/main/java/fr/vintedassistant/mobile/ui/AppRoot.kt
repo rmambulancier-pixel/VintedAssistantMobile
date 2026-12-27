@@ -581,6 +581,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     wordingChecked = ignored,
                     onWordingOk = ignoreIssue,
                     onRepublished = vm::markRepublished,
+                    onPublished = { vm.publishedOn(it, fr.vintedassistant.mobile.domain.SalePlatform.VINTED.label) },
                     onApplyPrice = vm::applyPrice,
                     onApplyAllPrices = vm::applyPrices,
                     onOpenArticle = ::openEditor,
