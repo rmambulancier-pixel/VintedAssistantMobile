@@ -112,6 +112,33 @@ class ListingLibrary(
         }
     }
 
+    /** Un lot déjà donné à une fiche ne change plus : ce sont les photos de la fiche qui sont partagées. */
+    private suspend fun freeItems(lotId: Long): MutableList<PhotoLotItemEntity> {
+        check(dao.lot(lotId)?.articleId == null) { "Ce lot est utilisé : modifie les photos dans l'aperçu de la fiche." }
+        return dao.lotItems(lotId).toMutableList()
+    }
+
+    suspend fun movePhoto(lotId: Long, fileName: String, by: Int) = db.withTransaction {
+        val items = freeItems(lotId)
+        val from = items.indexOfFirst { it.fileName == fileName }
+        if (from < 0) return@withTransaction
+        items.add((from + by).coerceIn(0, items.lastIndex), items.removeAt(from))
+        items.forEachIndexed { i, item -> if (item.position != i) dao.updateLotItem(item.copy(position = i)) }
+    }
+
+    suspend fun removePhoto(lotId: Long, fileName: String) {
+        val item = freeItems(lotId).firstOrNull { it.fileName == fileName } ?: return
+        dao.deleteLotItem(item.id)
+        photoStore.delete(fileName)
+    }
+
+    /** Photo retouchée à la place de l'ancienne, au même rang ; réencodée, donc sans EXIF. */
+    suspend fun replacePhoto(lotId: Long, fileName: String, bytes: ByteArray) {
+        val item = freeItems(lotId).firstOrNull { it.fileName == fileName } ?: return
+        val name = photoStore.importBytes(bytes)
+        if (dao.updateLotItem(item.copy(fileName = name)) == 1) photoStore.delete(fileName) else photoStore.delete(name)
+    }
+
     /** Supprime un lot et ses fichiers ; les photos déjà copiées sur une fiche restent. */
     suspend fun deleteLot(id: Long) {
         val files = dao.lotItems(id).map { it.fileName }

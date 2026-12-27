@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.vintedassistant.mobile.data.files.PhotoEditing
 import fr.vintedassistant.mobile.domain.Article
 import fr.vintedassistant.mobile.domain.FormValidation
 import fr.vintedassistant.mobile.domain.ListingRenewal
@@ -39,7 +40,6 @@ import fr.vintedassistant.mobile.domain.WordingCheck
 import fr.vintedassistant.mobile.domain.toForm
 import fr.vintedassistant.mobile.domain.validateArticleForm
 import fr.vintedassistant.mobile.ui.Field
-import fr.vintedassistant.mobile.ui.PhotoThumb
 import fr.vintedassistant.mobile.ui.container
 import fr.vintedassistant.mobile.ui.copyToClipboard
 import fr.vintedassistant.mobile.ui.sharePhotos
@@ -56,6 +56,8 @@ class PreviewActions(
     val published: (String) -> Unit,
     /** Null pour une fiche préparée avant la 1.88.0 : il n'y a pas de liste de plateformes à raccourcir. */
     val skip: ((String) -> Unit)?,
+    val keepText: (title: String, description: String) -> Unit,
+    val photos: PhotoActions,
     val openLibrary: () -> Unit,
     val openArticle: () -> Unit,
 )
@@ -124,6 +126,14 @@ fun ListingPreviewScreen(
             validateWording = { onWordingOk(WordingCheck.key(it)) },
             published = { onPublished(articleId, it) },
             skip = if (renewal == null) null else { p -> scope.launch { c.listingLibrary.skipPlatform(articleId, p) } },
+            keepText = { t, d ->
+                refKey?.let { key -> scope.launch { c.listingLibrary.noteTemplate(articleId, c.listingLibrary.saveTemplate(key, null, t, d)) } }
+            },
+            photos = PhotoActions(
+                move = { name, by -> c.articleRepository.movePhoto(articleId, name, by) },
+                remove = { name -> c.articleRepository.removePhoto(articleId, name) },
+                edit = { name, edit -> c.articleRepository.replacePhoto(articleId, name, PhotoEditing.render(c.photoStore, name, edit)) },
+            ),
             openLibrary = { refKey?.let(onOpenLibrary) },
             openArticle = { onOpenArticle(articleId) },
         ),
@@ -169,11 +179,7 @@ fun ListingPreview(
             },
             style = MaterialTheme.typography.titleSmall,
         )
-        if (article.photos.isNotEmpty()) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(article.photos, key = { it }) { PhotoThumb(it, size = 120.dp) }
-            }
-        }
+        if (article.photos.isNotEmpty()) PhotoStrip(article.photos, actions.photos)
         val free = lots.filter { it.articleId == null && it.photos.isNotEmpty() }
         if (free.isNotEmpty()) {
             Text("Remplacer par un lot libre (les photos actuelles de la fiche seront effacées) :", style = MaterialTheme.typography.bodySmall)
@@ -184,7 +190,7 @@ fun ListingPreview(
             }
         }
         OutlinedButton(onClick = { afterSave { actions.share(article.photos) } }, enabled = article.photos.isNotEmpty() && hits.isEmpty(), modifier = Modifier.fillMaxWidth()) {
-            Text("Partager les photos")
+            Text("Partager les photos dans cet ordre")
         }
 
         if (templates.isNotEmpty()) {
@@ -219,6 +225,10 @@ fun ListingPreview(
             Button(onClick = { afterSave { actions.copy("Titre", title.trim()) } }, enabled = hits.isEmpty(), modifier = Modifier.weight(1f)) { Text("Copier le titre") }
             Button(onClick = { afterSave { actions.copy("Description", description.trim()) } }, enabled = hits.isEmpty(), modifier = Modifier.weight(1f)) { Text("Copier la description") }
         }
+        val known = templates.any { ListingRenewal.apply(article, it).let { t -> t.title == edited.title && t.description == edited.description } }
+        if (libraryAvailable && !known && ListingRenewal.problem(title, description) == null) TextButton(
+            onClick = { afterSave { actions.keepText(edited.title, edited.description) } },
+        ) { Text("Garder ce texte dans la rotation") }
         if (dirty) OutlinedButton(onClick = { afterSave {} }, modifier = Modifier.fillMaxWidth()) { Text("Enregistrer les modifications") }
 
         if (platforms.isNotEmpty()) Text("Une fois publiée par toi", style = MaterialTheme.typography.titleSmall)

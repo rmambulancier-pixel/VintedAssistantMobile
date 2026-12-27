@@ -479,7 +479,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 onOpenLibrary = { key -> libraryKey = key; libraryFromPreview = true; overlayIndex = Overlay.LIBRARY.ordinal },
                 onOpenArticle = ::openEditor,
             )
-            Overlay.LIBRARY -> fr.vintedassistant.mobile.ui.renewal.ListingLibraryScreen(refKey = libraryKey, modifier = modifier)
+            Overlay.LIBRARY -> fr.vintedassistant.mobile.ui.renewal.ListingLibraryScreen(refKey = libraryKey, aiEnabled = settings.aiEnabled, modifier = modifier, onOpenArticle = ::openEditor)
             Overlay.DEPOP -> fr.vintedassistant.mobile.ui.depop.DepopWebScreen(
                 articles = articles,
                 origins = remember(stock) { fr.vintedassistant.mobile.ui.pieceOrigins(stock) },
@@ -597,6 +597,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     modifier = modifier,
                     wordingChecked = ignored,
                     onWordingOk = ignoreIssue,
+                    onUpdateSettings = vm::updateSettings,
                     onRepublished = vm::markRepublished,
                     onPrepare = { id -> previewId = id; overlayIndex = Overlay.PREVIEW.ordinal },
                     onApplyPrice = vm::applyPrice,

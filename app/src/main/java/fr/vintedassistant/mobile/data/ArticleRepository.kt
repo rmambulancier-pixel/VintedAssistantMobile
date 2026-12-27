@@ -476,6 +476,15 @@ class ArticleRepository(
         return name
     }
 
+    /** Déplace une photo de [by] rangs ; l'ordre affiché est celui du partage. */
+    suspend fun movePhoto(articleId: Long, fileName: String, by: Int) = db.withTransaction {
+        val photos = photoDao.forArticle(articleId).toMutableList()
+        val from = photos.indexOfFirst { it.fileName == fileName }
+        if (from < 0) return@withTransaction
+        photos.add((from + by).coerceIn(0, photos.lastIndex), photos.removeAt(from))
+        photos.forEachIndexed { i, p -> if (p.position != i) photoDao.setPosition(p.id, i) }
+    }
+
     suspend fun removePhoto(articleId: Long, fileName: String) {
         val photo = photoDao.find(articleId, fileName) ?: return
         photoDao.deleteById(photo.id)
@@ -1104,6 +1113,7 @@ class ArticleRepository(
         description = f.description,
         keywords = f.keywords,
         vintedUrl = f.vintedUrl,
+        material = f.material ?: material,
     )
 }
 

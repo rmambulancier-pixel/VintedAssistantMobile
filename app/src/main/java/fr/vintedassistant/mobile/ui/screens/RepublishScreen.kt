@@ -44,6 +44,7 @@ fun RepublishScreen(
     stagnant: List<StagnantArticle>,
     settings: AppSettings,
     modifier: Modifier,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onRepublished: (Long) -> Unit,
     onPrepare: (Long) -> Unit,
     onApplyPrice: (Long, Long) -> Unit,
@@ -63,7 +64,7 @@ fun RepublishScreen(
         }
         if (tab == 0) {
             VintedRepublish(
-                plan, stagnant, settings, Modifier.weight(1f).fillMaxWidth(), onRepublished, onPrepare, onApplyPrice, onOpenArticle,
+                plan, stagnant, settings, Modifier.weight(1f).fillMaxWidth(), onUpdateSettings, onRepublished, onPrepare, onApplyPrice, onOpenArticle,
                 onOpenInVinted, onRepublishAll, onApplyAllPrices, wordingChecked, onWordingOk,
             )
         } else {
@@ -78,6 +79,7 @@ private fun VintedRepublish(
     stagnant: List<StagnantArticle>,
     settings: AppSettings,
     modifier: Modifier,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onRepublished: (Long) -> Unit,
     onPrepare: (Long) -> Unit,
     onApplyPrice: (Long, Long) -> Unit,
@@ -109,13 +111,13 @@ private fun VintedRepublish(
                         "1. « Préparer » copie le texte et ouvre le partage des photos (choisis Vinted). " +
                         "2. Dans Vinted, colle le texte, publie la nouvelle annonce, puis supprime l'ancienne. " +
                         "3. Reviens ici et appuie sur « C'est republié ». " +
-                        "Règles actuelles : annonces en ligne depuis au moins ${daysLabel(settings.republishMinAgeDays)}, " +
-                        "${settings.republishMaxPerDay} par jour au maximum, de la plus ancienne à la plus récente. Rien n'est publié sans ton appui.",
+                        "De la plus ancienne à la plus récente. Rien n'est publié sans ton appui.",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(12.dp),
                 )
             }
         }
+        item { RhythmCard(settings, onUpdateSettings) }
         item { fr.vintedassistant.mobile.ui.renewal.ToPublishSection(onPrepare) }
         item { SectionTitle("Plan du jour") }
         if (settings.betaVintedAccepted && plan.today.isNotEmpty()) {
@@ -237,6 +239,38 @@ private fun VintedRepublish(
             }
         }
         item { Text(" ", Modifier.padding(bottom = 24.dp)) }
+    }
+}
+
+/** Réglages du rythme, repliés sur leur résumé ; un changement recalcule aussitôt le plan du jour. */
+@Composable
+private fun RhythmCard(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
+    val pacer = LocalContext.current.container().pacer
+    var windows by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(pacer.config.windows) }
+    RhythmCardContent(settings, windows, onUpdate) { windows = it; pacer.save(pacer.config.copy(windows = it)) }
+}
+
+@Composable
+fun RhythmCardContent(
+    settings: AppSettings, windows: List<fr.vintedassistant.mobile.domain.HumanScheduler.Window>,
+    onUpdate: ((AppSettings) -> AppSettings) -> Unit, startOpen: Boolean = false,
+    onWindows: (List<fr.vintedassistant.mobile.domain.HumanScheduler.Window>) -> Unit,
+) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(startOpen) }
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Rythme", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Dès ${daysLabel(settings.republishMinAgeDays)} en ligne, ${settings.republishMaxPerDay} par jour au plus, ${windows.joinToString(", ")}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                androidx.compose.material3.TextButton(onClick = { open = !open }) { Text(if (open) "Fermer" else "Régler") }
+            }
+            if (open) RepublishRhythm(settings, windows, onUpdate, onWindows)
+        }
     }
 }
 

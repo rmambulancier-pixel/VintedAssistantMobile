@@ -15,6 +15,7 @@ object AiPrompts {
         if (article.condition.isNotBlank()) add("condition: ${article.condition}")
         if (article.color.isNotBlank()) add("color: ${article.color}")
         if (article.category.isNotBlank()) add("category: ${article.category}")
+        if (article.material.isNotBlank()) add("material: ${article.material}")
     }.joinToString("\n")
 
     /*
@@ -32,6 +33,18 @@ object AiPrompts {
         DESCRIPTION: <3 to 5 short French sentences: what it is, condition, size, a friendly closing>
         MOTS-CLES: <5 to 8 French keywords separated by spaces, no # sign>
     """.trimIndent()
+
+    /** Tons demandés pour des propositions différentes, un par appel au modèle. */
+    val TONES = listOf("simple and factual", "warm and friendly", "short and direct")
+
+    /** Variante d'annonce : mêmes consignes que [listing], un ton imposé, et des titres à ne pas reprendre. */
+    fun variant(article: Article, tone: String, avoid: List<String>): String = buildString {
+        append(listing(article, hasPhoto = false))
+        append("\nTone: ").append(tone).append('.')
+        val source = article.description.trim().take(600)
+        if (source.isNotEmpty()) append("\nSeller's own description, also a source of facts:\n").append(source)
+        if (avoid.isNotEmpty()) append("\nThe title must differ from:\n").append(avoid.takeLast(6).joinToString("\n") { "- ${it.take(80)}" })
+    }
 
     fun reply(article: Article, buyerMessage: String, floorCents: Long): String = """
         You help a private seller answer a buyer on Vinted France.

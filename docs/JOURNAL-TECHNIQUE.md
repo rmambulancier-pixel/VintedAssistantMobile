@@ -1788,6 +1788,18 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.89.0
+
+Assistant de textes et retouche des lots, au-dessus de la 1.88.0. Branche `feat/1.89-variantes-photos`.
+
+- Base v23, migration automatique 22 vers 23 : colonne `articles.material` (matière), vide par défaut. Un import qui ne connaît pas ce champ (CSV, Muse) garde la valeur de la fiche.
+- Propositions de textes : `domain/TextProposals.kt`, à partir des seuls attributs de la fiche. IA du téléphone en option (Gemini Nano, `ListingAssistant.proposeTexts`, un appel par ton) : aucun service distant. Une proposition se modifie, puis se garde ou s'écarte ; rien n'entre dans la rotation sans ce geste. Tout chiffre ou toute matière absents de la fiche est signalé.
+- Photos : ordre, retrait, rotation par quart de tour, recadrage libre, carré ou 4:5, luminosité, contraste (`domain/PhotoEdit.kt`, `data/files/PhotoEditing.kt`), réencodage sans EXIF. Un lot donné à une fiche est figé : ses photos se retouchent dans l'aperçu de la fiche. Un lot vide est ignoré.
+- Bilan de la bibliothèque (`LibraryCounts`) : exemplaires encore à publier, lots libres, lots vides.
+- Rythme (`ui/screens/RepublishRhythm.kt`), dans Republier et dans Réglages : âge minimal, maximum par jour, ancienneté de stagnation, baisse, plages horaires. Le plafond affiché est celui du plan du jour ; celui de l'action « Republication » du cadencement ne compte que les rappels envoyés. Les plages valent aussi pour le pilote eBay.
+- Protection contre les doublons eBay et Opla (1.88.0) inchangée : un texte gardé change le titre, pas l'identité du bijou.
+- Vérifié en local : 566 tests, 0 échec, migrations depuis les schémas 21 et 22 réels comprises. Non vérifié : Pixel (gestes du recadrage, sélecteur de photos, réponses de Gemini Nano, partage).
+
 ## 1.88.0
 
 Renouvellement des fiches après une vente. `data/PrepareNextListing.kt` (cas d'usage, appelé par `NextPieceRunner`) prépare un brouillon pour l'exemplaire suivant et y met le texte et le lot de photos suivants du bijou ; règles pures dans `domain/ListingRenewal.kt`.

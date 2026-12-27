@@ -46,6 +46,8 @@ data class ArticleEntity(
     // --- v17 ---
     /** Modèle parent validé par l'utilisateur ([ModelEntity]) ; null tant que rien n'est rattaché. */
     @ColumnInfo(name = "model_id") val modelId: Long? = null,
+    // --- v23 ---
+    @ColumnInfo(defaultValue = "") val material: String = "",
 )
 
 @Entity(
@@ -245,6 +247,7 @@ fun ArticleEntity.toDomain(photos: List<String> = emptyList()) = Article(
     viewsCount = viewsCount,
     purchaseItemId = purchaseItemId,
     modelId = modelId,
+    material = material,
 )
 
 fun SaleEntity.toDomain() = Sale(

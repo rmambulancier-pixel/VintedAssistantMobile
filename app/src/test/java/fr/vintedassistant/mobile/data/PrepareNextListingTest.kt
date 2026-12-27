@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.vintedassistant.mobile.data.files.PhotoEditing
 import fr.vintedassistant.mobile.data.files.PhotoStore
 import fr.vintedassistant.mobile.data.legacy.LegacyInventoryImporter
 import fr.vintedassistant.mobile.data.local.ArticleEntity
@@ -13,7 +14,9 @@ import fr.vintedassistant.mobile.data.local.PurchaseItemEntity
 import fr.vintedassistant.mobile.data.local.PurchaseOrderEntity
 import fr.vintedassistant.mobile.data.local.VintedBoostDatabase
 import fr.vintedassistant.mobile.domain.ArticleStatus
+import fr.vintedassistant.mobile.domain.CropRect
 import fr.vintedassistant.mobile.domain.ListingRenewal
+import fr.vintedassistant.mobile.domain.PhotoEdit
 import fr.vintedassistant.mobile.domain.SaleValidation
 import fr.vintedassistant.mobile.domain.StockLedger
 import kotlinx.coroutines.flow.first
@@ -195,5 +198,63 @@ class PrepareNextListingTest {
         assertEquals("B", next.template!!.title)
         library.skipPlatform(next.articleId, "Vinted")
         assertEquals(0, ListingRenewal.toPublish(articles.articles.first(), articles.renewals.first(), emptyList()).size)
+    }
+
+    @Test fun `ordre et retouche des photos d'un lot, puis de la fiche`() = runBlocking {
+        val id = stock(2)
+        val ref = refKey(id)
+        library.addLot(ref, listOf(photoWithExif("a.jpg"), photoWithExif("b.jpg"), photoWithExif("c.jpg")))
+        val lot = library.lotsOf(ref).single()
+        val (a, b, c) = lot.photos
+        library.movePhoto(lot.id, c, -2)
+        library.movePhoto(lot.id, a, 9)
+        assertEquals(listOf(c, b, a), library.lotsOf(ref).single().photos)
+
+        // Photo de 40 × 30 : un quart de tour, puis la moitié haute.
+        val edit = PhotoEdit(turns = 1, crop = CropRect(bottom = 0.5f), light = 20, contrast = 10)
+        library.replacePhoto(lot.id, b, PhotoEditing.render(store, b, edit))
+        val after = library.lotsOf(ref).single().photos
+        assertEquals(listOf(c, a), listOf(after[0], after[2]))
+        assertFalse(store.file(b).exists())
+        assertFalse(contains(store.file(after[1]), "Exif"))
+        val size = android.graphics.BitmapFactory.decodeFile(store.file(after[1]).path)
+        assertEquals(30 to 20, size.width to size.height)
+
+        // Le brouillon reçoit les photos dans cet ordre ; elles se déplacent ensuite sans toucher au lot.
+        val next = sell(id)!!.articleId
+        val photos = articles.getArticle(next)!!.photos
+        assertEquals(after.map { store.file(it).readBytes().toList() }, photos.map { store.file(it).readBytes().toList() })
+        articles.movePhoto(next, photos[2], -1)
+        assertEquals(listOf(photos[0], photos[2], photos[1]), articles.getArticle(next)!!.photos)
+        assertEquals(after, library.lotsOf(ref).single().photos)
+        assertTrue(runCatching { library.movePhoto(lot.id, after[0], 1) }.exceptionOrNull() is IllegalStateException)
+        assertTrue(runCatching { library.removePhoto(lot.id, after[0]) }.isFailure)
+        assertTrue(store.file(after[0]).exists())
+    }
+
+    @Test fun `un lot vide n'est jamais donne a une fiche`() = runBlocking {
+        val id = stock(2)
+        val ref = refKey(id)
+        library.addLot(ref, listOf(photoWithExif("a.jpg")))
+        val lot = library.lotsOf(ref).single()
+        library.removePhoto(lot.id, lot.photos.single())
+        assertEquals(emptyList<String>(), library.lotsOf(ref).single().photos)
+        val out = sell(id)!!
+        assertNull(out.lot)
+        assertNull(out.lotError)
+        assertEquals(1, articles.getArticle(out.articleId)!!.photos.size)
+        assertTrue(runCatching { library.assignLot(out.articleId, lot.id) }.exceptionOrNull() is IllegalStateException)
+        assertEquals(1, articles.getArticle(out.articleId)!!.photos.size)
+        assertNull(library.lotsOf(ref).single().articleId)
+    }
+
+    @Test fun `la matiere suit l'exemplaire suivant et un import qui l'ignore la garde`() = runBlocking {
+        val id = stock(2)
+        db.articleDao().update(db.articleDao().getById(id)!!.copy(material = "acier"))
+        val next = sell(id)!!.articleId
+        assertEquals("acier", articles.getArticle(next)!!.material)
+        val a = articles.getArticle(next)!!
+        articles.update(next, fr.vintedassistant.mobile.domain.BatchCsv.fieldsOf(a))
+        assertEquals("acier", articles.getArticle(next)!!.material)
     }
 }

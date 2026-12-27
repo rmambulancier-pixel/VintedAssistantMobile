@@ -109,6 +109,9 @@ object HumanScheduler {
 
     fun dayKey(now: Long, zone: ZoneId): String = ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), zone).toLocalDate().toString()
 
+    /** Vrai si l'heure pleine [hour] est dans une des plages. */
+    fun covers(windows: List<Window>, hour: Int): Boolean = LocalTime.of(hour.coerceIn(0, 23), 0).let { t -> windows.any { it.contains(t) } }
+
     fun inWindow(config: Config, now: Long): Boolean {
         val t = ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), config.zone).toLocalTime()
         return config.windows.any { it.contains(t) }

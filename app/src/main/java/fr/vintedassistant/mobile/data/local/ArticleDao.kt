@@ -55,6 +55,9 @@ interface PhotoDao {
     @Insert
     suspend fun insert(photo: PhotoEntity): Long
 
+    @Query("UPDATE article_photos SET position = :position WHERE id = :id")
+    suspend fun setPosition(id: Long, position: Int): Int
+
     @Query("DELETE FROM article_photos WHERE id = :id")
     suspend fun deleteById(id: Long): Int
 

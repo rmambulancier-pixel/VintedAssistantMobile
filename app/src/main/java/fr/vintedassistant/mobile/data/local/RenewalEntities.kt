@@ -125,6 +125,12 @@ interface RenewalDao {
     @Insert
     suspend fun insertLotItem(item: PhotoLotItemEntity): Long
 
+    @Update
+    suspend fun updateLotItem(item: PhotoLotItemEntity): Int
+
+    @Query("DELETE FROM photo_lot_items WHERE id = :id")
+    suspend fun deleteLotItem(id: Long): Int
+
     @Query("UPDATE photo_lots SET article_id = NULL WHERE article_id = :articleId")
     suspend fun releaseLots(articleId: Long): Int
 
