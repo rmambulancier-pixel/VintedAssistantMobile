@@ -330,7 +330,13 @@ private fun MoneyPage(settings: AppSettings, onUpdate: ((AppSettings) -> AppSett
     AutoField("eBay : coût moyen d'une étiquette (€), à renseigner", if (settings.ebayLabelCents > 0) Money.formatPlain(settings.ebayLabelCents) else "", "Entre 0 et 100.") { t ->
         euros(t)?.let { v -> onUpdate { it.copy(ebayLabelCents = v) }; true } ?: false
     }
-    Hint("L'étiquette est ce que tu paies, le port facturé ce que tu encaisses. Sans coût d'étiquette ni livraison offerte, eBay ne baisse aucun prix et n'envoie aucune offre tout seul.")
+    Hint("L'étiquette est ce que tu paies, le port facturé ce que tu encaisses.")
+    val offered = remember { context.container().ebay.vault.freeShippingCents }
+    fr.vintedassistant.mobile.domain.EbayAutopilot.paused(
+        fr.vintedassistant.mobile.domain.EbayShipping(offered, settings.ebayChargedCents, settings.ebayLabelCents), settings.netMargin,
+    )?.let {
+        Text("Pilote eBay, baisses et offres automatiques en pause : $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
 
     SectionTitle("Objectif")
     AutoField("Chiffre d'affaires par mois (€), 0 pour aucun", settings.monthlyGoalEuros.toString(), "Nombre entier entre 0 et 100 000.") { t ->

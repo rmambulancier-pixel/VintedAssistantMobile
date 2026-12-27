@@ -12,15 +12,34 @@ object MarginFacts {
         COST.takeIf { costCents <= 0 }, "poids emballé".takeIf { packedWeightGrams <= 0 }, "frais réels",
     )
 
-    /** Vente enregistrée. L'envoi payé par le vendeur sur eBay est noté dans ses frais ; Depop prend une commission. */
-    fun ofSale(s: Sale): List<String> {
+    /**
+     * Première vente avec un emballage payé. Avant elle, les pochettes étaient offertes : 0 € est leur coût réel (même
+     * règle que [Supplies.stocks] et l'audit de marge). Null : aucun emballage n'a jamais été noté, on ne peut rien conclure.
+     */
+    fun paidPackagingFrom(sales: List<Sale>): Long? = sales.filter { it.counted && it.packagingCents > 0 }.minOfOrNull { it.soldAt }
+
+    /** Vente enregistrée ; [paidFrom] : voir [paidPackagingFrom]. L'envoi payé par le vendeur sur eBay est noté dans ses frais ; Depop prend une commission. */
+    fun ofSale(s: Sale, paidFrom: Long? = null): List<String> {
         val platform = SalePlatform.of(s.platform)
         return listOfNotNull(
             COST.takeIf { s.costCents <= 0 },
-            "emballage (0 € noté)".takeIf { s.packagingCents <= 0 && platform != SalePlatform.DIRECT },
+            "emballage (0 € noté)".takeIf { s.packagingCents <= 0 && platform != SalePlatform.DIRECT && (paidFrom == null || s.soldAt >= paidFrom) },
             "étiquette eBay".takeIf { platform == SalePlatform.EBAY && s.feesCents <= 0 },
             "frais réels".takeIf { platform == SalePlatform.DEPOP && s.feesCents <= 0 },
         )
+    }
+
+    /**
+     * Ce qui manque sur plusieurs ventes, en une ligne : « 3 ventes sur 20 (emballage 2, étiquette eBay 1) ». Une vente peut
+     * manquer de plusieurs charges. [all] : toutes les ventes, pour dater le premier emballage payé.
+     */
+    fun gaps(sales: List<Sale>, all: List<Sale> = sales): List<String> {
+        val from = paidPackagingFrom(all)
+        val counted = sales.filter { it.counted }
+        val missing = counted.map { ofSale(it, from) }.filter { it.isNotEmpty() }
+        if (missing.isEmpty()) return emptyList()
+        val why = missing.flatten().groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.joinToString(", ") { "${it.key} ${it.value}" }
+        return listOf("${missing.size} vente(s) sur ${counted.size} ($why)")
     }
 
     /** Pourcentage à afficher : absent sans coût d'achat, « estimé » s'il manque autre chose. */

@@ -70,6 +70,13 @@ object PlatformTally {
         }
     }
 
+    /** Pourquoi la somme des plateformes dépasse le nombre de pièces, ou null si aucune pièce n'est annoncée deux fois. */
+    fun overlap(tallies: List<Tally>): String? {
+        val places = tallies.flatMap { t -> t.entries.flatMap { e -> (e.articleIds - e.soldIds.toSet()).map { it to t.platform } } }.distinct()
+        val multi = places.groupingBy { it.first }.eachCount().count { it.value > 1 }
+        return if (multi == 0) null else (if (multi == 1) "1 pièce est" else "$multi pièces sont") + " sur plusieurs plateformes : ne pas additionner les cases."
+    }
+
     /**
      * Que faire d'une annonce dont la pièce est vendue, selon la plateforme. Leboncoin : la mettre en pause (on la
      * réactive au réassort) plutôt que la supprimer. Opla : la repasser en brouillon, même déjà publiée. Ailleurs :

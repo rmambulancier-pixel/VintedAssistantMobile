@@ -41,12 +41,14 @@ object NetMarginAlerts {
 
     /** Ventes comptées et fiches en stock avec un prix : ce qu'on surveille. */
     /** [weighted] : coût moyen pondéré du stock restant par fiche (1.77.0), à la place du coût de son lot. */
-    fun subjects(sales: List<Sale>, articles: List<Article>, params: NetMargin.Params, weighted: Map<Long, Long> = emptyMap(), packagingCents: Long = 0): List<Subject> =
-        sales.filter { it.counted && it.salePriceCents > 0 }.map {
-            Subject(saleKey(it.id), it.title, NetMargin.ofSale(it, params), it.articleId, isSale = true, estimated = MarginFacts.ofSale(it).isNotEmpty())
+    fun subjects(sales: List<Sale>, articles: List<Article>, params: NetMargin.Params, weighted: Map<Long, Long> = emptyMap(), packagingCents: Long = 0): List<Subject> {
+        val paidFrom = MarginFacts.paidPackagingFrom(sales)
+        return sales.filter { it.counted && it.salePriceCents > 0 }.map {
+            Subject(saleKey(it.id), it.title, NetMargin.ofSale(it, params), it.articleId, isSale = true, estimated = MarginFacts.ofSale(it, paidFrom).isNotEmpty())
         } + articles.filter { it.status.inStock && it.priceCents > 0 }.map {
             Subject(articleKey(it.id), it.title, ofArticle(it, params, weighted[it.id] ?: it.costCents, packagingCents), it.id, isSale = false)
         }
+    }
 
     /**
      * Compare [subjects] à [memory] (dernier niveau notifié par clé). Les clés disparues (fiche vendue ou retirée,

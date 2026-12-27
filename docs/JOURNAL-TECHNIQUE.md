@@ -1788,6 +1788,17 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.91.2
+
+Audit des écrans après essai sur le Pixel. Même branche et même PR que la 1.91.0.
+
+- Pilote eBay : `EbayAutopilot.paused` dit quel réglage met en pause les baisses et les offres automatiques. Carte avec le champ à remplir dans Republier › eBay et Réglages › eBay, rappel dans Réglages › Argent. La règle ne change pas : sans coût d'étiquette ni livraison offerte, la marge n'est pas vérifiable. Remises en ligne et publications n'en dépendent pas.
+- Republier : les cases ne comptaient que les annonces Vinted déjà en ligne, pas la section « À publier ». Case ajoutée, « Trop récents » devient « En attente » (elle comptait aussi les annonces mises à jour sur place). Les annonces repoussées par le plafond du jour n'étaient comptées nulle part : `beyondCap`. `emptyReason` explique une liste vide et donne la date de la prochaine.
+- Charges à confirmer : `MarginFacts` signalait toute vente sans emballage noté. Avant le premier emballage payé, les pochettes étaient offertes et 0 € est leur coût réel, règle déjà suivie par `Supplies` et `MarginAudit`. Le nombre est maintenant détaillé par motif.
+- Ventes : le chiffre d'affaires compte les ventes conclues dans le mois, au prix de vente ; « Reçu ce mois » compte l'argent arrivé, frais retirés, ventes antérieures comprises. Les deux écrans le disent.
+- Accueil : marge « est. » quand une charge manque ; pièces présentes sur plusieurs plateformes et pièces jamais reçues expliquées. Aucun calcul de stock changé, l'accueil et Stock lisent le même `StockBoard`.
+- Vérifié en local : 624 tests, 0 échec. Non vérifié : ces écrans avec les données du Pixel.
+
 ## 1.91.1
 
 Corrections des offres sur favoris et des charges comptées. Même branche et même PR que la 1.91.0.

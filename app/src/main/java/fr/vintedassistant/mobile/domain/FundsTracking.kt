@@ -371,6 +371,10 @@ object FundsTracking {
         return byPlatform + of(null, sales)
     }
 
+    /** Parmi les ventes [ids], celles conclues avant [month] ou sans date connue : leur argent n'est pas du chiffre du mois. */
+    fun soldBefore(sales: List<FundsSale>, ids: List<Long>, month: YearMonth): Int =
+        ids.toSet().let { set -> sales.count { it.id in set && (it.soldOn == null || YearMonth.from(it.soldOn) < month) } }
+
     enum class MainStatus(val label: String) {
         TO_SHIP("À expédier"), ON_THE_WAY("En route"), FUNDS_PENDING("Fonds en attente"), RECEIVED("Reçue"),
         REVIEW("À valider"), CANCELLED("Annulée"),

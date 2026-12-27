@@ -56,6 +56,12 @@ fun FundsBanner(state: FundsSync.State?, sales: List<Sale>, onReview: () -> Unit
             Text("Fonds des ventes", style = MaterialTheme.typography.titleSmall)
             Text("Reçu ce mois : ${Money.formatEuros(all.receivedThisMonth.cents)} (${all.receivedThisMonth.saleIds.size})",
                 style = MaterialTheme.typography.bodyMedium)
+            val before = remember(fs) { FundsTracking.soldBefore(fs, all.receivedThisMonth.saleIds, YearMonth.now()) }
+            Text(
+                "Argent arrivé ce mois, frais retirés" + (if (before > 0) ", dont $before vente(s) conclue(s) plus tôt" else "") +
+                    ". Ce n'est pas le chiffre d'affaires du mois, qui compte les ventes conclues ce mois au prix de vente.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(
                 "Fonds libérés ${Money.formatEuros(all.releasedNotReceived.cents)} • transfert demandé " +
                     "${Money.formatEuros(all.transferRequested.cents)} • avant libération ${Money.formatEuros(all.beforeRelease.cents)}",

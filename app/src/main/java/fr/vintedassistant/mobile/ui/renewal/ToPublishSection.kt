@@ -26,24 +26,23 @@ import fr.vintedassistant.mobile.ui.SectionTitle
 import fr.vintedassistant.mobile.ui.container
 
 /**
- * « À publier » : fiches préparées après une vente, plus les ventes Vinted récentes d'avant la 1.88.0 dont
+ * Fiches « À publier », pour la section et pour le compteur de l'écran : fiches préparées après une vente, plus les ventes Vinted récentes d'avant la 1.88.0 dont
  * l'exemplaire suivant attend encore. Vide : rien n'est affiché.
  */
 @Composable
-fun ToPublishSection(onOpen: (Long) -> Unit) {
+fun rememberToPublish(): List<ListingRenewal.Draft> {
     val c = LocalContext.current.container()
     val articles by c.articleRepository.articles.collectAsStateWithLifecycle(emptyList())
     val sales by c.articleRepository.sales.collectAsStateWithLifecycle(emptyList())
     val listings by c.articleRepository.platformListings.collectAsStateWithLifecycle(emptyList())
     val renewals by c.articleRepository.renewals.collectAsStateWithLifecycle(emptyList())
-    val drafts = remember(articles, sales, listings, renewals) {
+    return remember(articles, sales, listings, renewals) {
         val known = renewals.map { it.articleId }.toSet()
         ListingRenewal.toPublish(articles, renewals, listings) +
             AfterSale.plan(articles, sales, listings, System.currentTimeMillis(), renewals)
                 .filter { it.next.id !in known }
                 .map { ListingRenewal.Draft(it.next, listOf(SalePlatform.VINTED.label)) }
     }
-    if (drafts.isNotEmpty()) ToPublishList(drafts, onOpen)
 }
 
 @Composable
@@ -56,7 +55,8 @@ fun ToPublishList(drafts: List<ListingRenewal.Draft>, onOpen: (Long) -> Unit) {
                     PhotoThumb(d.article.photos.firstOrNull())
                     Column(Modifier.weight(1f)) {
                         Text(d.article.title, style = MaterialTheme.typography.titleSmall)
-                        Text("${Money.formatEuros(d.article.priceCents)} • ${d.platforms.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
+                        Text("${Money.formatEuros(d.article.priceCents)} • à publier sur ${d.platforms.joinToString(", ")}" +
+                            if (d.article.status == fr.vintedassistant.mobile.domain.ArticleStatus.ONLINE) " • déjà en vente ailleurs" else "", style = MaterialTheme.typography.bodySmall)
                     }
                     Button(onClick = { onOpen(d.article.id) }) { Text("Préparer") }
                 }

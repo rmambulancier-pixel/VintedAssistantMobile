@@ -26,6 +26,18 @@ object EbayAutopilot {
     }
 
     /**
+     * Réglage manquant qui met en pause les baisses et les offres automatiques de toutes les annonces, ou null. Les remises
+     * en ligne, les publications et ce que l'utilisateur valide à la main n'en dépendent pas.
+     */
+    fun paused(shipping: EbayShipping, params: NetMargin.Params): String? = when {
+        shipping.paidCents == null -> "le coût moyen d'une étiquette eBay n'est pas renseigné. " +
+            (if (shipping.chargedCents > 0) "Les ${Money.formatEuros(shipping.chargedCents)} facturés à l'acheteur sont une recette, pas ce que tu paies" else "Aucun port n'est facturé ni compté dans le prix") +
+            " : sans ce coût, ton bénéfice net ne peut pas être vérifié."
+        params.floorBp <= 0 -> "aucun bénéfice net plancher n'est réglé (Réglages › Argent)."
+        else -> null
+    }
+
+    /**
      * Pourquoi un prix ne peut pas baisser seul, ou null si la marge plancher tient. [costCents] comprend l'envoi quand la
      * livraison est offerte ; l'étiquette et le port facturé sont comptés à part ([EbayShipping]).
      */

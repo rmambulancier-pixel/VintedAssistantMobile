@@ -131,6 +131,7 @@ private fun Ring(fraction: Float, label: String, sub: String, color: Color, trac
 fun HeroCard(stats: DashboardStats, goalEuros: Int, sales: List<fr.vintedassistant.mobile.domain.Sale>, now: Long, doubt: Boolean = false) {
     val (cur, prev) = remember(sales, now / 3_600_000) { Charts.monthToDate(sales, now) }
     val projection = remember(sales, now / 3_600_000) { Restock.projection(sales, now) }
+    val estimated = remember(sales) { fr.vintedassistant.mobile.domain.MarginFacts.gaps(sales).isNotEmpty() }
     val on = Color.White
     val today = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     val lastMonth = today.minusMonths(1).month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.FRANCE)
@@ -152,7 +153,7 @@ fun HeroCard(stats: DashboardStats, goalEuros: Int, sales: List<fr.vintedassista
             Row(Modifier.fillMaxWidth()) {
                 Kpi("Bénéfice net", if (doubt) "à vérifier" else Money.formatEuros(stats.monthNetCents), Color(0xFF8FF0C4), Modifier.weight(1f), on.copy(alpha = 0.75f))
                 Kpi("Ventes", stats.monthSalesCount.toString(), on, Modifier.weight(0.7f), on.copy(alpha = 0.75f))
-                Kpi("Marge", NetMargin.percentOf(stats.monthNetCents, stats.monthRevenueCents)?.takeIf { !doubt } ?: "—", on, Modifier.weight(0.7f), on.copy(alpha = 0.75f))
+                Kpi(if (estimated) "Marge est." else "Marge", NetMargin.percentOf(stats.monthNetCents, stats.monthRevenueCents)?.takeIf { !doubt } ?: "—", on, Modifier.weight(0.7f), on.copy(alpha = 0.75f))
                 Kpi("Vendu en", stats.averageDaysToSell?.let { String.format(Locale.FRANCE, "%.0f j", it) } ?: "—", on, Modifier.weight(0.7f), on.copy(alpha = 0.75f))
             }
             if (stats.monthSalesCount > 0) {
@@ -171,7 +172,7 @@ fun HeroCard(stats: DashboardStats, goalEuros: Int, sales: List<fr.vintedassista
             Text(
                 "Depuis le début : ${stats.totalSalesCount} ventes • ${Money.formatEuros(stats.totalRevenueCents)} • " +
                     (if (doubt) "bénéfice à vérifier" else "${Money.formatEuros(stats.totalNetCents)} de bénéfice net" +
-                        (NetMargin.percentOf(stats.totalNetCents, stats.totalRevenueCents)?.let { " ($it)" } ?: "")) +
+                        (NetMargin.percentOf(stats.totalNetCents, stats.totalRevenueCents)?.let { if (estimated) " ($it estimé)" else " ($it)" } ?: "")) +
                     "\nNet de l'achat, des frais, de l'envoi, de l'emballage et des cotisations." +
                     (if (stats.totalSuppliesCents > 0) " Fournitures hors colis, à part : ${Money.formatEuros(stats.totalSuppliesCents)}." else ""),
                 style = MaterialTheme.typography.labelMedium, color = on.copy(alpha = 0.8f),
@@ -453,6 +454,7 @@ fun HomeStockCard(
                 }
             }
             if (tallies.isNotEmpty()) PlatformTiles(tallies, onOpen = onCompare)
+            fr.vintedassistant.mobile.domain.PlatformTally.overlap(tallies)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = muted) }
             Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
             Row(Modifier.fillMaxWidth()) {
                 Kpi("Valeur d'achat", Money.formatEuros(board.inHandCostCents), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
@@ -462,7 +464,7 @@ fun HomeStockCard(
             Text(
                 "À venir : au prix affiché, toutes charges déduites, si tout se vend." +
                     (if (unpriced > 0) " ${plural(unpriced, "pièce")} sans prix, hors calcul." else "") +
-                    (if (board.neverReceived > 0) " ${plural(board.neverReceived, "manquante")}, hors stock et hors calcul." else ""),
+                    (if (board.neverReceived > 0) " ${plural(board.neverReceived, "pièce")} jamais ${if (board.neverReceived > 1) "reçues" else "reçue"} du fournisseur : pas dans les ${board.inHand}." else ""),
                 style = MaterialTheme.typography.labelSmall, color = muted,
             )
         }

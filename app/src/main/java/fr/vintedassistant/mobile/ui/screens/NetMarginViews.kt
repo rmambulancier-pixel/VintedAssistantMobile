@@ -101,15 +101,14 @@ fun NetMarginPeriodCard(sales: List<Sale>, params: NetMargin.Params, now: Long =
     }
     val month = remember(monthSales, params) { NetMargin.ofPeriod(monthSales, params) }
     val year = remember(yearSales, params) { NetMargin.ofPeriod(yearSales, params) }
-    fun gaps(list: List<Sale>): List<String> =
-        list.count { it.counted && MarginFacts.ofSale(it).isNotEmpty() }.let { n -> if (n == 0) emptyList() else listOf("charges de $n vente(s)") }
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Bénéfice net, toutes charges comprises", style = MaterialTheme.typography.titleSmall)
+            Text("Ventes conclues sur la période, au prix de vente. L'argent reçu est dans « Fonds des ventes ».", style = MaterialTheme.typography.bodySmall)
             Text("Ce mois-ci", style = MaterialTheme.typography.labelLarge)
-            NetMarginLine(month, missing = gaps(monthSales))
+            NetMarginLine(month, missing = MarginFacts.gaps(monthSales, sales))
             Text("Depuis le 1er janvier", style = MaterialTheme.typography.labelLarge)
-            NetMarginLine(year, missing = gaps(yearSales))
+            NetMarginLine(year, missing = MarginFacts.gaps(yearSales, sales))
             Text(
                 "Vert au-dessus de ${NetMargin.formatPercent(params.targetBp)}, orange de ${NetMargin.formatPercent(params.floorBp)} " +
                     "à ${NetMargin.formatPercent(params.targetBp)}, rouge sous ${NetMargin.formatPercent(params.floorBp)}. " +

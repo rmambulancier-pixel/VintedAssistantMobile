@@ -232,6 +232,7 @@ fun EbayRepublishTab(modifier: Modifier, onOpenArticle: (Long) -> Unit) {
             }
             return@LazyColumn
         }
+        item { EbayPausedCard(service) }
         item {
             StatRow(
                 "En ligne" to "${groups.size} (${groups.sumOf { it.quantity }} p.)",

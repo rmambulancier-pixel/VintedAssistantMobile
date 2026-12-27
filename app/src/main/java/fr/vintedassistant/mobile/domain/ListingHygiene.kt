@@ -22,7 +22,9 @@ object ListingHygiene {
     /** Dernière mise en ligne du même bijou, et leur nombre sur [CLOSE_DAYS] jours. */
     data class Close(val articleId: Long, val at: Long, val count: Int)
 
-    data class Advice(val article: Article, val route: Route, val reasons: List<String> = emptyList(), val close: Close? = null)
+    data class Advice(val article: Article, val route: Route, val reasons: List<String> = emptyList(), val close: Close? = null,
+        /** Fin de l'attente après une mise à jour sur place ([Route.WAIT]). */
+        val until: Long? = null)
 
     /** Clé commune aux exemplaires d'un bijou : référence d'achat ou modèle parent, sinon titre d'origine. */
     fun keys(articles: List<Article>, stock: StockOverview, renewals: List<Renewal>): Map<Long, String> {
@@ -47,7 +49,7 @@ object ListingHygiene {
         val visible = article.lastVisibleAt
         val updated = events.filter { it.articleId == article.id && it.kind == ListingEvent.Kind.UPDATED && it.at >= (visible ?: 0L) }.maxOfOrNull { it.at }
         val close = close(keys[article.id], keys, events, now)
-        if (updated != null) return Advice(article, if (updated > now - waitDays * DAY_MS) Route.WAIT else Route.REPUBLISH, close = close)
+        if (updated != null) return Advice(article, if (updated > now - waitDays * DAY_MS) Route.WAIT else Route.REPUBLISH, close = close, until = updated + waitDays * DAY_MS)
         val reasons = buildList {
             if (visible != null && visible <= now - stagnantDays * DAY_MS) {
                 PriceAdvisor.suggestDrop(article.priceCents, article.floorPriceCents, dropPercent)?.let { add("prix, ${Money.formatEuros(it)} conseillé") }
