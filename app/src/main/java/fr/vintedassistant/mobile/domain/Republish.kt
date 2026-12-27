@@ -16,6 +16,10 @@ data class RepublishPlan(
     val remainingQuota: Int,
     /** Articles en ligne qui seront éligibles plus tard (pas encore assez anciens). */
     val waiting: Int,
+    /** Annonces assez anciennes à améliorer sur place avant toute republication. */
+    val updates: List<ListingHygiene.Advice> = emptyList(),
+    /** Fiches du plan dont le même bijou a été mis en ligne récemment. */
+    val close: Map<Long, ListingHygiene.Close> = emptyMap(),
 )
 
 object RepublishPlanner {
@@ -36,6 +40,8 @@ object RepublishPlanner {
         zone: ZoneId = ZoneId.systemDefault(),
         /** Annonces en ligne (Vinted d'avant le suivi comprises) : seules les fiches en ligne sur Vinted sont republiées. */
         listings: List<PlatformListing>? = null,
+        /** Tri entre mise à jour sur place et republication ; null : tout est republiable. */
+        advise: ((Article) -> ListingHygiene.Advice)? = null,
     ): RepublishPlan {
         val dayStart = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
         val doneToday = republishedTimestamps.count { it >= dayStart }
@@ -44,11 +50,15 @@ object RepublishPlanner {
         val onVinted = listings?.filter { it.live && SalePlatform.of(it.platform) == SalePlatform.VINTED }?.map { it.articleId }?.toSet()
         val online = articles.filter { it.status == ArticleStatus.ONLINE && (onVinted == null || it.id in onVinted) }
         val eligible = online.filter { (it.lastVisibleAt ?: 0L) <= threshold }.sortedBy { it.lastVisibleAt ?: 0L }
+        val advice = eligible.map { advise?.invoke(it) ?: ListingHygiene.Advice(it, ListingHygiene.Route.REPUBLISH) }.groupBy { it.route }
+        val today = advice[ListingHygiene.Route.REPUBLISH].orEmpty().take(quota)
         return RepublishPlan(
-            today = eligible.take(quota),
+            today = today.map { it.article },
             doneToday = doneToday,
             remainingQuota = quota,
-            waiting = online.size - eligible.size,
+            waiting = online.size - eligible.size + advice[ListingHygiene.Route.WAIT].orEmpty().size,
+            updates = advice[ListingHygiene.Route.UPDATE].orEmpty(),
+            close = today.mapNotNull { a -> a.close?.let { a.article.id to it } }.toMap(),
         )
     }
 }

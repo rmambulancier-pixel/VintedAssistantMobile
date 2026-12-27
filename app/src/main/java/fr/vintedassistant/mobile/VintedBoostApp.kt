@@ -180,6 +180,8 @@ class AppContainer(context: Context) {
     val listingLibrary = fr.vintedassistant.mobile.data.ListingLibrary(database, photoStore)
     val prepareNextListing = fr.vintedassistant.mobile.data.PrepareNextListing(database, articleRepository, purchaseRepository, listingLibrary)
 
+    val republishPlans by lazy { fr.vintedassistant.mobile.data.RepublishPlans(articleRepository, purchaseRepository, settingsStore) }
+
     val corrections = fr.vintedassistant.mobile.data.Corrections(articleRepository, purchaseRepository)
 
     val wishes = fr.vintedassistant.mobile.data.WishRepository(database, photoStore)

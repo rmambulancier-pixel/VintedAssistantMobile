@@ -15,7 +15,7 @@ class TextProposalsTest {
 
     @Test fun `plusieurs textes tous differents, tires de la fiche seulement`() {
         val list = TextProposals.local(ring, emptyList())
-        assertTrue("${list.size}", list.size >= 3)
+        assertEquals(TextStructure.entries.toSet(), list.map { it.structure }.toSet())
         assertEquals(list.size, list.map { norm(it.title) }.toSet().size)
         assertEquals(list.size, list.map { norm(it.description) }.toSet().size)
         list.forEach { p ->
@@ -25,7 +25,7 @@ class TextProposalsTest {
             assertTrue(norm(p.title) != norm(ring.title) && norm(p.description) != norm(ring.description))
         }
         assertTrue(list.any { "acier inoxydable" in it.title })
-        assertTrue(list.all { "acier inoxydable" in it.description })
+        assertTrue(list.all { norm(it.description).contains("acier inoxydable") })
     }
 
     @Test fun `un texte deja dans la rotation n'est pas repropose`() {
@@ -61,8 +61,8 @@ class TextProposalsTest {
     }
 
     @Test fun `consigne de l'IA avec matiere, ton et titres a eviter`() {
-        val prompt = AiPrompts.variant(ring, AiPrompts.TONES.first(), listOf("Titre connu"))
-        listOf("material: acier inoxydable", "Never invent", "Motif feuille", "- Titre connu", AiPrompts.TONES.first()).forEach { assertTrue(it, it in prompt) }
+        val prompt = AiPrompts.variant(ring, TextStructure.SECTIONS, listOf("Titre connu"))
+        listOf("material: acier inoxydable", "Never invent", "Motif feuille", "- Titre connu", TextStructure.SECTIONS.hint).forEach { assertTrue(it, it in prompt) }
     }
 
     @Test fun `le bilan compte les exemplaires et ignore les lots vides`() {
@@ -76,5 +76,44 @@ class TextProposalsTest {
         assertEquals(LibraryCounts(toCome = 4, templates = 1, freeLots = 1, emptyLots = 1, usedLots = 1), counts)
         assertEquals(3, counts.withoutLot)
         assertEquals(0, LibraryCounts(1, 0, 3, 0, 0).withoutLot)
+    }
+
+    @Test fun `les structures ont vraiment des formes distinctes`() {
+        val shapes = TextProposals.local(ring, emptyList()).associate { it.structure to TextShape.of(it.description) }
+        assertEquals(TextShape.Opening.LIST, shapes.getValue(TextStructure.SPECS).opening)
+        assertEquals(TextShape.Opening.QUESTION, shapes.getValue(TextStructure.QUESTION).opening)
+        assertEquals(TextShape.Opening.HEADING, shapes.getValue(TextStructure.SECTIONS).opening)
+        assertEquals(TextShape.Opening.SENTENCE, shapes.getValue(TextStructure.SHORT).opening)
+        assertFalse(shapes.getValue(TextStructure.STORY).listed)
+        assertEquals(TextShape.Opening.SENTENCE, shapes.getValue(TextStructure.STORY).opening)
+    }
+
+    @Test fun `une structure deja dans la rotation passe son tour et se signale`() {
+        val list = "Matière : or\nCouleur : bleu\nTexte sans rapport."
+        val known = listOf(ListingTemplate(1, "k", "x", list, 0))
+        assertFalse(TextStructure.SPECS in TextProposals.local(ring.copy(description = ""), known).map { it.structure })
+        assertEquals(1L, TextProposals.sameShape("Poids : 3\nTaille : 4", known)!!.id)
+        assertEquals(null, TextProposals.sameShape("Une phrase.", known))
+    }
+
+    @Test fun `matiere, dimensions et etat face a la fiche`() {
+        fun statuses(text: String, a: Article = ring) = TextProposals.check(text, a).associate { it.label to it.status }
+        val ok = AttributeCheck.Status.OK; val missing = AttributeCheck.Status.MISSING; val conflict = AttributeCheck.Status.CONFLICT
+        assertEquals(mapOf("Matière" to ok, "Dimensions" to ok, "État" to ok), statuses("Acier inoxydable, réglable, 18 mm, neuf sans étiquette"))
+        assertEquals(mapOf("Matière" to conflict, "Dimensions" to conflict, "État" to missing), statuses("Bague en argent, 20 mm"))
+        assertEquals(conflict, statuses("Très bon état")["État"])
+        assertEquals(conflict, statuses("Bague neuve", ring.copy(condition = "Bon état"))["État"])
+        assertTrue(TextProposals.blocks(TextProposals.check("Neuf avec étiquette", ring)))
+        assertFalse(TextProposals.blocks(TextProposals.check("Bague en argent", ring)))
+        assertEquals(emptyMap<String, Any>(), statuses("Jolie bague", Article(2, "Bague", 0, 0, ArticleStatus.DRAFT, 1)))
+        TextProposals.local(ring, emptyList()).forEach { p -> assertTrue(p.toString(), TextProposals.check(p.description, ring).none { it.status == conflict }) }
+    }
+
+    @Test fun `peu de titres possibles, toutes les structures restent proposees`() {
+        val plain = Article(3, "Bague", 0, 0, ArticleStatus.DRAFT, 1, category = "Bagues", material = "acier")
+        val list = TextProposals.local(plain, emptyList())
+        assertEquals(TextStructure.entries.size - 1, list.size) // sans description, pas de « Description d'abord »
+        assertTrue(list.any { it.title.isEmpty() })
+        list.forEach { assertEquals(null, ListingRenewal.problem(it.title, it.description)) }
     }
 }

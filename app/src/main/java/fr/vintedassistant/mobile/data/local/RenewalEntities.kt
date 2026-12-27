@@ -59,6 +59,9 @@ data class PhotoLotItemEntity(
     /** Fichier du dossier privé « photos », propre au lot : la fiche reçoit une copie. */
     @ColumnInfo(name = "file_name") val fileName: String,
     val position: Int,
+    // --- v24 ---
+    /** Empreinte de la photo d'origine, gardée à la retouche ; vide : celle du fichier. */
+    @ColumnInfo(name = "origin_print", defaultValue = "") val originPrint: String = "",
 )
 
 @Entity(
@@ -118,6 +121,9 @@ interface RenewalDao {
 
     @Query("SELECT * FROM photo_lot_items WHERE lot_id = :lotId ORDER BY position, id")
     suspend fun lotItems(lotId: Long): List<PhotoLotItemEntity>
+
+    @Query("SELECT file_name, origin_print FROM photo_lot_items WHERE origin_print != ''")
+    suspend fun originPrints(): List<OriginPrint>
 
     @Insert
     suspend fun insertLot(lot: PhotoLotEntity): Long

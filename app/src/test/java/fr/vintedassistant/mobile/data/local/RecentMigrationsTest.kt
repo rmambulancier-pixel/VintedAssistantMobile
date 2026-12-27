@@ -25,6 +25,8 @@ class RecentMigrationsTest {
 
     @Test fun `depuis la 22, version 1-88`() = keepsData(22)
 
+    @Test fun `depuis la 23, version 1-89`() = keepsData(23)
+
     private fun keepsData(from: Int): Unit = runBlocking {
         val name = "migration$from.db"
         val file = context.getDatabasePath(name).apply { parentFile?.mkdirs() }
@@ -47,6 +49,7 @@ class RecentMigrationsTest {
         val db = VintedBoostDatabase.create(context, name)
         try {
             assertEquals("Bague" to 60L, db.articleDao().getById(5)!!.let { it.title to it.costCents })
+            assertEquals("", db.photoDao().forArticle(5).single().originPrint)
             assertEquals("p.jpg", db.photoDao().forArticle(5).single().fileName)
             assertEquals(5L, db.saleDao().getById(8)!!.articleId)
             assertEquals(0, db.renewalDao().observeTemplates().first().size)

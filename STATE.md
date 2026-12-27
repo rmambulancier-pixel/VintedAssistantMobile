@@ -1,8 +1,8 @@
 # STATE
 
 ## État actuel
-- Version 1.89.0 (versionCode 194) sur la branche `feat/1.89-variantes-photos`, au-dessus de la 1.88.0 (PR 43) et de la 1.87.0 (PR 42). `dev/reprise` est en 1.86.0.
-- Vérifié en local : 566 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Version 1.90.0 (versionCode 195) sur la branche `feat/1.90-hygiene-catalogue`, au-dessus de la 1.89.0 (PR 44), de la 1.88.0 (PR 43) et de la 1.87.0 (PR 42). `dev/reprise` est en 1.86.0.
+- Vérifié en local : 581 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
@@ -72,6 +72,19 @@
 - Essai de la 1.80.0 sur le Pixel (accueil, export des livres).
 - Depop : corriger Catégorie, Marque, État, Occasion à partir du diagnostic pris après « Remplir ».
 - Restauration prouvée par test local (base, photos, réglages) ; 2.0 après une semaine sans anomalie.
+## 1.90.0
+
+Hygiène des annonces, au-dessus de la 1.89.0. Branche `feat/1.90-hygiene-catalogue`.
+
+- Base v24, migration automatique 23 vers 24 : `origin_print` sur `article_photos` et `photo_lot_items`. Les mises à jour confirmées sont un nouveau type (`UPDATED`) de `listing_events`, sans changement de schéma.
+- Textes : cinq structures (`TextStructure`), forme comparée à la rotation (`TextShape`), contrôle matière, dimensions, état (`TextProposals.check`). Un état contredit bloque l'enregistrement, le reste avertit. L'IA du téléphone reçoit la structure voulue.
+- Photos : empreinte visuelle locale (`domain/PhotoPrint.kt`), comparée aux fiches du même bijou mises en ligne depuis moins de 30 jours. Information seulement. Une photo retouchée garde l'empreinte de son original : la retouche n'efface pas l'alerte. Seuils (0,9 et 0,6) réglés sur images dessinées, à vérifier sur de vraies photos.
+- Republier : « À mettre à jour sur place » séparé de « À republier aujourd'hui » (`domain/ListingHygiene.kt`, `data/RepublishPlans.kt`, partagé avec le rappel et le point du matin). Une mise à jour confirmée repousse la republication de l'âge minimal. Même bijou mis en ligne depuis moins de 30 jours : avertissement, et hors série.
+- Cadence sur 7 et 30 jours et type de compte Vinted, dans la carte « Rythme » et dans Réglages › Diagnostic. Aucun seuil Vinted affiché : aucun n'est publié.
+- Règles du catalogue Vinted (vinted.fr/catalog-rules, consultées le 27 décembre 2026) : revente commerciale interdite en compte particulier ; articles achetés en gros exclus aussi en compte Pro. Étal le rappelle, rien ne le contourne.
+- Protection contre les doublons eBay et Opla testée pour chaque structure de texte.
+- Vérifié en local : 581 tests, 0 échec, migrations depuis les schémas 21, 22 et 23 réels comprises. Non vérifié : Pixel, empreintes sur vraies photos de bijoux.
+
 ## 1.89.0
 
 Assistant de textes et retouche des lots, au-dessus de la 1.88.0. Branche `feat/1.89-variantes-photos`.

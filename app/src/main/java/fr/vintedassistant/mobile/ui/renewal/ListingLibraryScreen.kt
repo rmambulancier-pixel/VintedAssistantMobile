@@ -39,6 +39,8 @@ import fr.vintedassistant.mobile.domain.ListingRenewal
 import fr.vintedassistant.mobile.domain.ListingTemplate
 import fr.vintedassistant.mobile.domain.PhotoLot
 import fr.vintedassistant.mobile.domain.StockLedger
+import fr.vintedassistant.mobile.domain.TextProposals
+import fr.vintedassistant.mobile.domain.TextStructure
 import fr.vintedassistant.mobile.domain.WordingCheck
 import fr.vintedassistant.mobile.ui.Field
 import fr.vintedassistant.mobile.ui.SectionTitle
@@ -87,7 +89,12 @@ fun ListingLibraryScreen(refKey: String, aiEnabled: Boolean, modifier: Modifier,
             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
         onDeleteLot = { id -> scope.launch { library.deleteLot(id) } },
-        ai = if (aiEnabled) c.assistant::proposeTexts else null,
+        ai = if (!aiEnabled) null else { a, known ->
+            // Trois structures par demande, d'abord celles dont la forme manque à la rotation.
+            val missing = TextProposals.local(a, templates.filter { it.refKey == refKey }).mapNotNull { it.structure }
+            c.assistant.proposeTexts(a, known, (missing + TextStructure.entries).distinct().take(3))
+        },
+        reuse = { lot -> ReuseNotice(lot.photos, refKey, except = lot.articleId) },
         onOpenArticle = onOpenArticle,
         photoActions = { lotId ->
             PhotoActions(
@@ -117,6 +124,7 @@ fun ListingLibraryContent(
     ai: (suspend (Article, List<String>) -> AssistantResult<List<ListingDraft>>)?,
     onOpenArticle: (Long) -> Unit,
     photoActions: (Long) -> PhotoActions,
+    reuse: @Composable (PhotoLot) -> Unit = {},
 ) {
     var editing by remember { mutableStateOf<Editing?>(null) }
     var removing by remember { mutableStateOf<PhotoLot?>(null) }
@@ -171,6 +179,7 @@ fun ListingLibraryContent(
                 ElevatedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Lot ${l.position + 1} • " + (l.articleId?.let { "fiche n° $it" } ?: if (l.photos.isEmpty()) "vide, ignoré" else "libre"), style = MaterialTheme.typography.titleSmall)
+                        if (l.photos.isNotEmpty() && l.articleId == null) reuse(l)
                         if (l.photos.isNotEmpty()) PhotoStrip(l.photos, if (l.articleId == null) photoActions(l.id) else null)
                         Row {
                             if (l.articleId == null) TextButton(onClick = { onPick(l.id) }) { Text("Ajouter des photos") }

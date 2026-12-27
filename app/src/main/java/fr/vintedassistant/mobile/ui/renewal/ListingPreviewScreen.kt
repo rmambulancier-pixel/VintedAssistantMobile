@@ -103,6 +103,7 @@ fun ListingPreviewScreen(
         wordingChecked = wordingChecked,
         problem = problem,
         libraryAvailable = refKey != null,
+        reuse = { if (refKey != null) ReuseNotice(article.photos, refKey, except = articleId) },
         modifier = modifier,
         actions = PreviewActions(
             save = { title, description, price ->
@@ -152,6 +153,7 @@ fun ListingPreview(
     libraryAvailable: Boolean,
     modifier: Modifier,
     actions: PreviewActions,
+    reuse: @Composable () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var title by rememberSaveable(article.id) { mutableStateOf(article.title) }
@@ -180,6 +182,7 @@ fun ListingPreview(
             style = MaterialTheme.typography.titleSmall,
         )
         if (article.photos.isNotEmpty()) PhotoStrip(article.photos, actions.photos)
+        reuse()
         val free = lots.filter { it.articleId == null && it.photos.isNotEmpty() }
         if (free.isNotEmpty()) {
             Text("Remplacer par un lot libre (les photos actuelles de la fiche seront effacées) :", style = MaterialTheme.typography.bodySmall)

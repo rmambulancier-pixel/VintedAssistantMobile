@@ -12,6 +12,7 @@ import fr.vintedassistant.mobile.data.local.toDomain
 import fr.vintedassistant.mobile.domain.ListingRenewal
 import fr.vintedassistant.mobile.domain.ListingTemplate
 import fr.vintedassistant.mobile.domain.PhotoLot
+import fr.vintedassistant.mobile.domain.PhotoPrint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -112,6 +113,12 @@ class ListingLibrary(
         }
     }
 
+    /** Empreintes de photos, celle de l'original pour une photo retouchée. Une photo illisible est absente. */
+    suspend fun prints(names: Collection<String>): Map<String, PhotoPrint> {
+        val origins = (dao.originPrints() + photoDao.originPrints()).associate { it.fileName to it.originPrint }
+        return names.distinct().mapNotNull { n -> (origins[n]?.let(PhotoPrint::parse) ?: photoStore.print(n))?.let { n to it } }.toMap()
+    }
+
     /** Un lot déjà donné à une fiche ne change plus : ce sont les photos de la fiche qui sont partagées. */
     private suspend fun freeItems(lotId: Long): MutableList<PhotoLotItemEntity> {
         check(dao.lot(lotId)?.articleId == null) { "Ce lot est utilisé : modifie les photos dans l'aperçu de la fiche." }
@@ -135,8 +142,9 @@ class ListingLibrary(
     /** Photo retouchée à la place de l'ancienne, au même rang ; réencodée, donc sans EXIF. */
     suspend fun replacePhoto(lotId: Long, fileName: String, bytes: ByteArray) {
         val item = freeItems(lotId).firstOrNull { it.fileName == fileName } ?: return
+        val print = item.originPrint.ifEmpty { photoStore.print(fileName)?.hex.orEmpty() }
         val name = photoStore.importBytes(bytes)
-        if (dao.updateLotItem(item.copy(fileName = name)) == 1) photoStore.delete(fileName) else photoStore.delete(name)
+        if (dao.updateLotItem(item.copy(fileName = name, originPrint = print)) == 1) photoStore.delete(fileName) else photoStore.delete(name)
     }
 
     /** Supprime un lot et ses fichiers ; les photos déjà copiées sur une fiche restent. */
@@ -152,19 +160,21 @@ class ListingLibrary(
      */
     suspend fun assignLot(articleId: Long, lotId: Long) {
         if (dao.lot(lotId)?.articleId == articleId) return
-        val copies = mutableListOf<String>()
+        val copies = mutableListOf<Pair<String, String>>()
         val old = photoDao.forArticle(articleId).map { it.fileName }
         try {
-            dao.lotItems(lotId).forEach { copies += photoStore.duplicate(it.fileName) }
+            dao.lotItems(lotId).forEach { copies += photoStore.duplicate(it.fileName) to it.originPrint }
             check(copies.isNotEmpty()) { "Ce lot ne contient aucune photo." }
             db.withTransaction {
                 dao.releaseLots(articleId)
                 check(dao.takeLot(lotId, articleId) == 1) { "Ce lot sert déjà à un autre exemplaire." }
                 photoDao.deleteForArticle(articleId)
-                copies.forEachIndexed { i, name -> photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = i, createdAt = clock())) }
+                copies.forEachIndexed { i, (name, print) ->
+                    photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = i, createdAt = clock(), originPrint = print))
+                }
             }
         } catch (e: Exception) {
-            copies.forEach(photoStore::delete)
+            copies.forEach { photoStore.delete(it.first) }
             throw e
         }
         old.forEach(photoStore::delete)

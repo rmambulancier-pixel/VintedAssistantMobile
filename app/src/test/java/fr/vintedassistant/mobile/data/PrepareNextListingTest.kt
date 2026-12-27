@@ -257,4 +257,60 @@ class PrepareNextListingTest {
         articles.update(next, fr.vintedassistant.mobile.domain.BatchCsv.fieldsOf(a))
         assertEquals("acier", articles.getArticle(next)!!.material)
     }
+
+    /** Bague dessinée : [x] et [y] déplacent le bijou, [zoom] rapproche le cadrage, [light] éclaircit. */
+    private fun ringPhoto(name: String, x: Float = 0f, y: Float = 0f, zoom: Float = 1f, light: Int = 0): Uri {
+        val b = Bitmap.createBitmap(900, 1200, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(b)
+        canvas.scale(zoom, zoom, 450f, 600f)
+        fun grey(v: Int) = (v + light).coerceIn(0, 255).let { android.graphics.Color.rgb(it, it, it) }
+        canvas.drawColor(grey(215))
+        val paint = android.graphics.Paint().apply { color = grey(90); style = android.graphics.Paint.Style.STROKE; strokeWidth = 90f }
+        canvas.drawCircle(430f + x, 520f + y, 230f, paint)
+        canvas.drawRect(560f + x, 760f + y, 820f + x, 900f + y, paint.apply { style = android.graphics.Paint.Style.FILL })
+        return Uri.fromFile(File(context.cacheDir, name).apply { outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) } })
+    }
+
+    @Test fun `un lot deja vu recemment est reconnu, meme retouche, un nouvel angle non`() = runBlocking {
+        val id = stock(3)
+        val ref = refKey(id)
+        library.addLot(ref, listOf(ringPhoto("base.jpg")))
+        val next = sell(id)!!.articleId
+        articles.publishOn(next, "Vinted", 900, "https://www.vinted.fr/items/2")
+        library.addLot(ref, listOf(ringPhoto("again.jpg")))
+        library.addLot(ref, listOf(ringPhoto("near.jpg", zoom = 1.06f, light = 15)))
+        library.addLot(ref, listOf(ringPhoto("other.jpg", x = -170f, y = 260f, zoom = 1.5f)))
+        val lots = library.lotsOf(ref).filter { it.articleId == null }
+        val stock = StockLedger.build(purchases.orders.first(), articles.articles.first())
+        val listings = articles.platformListings.first()
+        suspend fun check(photos: List<String>, at: Long = now): fr.vintedassistant.mobile.domain.LotReuse.Finding? {
+            val uses = fr.vintedassistant.mobile.domain.LotReuse.recent(ref, null, articles.articles.first().filter { it.id == next }, stock, listings, at)
+            return fr.vintedassistant.mobile.domain.LotReuse.check(photos, uses, library.prints(photos + uses.flatMap { it.photos }))
+        }
+        assertTrue(check(lots[0].photos)!!.all)
+        val near = check(lots[1].photos)!!
+        assertEquals(1, near.same + near.close)
+        assertNull(check(lots[2].photos))
+        // Un mois plus tard, l'usage n'est plus récent.
+        assertNull(check(lots[0].photos, at = now + 31 * fr.vintedassistant.mobile.domain.DAY_MS))
+
+        // Tournée et recadrée, la photo garde l'empreinte de l'original ; la fiche qui reçoit le lot aussi.
+        val photo = lots[0].photos.single()
+        library.replacePhoto(lots[0].id, photo, PhotoEditing.render(store, photo, PhotoEdit(turns = 1, crop = CropRect(0.2f, 0.2f, 0.8f, 0.8f))))
+        val edited = library.lotsOf(ref).first { it.id == lots[0].id }
+        assertTrue(check(edited.photos)!!.all)
+        val draft = purchases.duplicateForSale(next, articles.getArticle(next)!!.purchaseItemId)
+        library.assignLot(draft, edited.id)
+        assertTrue(check(articles.getArticle(draft)!!.photos)!!.all)
+    }
+
+    @Test fun `une mise a jour confirmee est comptee sans changer la date de mise en ligne`() = runBlocking {
+        val id = stock(1)
+        articles.publishOn(id, "Vinted", 900, "")
+        val before = articles.getArticle(id)!!.lastPublishedAt
+        articles.markUpdated(id)
+        articles.applyPrice(id, 800)
+        assertEquals(before, articles.getArticle(id)!!.lastPublishedAt)
+        assertEquals(listOf("UPDATED", "PUBLISHED"), articles.listingActions.first().map { it.kind.name })
+    }
 }

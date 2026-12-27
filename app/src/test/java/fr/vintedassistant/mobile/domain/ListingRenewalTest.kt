@@ -95,4 +95,19 @@ class ListingRenewalTest {
         assertNull(NextPiece.plan(article(1, status = ArticleStatus.SOLD, model = 9), stock, emptyList(), soldOn = "Vinted"))
         assertNull(ListingRenewal.refKey(article(8), stock))
     }
+
+    /** Chaque structure proposée donne un titre et un texte nouveaux : le bijou doit rester une seule annonce. */
+    @Test fun `aucune structure de texte ne casse la protection contre les doublons`() {
+        val first = article(1, status = ArticleStatus.ONLINE).copy(material = "acier", color = "Doré", condition = "Neuf sans étiquette", category = "Bagues")
+        val proposals = TextProposals.local(first, emptyList())
+        assertEquals(TextStructure.entries.size, proposals.size)
+        proposals.forEach { p ->
+            val next = first.copy(id = 2, status = ArticleStatus.DRAFT, title = p.title, description = p.description)
+            val pieces = listOf(first, next)
+            val renewals = listOf(renewal(2, 5, 1))
+            assertEquals("SKU1", EbayBulk.plan(pieces, listOf(live(1, "eBay", "SKU1")), renewals = renewals).single().existingSku)
+            assertEquals(emptyList<OplaPlan.Model>(), OplaPlan.of(pieces, listOf(live(1, "Opla")), renewals).toPublish)
+            assertEquals(1, ListingHygiene.keys(pieces, StockLedger.build(emptyList(), pieces), renewals).values.toSet().size)
+        }
+    }
 }

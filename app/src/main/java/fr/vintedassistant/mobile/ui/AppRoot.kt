@@ -598,6 +598,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                     wordingChecked = ignored,
                     onWordingOk = ignoreIssue,
                     onUpdateSettings = vm::updateSettings,
+                    onUpdated = vm::markUpdated,
                     onRepublished = vm::markRepublished,
                     onPrepare = { id -> previewId = id; overlayIndex = Overlay.PREVIEW.ordinal },
                     onApplyPrice = vm::applyPrice,

@@ -83,6 +83,17 @@ class PhotoStore(private val context: Context) {
         name
     }
 
+    private val prints = java.util.concurrent.ConcurrentHashMap<String, fr.vintedassistant.mobile.domain.PhotoPrint>()
+
+    /** Empreinte visuelle d'un fichier, gardée en mémoire : un fichier photo ne change jamais. Null s'il est illisible. */
+    suspend fun print(name: String): fr.vintedassistant.mobile.domain.PhotoPrint? = prints[name] ?: withContext(Dispatchers.Default) {
+        val small = thumbnail(name, 256) ?: return@withContext null
+        val px = IntArray(small.width * small.height)
+        small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
+        val lum = IntArray(px.size) { i -> ((px[i] shr 16 and 0xFF) * 299 + (px[i] shr 8 and 0xFF) * 587 + (px[i] and 0xFF) * 114) / 1000 }
+        fr.vintedassistant.mobile.domain.PhotoPrint.of(lum, small.width, small.height)?.also { prints[name] = it }
+    }
+
     /** Miniature pour l'affichage. Null si le fichier est absent ou illisible. */
     suspend fun thumbnail(name: String, maxDimension: Int): Bitmap? = withContext(Dispatchers.IO) {
         val f = file(name)

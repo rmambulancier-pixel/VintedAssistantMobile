@@ -267,6 +267,17 @@ class ArticleRepository(
         return ids.size
     }
 
+    /** Mises en ligne, republications et mises à jour confirmées sur Vinted, la plus récente d'abord. */
+    val listingActions: Flow<List<fr.vintedassistant.mobile.domain.ListingEvent>> = eventDao.observeActions().map { l ->
+        l.map { fr.vintedassistant.mobile.domain.ListingEvent(it.articleId, fr.vintedassistant.mobile.domain.ListingEvent.Kind.valueOf(it.type), it.at) }
+    }
+
+    /** L'utilisateur a modifié son annonce Vinted sur place : la date de mise en ligne ne change pas. */
+    suspend fun markUpdated(id: Long) = db.withTransaction {
+        val current = articleDao.getById(id) ?: return@withTransaction
+        eventDao.insert(ListingEventEntity(articleId = id, type = ListingEventEntity.UPDATED, at = clock(), priceCents = current.priceCents))
+    }
+
     val republishedTimestamps: Flow<List<Long>> = eventDao.observeTimestamps(ListingEventEntity.REPUBLISHED)
 
     suspend fun importLegacyIfNeeded(): LegacyInventoryImporter.Outcome = importer.importIfNeeded()
@@ -456,7 +467,8 @@ class ArticleRepository(
         val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.file(fileName).readBytes() }
         val result = enhancer.enhanceFile(bytes)
         val name = store.importBytes(result.bytes)
-        photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = photoDao.minPosition(articleId) - 1, createdAt = clock()))
+        val print = photoDao.find(articleId, fileName)?.originPrint.orEmpty().ifEmpty { store.print(fileName)?.hex.orEmpty() }
+        photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = photoDao.minPosition(articleId) - 1, createdAt = clock(), originPrint = print))
         return result.cutOut
     }
 
@@ -467,9 +479,10 @@ class ArticleRepository(
     suspend fun replacePhoto(articleId: Long, fileName: String, bytes: ByteArray): String {
         val store = photoStore ?: throw IllegalStateException("Photos indisponibles")
         val name = store.importBytes(bytes)
+        val print = store.print(fileName)?.hex.orEmpty()
         db.withTransaction {
             val old = photoDao.find(articleId, fileName) ?: throw IllegalStateException("Photo introuvable")
-            photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = old.position, createdAt = clock()))
+            photoDao.insert(PhotoEntity(articleId = articleId, fileName = name, position = old.position, createdAt = clock(), originPrint = old.originPrint.ifEmpty { print }))
             photoDao.deleteById(old.id)
             articleDao.getById(articleId)?.let { articleDao.update(it.copy(updatedAt = clock())) }
         }

@@ -28,7 +28,9 @@ import fr.vintedassistant.mobile.domain.ListingDraft
 import fr.vintedassistant.mobile.domain.ListingRenewal
 import fr.vintedassistant.mobile.domain.ListingTemplate
 import fr.vintedassistant.mobile.domain.TextProposal
+import fr.vintedassistant.mobile.domain.AttributeCheck
 import fr.vintedassistant.mobile.domain.TextProposals
+import fr.vintedassistant.mobile.domain.TextStructure
 import fr.vintedassistant.mobile.domain.WordingCheck
 import fr.vintedassistant.mobile.ui.Field
 import kotlinx.coroutines.launch
@@ -37,8 +39,8 @@ import kotlinx.coroutines.launch
 private data class Shown(val id: Int, val proposal: TextProposal)
 
 private val ShownSaver = Saver<List<Shown>, ArrayList<String>>(
-    save = { l -> ArrayList(l.flatMap { listOf(it.id.toString(), it.proposal.title, it.proposal.description, it.proposal.byAi.toString()) }) },
-    restore = { l -> l.chunked(4) { (id, t, d, ai) -> Shown(id.toInt(), TextProposal(t, d, ai.toBoolean())) } },
+    save = { l -> ArrayList(l.flatMap { listOf(it.id.toString(), it.proposal.title, it.proposal.description, it.proposal.byAi.toString(), it.proposal.structure?.name.orEmpty()) }) },
+    restore = { l -> l.chunked(5) { (id, t, d, ai, s) -> Shown(id.toInt(), TextProposal(t, d, ai.toBoolean(), TextStructure.entries.firstOrNull { it.name == s })) } },
 )
 
 /**
@@ -106,7 +108,7 @@ fun TextProposalsSection(
     shown.forEach { s ->
         key(s.id) {
             ProposalCard(
-                s.proposal, article,
+                s.proposal, article, TextProposals.sameShape(s.proposal.description, templates),
                 onChange = { p -> shown = shown.map { if (it.id == s.id) it.copy(proposal = p) else it } },
                 onKeep = { onKeep(s.proposal.title, s.proposal.description); shown = shown.filter { it.id != s.id } },
                 onDrop = { shown = shown.filter { it.id != s.id } },
@@ -116,21 +118,32 @@ fun TextProposalsSection(
 }
 
 @Composable
-fun ProposalCard(proposal: TextProposal, article: Article, onChange: (TextProposal) -> Unit, onKeep: () -> Unit, onDrop: () -> Unit) {
+fun ProposalCard(proposal: TextProposal, article: Article, twin: ListingTemplate?, onChange: (TextProposal) -> Unit, onKeep: () -> Unit, onDrop: () -> Unit) {
     val text = proposal.title + "\n" + proposal.description
     val problem = ListingRenewal.problem(proposal.title, proposal.description)
-    val doubts = TextProposals.unsupported(text, article)
+    val checks = TextProposals.check(text, article)
     val hits = WordingCheck.hits(text)
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (proposal.byAi) "Proposition de l'IA, à relire" else "Proposition, à relire", style = MaterialTheme.typography.labelMedium)
-            Field("Titre", proposal.title, { onChange(proposal.copy(title = it)) }, singleLine = false)
+            Text((if (proposal.byAi) "Proposition de l'IA" else proposal.structure?.label ?: "Proposition") + ", à relire", style = MaterialTheme.typography.labelMedium)
+            Field(if (proposal.title.isBlank()) "Titre (vide : celui de la fiche)" else "Titre", proposal.title, { onChange(proposal.copy(title = it)) }, singleLine = false)
             Field("Description", proposal.description, { onChange(proposal.copy(description = it)) }, singleLine = false, minLines = 3)
             problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            if (doubts.isNotEmpty()) Text("Absent de la fiche, à vérifier : ${doubts.joinToString(", ")}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            checks.forEach { c ->
+                Text(
+                    c.label + when (c.status) {
+                        AttributeCheck.Status.OK -> " : conforme à la fiche"
+                        AttributeCheck.Status.MISSING -> " : absent du texte"
+                        AttributeCheck.Status.CONFLICT -> " : « ${c.detail} » ne correspond pas à la fiche"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (c.status == AttributeCheck.Status.CONFLICT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (twin != null) Text("Même structure que le texte ${twin.position + 1} de la rotation.", style = MaterialTheme.typography.bodySmall)
             if (hits.isNotEmpty()) Text(WordingCheck.line(hits), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onKeep, enabled = problem == null) { Text("Garder dans la rotation") }
+                Button(onClick = onKeep, enabled = problem == null && !TextProposals.blocks(checks)) { Text("Garder dans la rotation") }
                 TextButton(onClick = onDrop) { Text("Écarter") }
             }
         }

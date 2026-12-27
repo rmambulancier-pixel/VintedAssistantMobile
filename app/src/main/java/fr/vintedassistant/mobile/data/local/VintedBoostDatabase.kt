@@ -36,6 +36,7 @@ import androidx.room.RoomDatabase
  * - v21 (1.75.0) : suivi des fonds (demande de transfert, sources des dates, journal des décisions).
  * - v22 (1.88.0) : renouvellement des fiches (textes d'annonce, lots de photos, fiches préparées après une vente).
  * - v23 (1.89.0) : matière de chaque fiche.
+ * - v24 (1.90.0) : empreinte d'origine des photos des fiches et des lots.
  */
 @Database(
     entities = [
@@ -84,6 +85,8 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 21, to = 22),
         // 23 : matière (une colonne avec valeur par défaut).
         AutoMigration(from = 22, to = 23),
+        // 24 : empreinte d'origine des photos (deux colonnes avec valeur par défaut).
+        AutoMigration(from = 23, to = 24),
     ],
 )
 abstract class VintedBoostDatabase : RoomDatabase() {
@@ -104,7 +107,7 @@ abstract class VintedBoostDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "vinted_boost.db"
-        const val VERSION = 23
+        const val VERSION = 24
 
         fun create(context: Context, name: String? = FILE_NAME): VintedBoostDatabase {
             val builder = if (name == null) {

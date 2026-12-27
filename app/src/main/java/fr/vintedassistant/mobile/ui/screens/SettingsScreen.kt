@@ -175,7 +175,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            SettingsPage.DIAGNOSTIC -> DiagnosticPage()
+            SettingsPage.DIAGNOSTIC -> DiagnosticPage(settings, onUpdate)
             SettingsPage.APROPOS -> Text(
                 "Étal ${appVersion(context)}. Toutes les données restent sur ce téléphone. " +
                     "Vinted et Leboncoin : l'application ne se connecte pas à tes comptes ; elle prépare, tu publies. " +
@@ -470,8 +470,10 @@ private fun DataPage(onMessage: (String) -> Unit) {
 }
 
 @Composable
-private fun DiagnosticPage() {
+private fun DiagnosticPage(settings: AppSettings, onUpdate: ((AppSettings) -> AppSettings) -> Unit) {
     val context = LocalContext.current
+    CadenceSection(settings, onUpdate)
+    SectionTitle("Journaux")
     var journal by remember { mutableStateOf(false) }
     val log by context.container().incidents.entries.collectAsStateWithLifecycle()
     OutlinedButton(onClick = { journal = true }, modifier = Modifier.fillMaxWidth()) {
