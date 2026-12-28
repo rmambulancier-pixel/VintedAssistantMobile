@@ -36,7 +36,7 @@ object Negotiator {
                 floorUsedCents = floor,
                 explanation = "L'offre atteint ton prix plancher (${Money.formatEuros(floor)}) : tu peux l'accepter.",
                 messageToBuyer = "Bonjour ! C'est d'accord pour ${Money.formatEuros(offerCents.coerceAtMost(listedCents))}, " +
-                    "j'accepte ton offre. Je l'envoie rapidement. Merci !",
+                    "j'accepte votre offre. Je l'envoie rapidement. Merci !",
             )
         }
         val midpoint = (offerCents + listedCents) / 2
@@ -48,9 +48,9 @@ object Negotiator {
             floorUsedCents = floor,
             explanation = "L'offre est sous ton prix plancher (${Money.formatEuros(floor)}). " +
                 "Contre-proposition conseillée : ${Money.formatEuros(counter)}.",
-            messageToBuyer = "Bonjour ! Merci pour ton offre. Je ne peux pas descendre à " +
-                "${Money.formatEuros(offerCents)}, mais je peux te le laisser à ${Money.formatEuros(counter)}. " +
-                "Dis-moi si ça te va !",
+            messageToBuyer = "Bonjour ! Merci pour votre offre. Je ne peux pas descendre à " +
+                "${Money.formatEuros(offerCents)}, mais je peux vous le laisser à ${Money.formatEuros(counter)}. " +
+                "Dites-moi si cela vous convient !",
         )
     }
 }

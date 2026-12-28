@@ -40,7 +40,7 @@ class TextProposalsTest {
     @Test fun `type inconnu, pas de type invente`() {
         val list = TextProposals.local(Article(2, "Objet doré", 0, 0, ArticleStatus.DRAFT, 1, material = "laiton", size = "4 cm"), emptyList())
         assertTrue(list.isNotEmpty())
-        assertTrue(list.none { "Tu cherches" in it.description })
+        assertTrue(list.none { "Vous cherchez" in it.description })
     }
 
     @Test fun `chiffres et matieres absents de la fiche sont signales`() {
