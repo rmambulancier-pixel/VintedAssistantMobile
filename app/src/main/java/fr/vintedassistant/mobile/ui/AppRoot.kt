@@ -390,7 +390,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 onOpenSales = { tabIndex = Tab.SALES.ordinal; close() },
                 onOpenOffers = { overlayIndex = Overlay.OFFERS.ordinal },
             )
-            Overlay.OFFERS -> fr.vintedassistant.mobile.ui.offers.FavoriteOffersScreen(modifier, onOpenArticle = ::openEditor, onMessage = vm::show)
+            Overlay.OFFERS -> fr.vintedassistant.mobile.ui.offers.FavoriteOffersScreen(modifier, onOpenArticle = ::openEditor, onMessage = vm::show, onOpenVinted = { vintedArticle = null; overlayIndex = Overlay.VINTED.ordinal })
             Overlay.PURCHASES -> PurchasesScreen(
                 articles = articles,
                 modifier = modifier,
@@ -522,6 +522,7 @@ fun AppRoot(initialTab: Tab = Tab.HOME, tabRequest: Int = 0, sharedLink: String?
                 onClose = { vintedQueue = ArrayList(); close() },
                 queue = vintedQueue,
                 origins = remember(stock) { fr.vintedassistant.mobile.ui.pieceOrigins(stock) },
+                onFavoritesRead = { vm.show(it); overlayIndex = Overlay.OFFERS.ordinal },
             )
             Overlay.NONE -> when (tab) {
                 Tab.HOME -> DashboardScreen(

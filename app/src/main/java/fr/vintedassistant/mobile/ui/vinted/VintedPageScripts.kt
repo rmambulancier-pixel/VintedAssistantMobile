@@ -43,6 +43,9 @@ object VintedPageScripts {
         "vbCloseAll().then(ok=>{window.__vbClosed=ok?'1':'0';});return 'started';})();"
     val closedResult: String = "(function(){return String(window.__vbClosed||'');})();"
 
+    /** Texte affiché de la page, pour y lire les favoris. Rien n'est touché ni envoyé. */
+    val pageText: String = "(function(){return String(document.body?document.body.innerText:'').slice(0,100000);})();"
+
     private const val HELPERS = """
         function vbVisible(e){const r=e.getBoundingClientRect();return r.width>0&&r.height>0;}
         function vbLabel(e){let t='';try{if(e.id){const l=document.querySelector('label[for="'+CSS.escape(e.id)+'"]');if(l)t+=l.innerText;}}catch(x){}

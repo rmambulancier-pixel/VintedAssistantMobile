@@ -38,7 +38,7 @@ class FavoriteOffersTest {
     private val prefs = context.getSharedPreferences("offers", Context.MODE_PRIVATE)
     private val articles = ArticleRepository(db, LegacyInventoryImporter(prefs, db.articleDao()), PhotoStore(context), null, clock)
     private val settings = SettingsStore(prefs).apply { update { it.copy(netFloorBp = 4_000, netTargetBp = 5_000) } }
-    private val queue = FavoriteOffers(db, articles, SupplyRepository(db, clock), settings, Pacer(context, db.schedulerStateDao()), clock)
+    private val queue = FavoriteOffers(db, articles, SupplyRepository(db, clock), settings, Pacer(context, db.schedulerStateDao()), VintedTitles(context), clock)
     private var n = 0
 
     @After fun close() = db.close()
@@ -133,5 +133,29 @@ class FavoriteOffersTest {
         val left = all().filter { it.status == Status.PENDING }
         assertEquals(2, left.size)
         assertTrue("$left", left.all { it.plannedAt!! > now } && left.map { it.plannedAt }.distinct().size == 2)
+    }
+    @Test fun `favoris lus dans la page, titre inconnu rattache une fois puis retenu`() = runBlocking {
+        article("Bague serpent dorée")
+        val bracelet = article("Jonc martelé argenté fin")
+        val page = "alice_test a ajouté ton article Bague serpent dorée à ses favoris.\nIl y a 2 heures\n" +
+            "bruno_test a ajouté ton article Jonc argent à ses favoris.\nIl y a 3 heures\n" +
+            "carla_test a ajouté ton article Bague serpent dorée à ses favoris.\nIl y a 2 semaines"
+        assertEquals(FavoriteOffers.PageRead(3, 1, 1), queue.ingestPage(page))
+        assertEquals(1, queue.linkTitle("Jonc argent", bracelet))
+        assertEquals(FavoriteOffers.PageRead(3, 0, 0), queue.ingestPage(page))
+        assertEquals(2, all().size)
+        assertTrue(queue.journal.first().none { it.details.contains("_test") })
+    }
+
+    @Test fun `offre fermee d'office, le meme favori peut revenir`() = runBlocking {
+        val id = article("Bracelet perle rose")
+        val page = "alice_test a ajouté ton article Bracelet perle rose à ses favoris. Il y a 1 heure"
+        queue.ingestPage(page)
+        db.articleDao().update(db.articleDao().getById(id)!!.copy(status = ArticleStatus.SOLD.label))
+        queue.refresh()
+        db.articleDao().update(db.articleDao().getById(id)!!.copy(status = ArticleStatus.ONLINE.label))
+        assertEquals(1, queue.ingestPage(page).added)
+        queue.skip(all().first { it.status == Status.PENDING }.id)
+        assertEquals("écartée à la main : reste écartée", 0, queue.ingestPage(page).added)
     }
 }

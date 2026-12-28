@@ -107,6 +107,7 @@ fun VintedWebScreen(
     onClose: () -> Unit,
     queue: List<Long> = emptyList(),
     origins: Map<Long, fr.vintedassistant.mobile.ui.PieceOrigin> = emptyMap(),
+    onFavoritesRead: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val session = remember { WebSession() }
@@ -782,6 +783,20 @@ fun VintedWebScreen(
                 }
             } }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = {
+                    val web = session.webView ?: return@OutlinedButton
+                    scope.launch {
+                        val text = web.evalJs(VintedPageScripts.pageText).orEmpty()
+                        val offers = context.container().favoriteOffers
+                        val r = offers.ingestPage(text)
+                        if (r.read == 0) status = "Aucun favori lu sur cette page. Ouvre tes notifications Vinted, fais défiler la liste, puis réessaie."
+                        else {
+                            fr.vintedassistant.mobile.reminders.OfferReminder.schedule(context)
+                            onFavoritesRead("${r.read} favori(s) lu(s), ${r.added} offre(s) préparée(s)" +
+                                (if (r.unknownTitles > 0) ", ${r.unknownTitles} titre(s) à rattacher" else "") + ".")
+                        }
+                    }
+                }) { Text("Lire mes favoris") }
                 Button(
                     enabled = importJob == null,
                     onClick = {

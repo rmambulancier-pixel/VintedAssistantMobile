@@ -209,7 +209,7 @@ class AppContainer(context: Context) {
     val pacer = fr.vintedassistant.mobile.scheduler.Pacer(context, database.schedulerStateDao())
 
     /** Offres sur favoris : marge vérifiée, file cadencée, envoi à la main. */
-    val favoriteOffers = fr.vintedassistant.mobile.data.FavoriteOffers(database, articleRepository, supplies, settingsStore, pacer)
+    val favoriteOffers = fr.vintedassistant.mobile.data.FavoriteOffers(database, articleRepository, supplies, settingsStore, pacer, fr.vintedassistant.mobile.data.VintedTitles(context))
 
     val dataExport = fr.vintedassistant.mobile.data.DataExport(context, database, articleRepository, purchaseRepository, incidents, supplies)
 

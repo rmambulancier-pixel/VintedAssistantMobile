@@ -15,10 +15,13 @@ import fr.vintedassistant.mobile.domain.HumanScheduler.Action
 import fr.vintedassistant.mobile.domain.OfferTerms
 import fr.vintedassistant.mobile.domain.SalePlatform
 import fr.vintedassistant.mobile.domain.Supplies
+import fr.vintedassistant.mobile.domain.VintedActivity
 import fr.vintedassistant.mobile.domain.VintedEventKind
 import fr.vintedassistant.mobile.domain.VintedNotice
 import fr.vintedassistant.mobile.scheduler.Pacer
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -36,10 +39,19 @@ class FavoriteOffers(
     private val supplies: SupplyRepository,
     private val settings: SettingsStore,
     private val pacer: Pacer,
+    private val titles: VintedTitles,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val dao = db.favoriteOfferDao()
     private val lock = Mutex()
+
+    private val unknownTitles = MutableStateFlow<Map<String, List<VintedActivity.Favorite>>>(emptyMap())
+
+    /** Favoris lus dans Vinted dont le titre ne correspond à aucune fiche en ligne : titre → favoris en attente. */
+    val unknown: StateFlow<Map<String, List<VintedActivity.Favorite>>> = unknownTitles
+
+    /** Bilan d'une lecture de la page : favoris lus, offres préparées, titres à rattacher. */
+    data class PageRead(val read: Int, val added: Int, val unknownTitles: Int)
 
     val offers: Flow<List<FavoriteOffer>> = dao.observeAll().map { l -> l.map { it.toDomain() } }
 
@@ -79,26 +91,62 @@ class FavoriteOffers(
         added
     }
 
+    /** Favoris lus dans le texte de la page de notifications Vinted ouverte par l'utilisateur. */
+    suspend fun ingestPage(pageText: String): PageRead = lock.withLock {
+        val now = clock()
+        val all = articles.articles.first()
+        val found = VintedActivity.parse(pageText, now)
+        val recent = found.filter { it.at >= now - RECENT_DAYS * DAY_MS }.sortedBy { it.at }
+        val missing = linkedMapOf<String, MutableList<VintedActivity.Favorite>>()
+        var added = 0
+        recent.forEach { f ->
+            val linked = titles.articleId(VintedActivity.titleKey(f.title))?.let { id -> all.firstOrNull { it.id == id && it.status == ArticleStatus.ONLINE } }
+            val article = linked ?: Favorites.onlineArticle(f.title, null, all)
+            if (article == null) missing.getOrPut(f.title) { mutableListOf() }.add(f)
+            else if (add(f.buyer, SalePlatform.VINTED.label, f.at, article.id)) added++
+        }
+        unknownTitles.value = missing
+        log("READ_PAGE", "${found.size} favoris lus, ${recent.size} récents, $added offres, ${missing.size} titres à rattacher")
+        refreshLocked()
+        PageRead(found.size, added, missing.size)
+    }
+
+    /** L'utilisateur dit quelle fiche porte ce titre sur Vinted : mémorisé, et les favoris en attente sont préparés. */
+    suspend fun linkTitle(title: String, articleId: Long): Int = lock.withLock {
+        titles.link(VintedActivity.titleKey(title), articleId)
+        val added = unknownTitles.value[title].orEmpty().count { add(it.buyer, SalePlatform.VINTED.label, it.at, articleId) }
+        unknownTitles.value = unknownTitles.value - title
+        added
+    }
+
     /** Favori dont l'utilisateur a choisi l'article lui-même. Faux : doublon, ou article qui n'est plus en ligne. */
     suspend fun enqueue(notice: VintedNotice, articleId: Long): Boolean = lock.withLock { add(notice, articleId) }
 
     private suspend fun add(notice: VintedNotice, articleId: Long): Boolean {
         if (SalePlatform.of(notice.platform) == SalePlatform.EBAY) return discard(notice, "favori eBay, géré par son API")
-        val article = articles.getArticle(articleId)?.takeIf { it.status == ArticleStatus.ONLINE } ?: return discard(notice, "fiche $articleId pas en ligne")
-        val buyer = Favorites.buyer(notice.title, notice.text)
-        if (Favorites.isDuplicate(dao.getAll().map { it.toDomain() }, buyer, articleId, notice.postedAt)) {
-            articles.markNoticeHandled(notice.id)
-            log("DUPLICATE", "fiche $articleId, favori déjà traité depuis moins de ${Favorites.DEDUP_DAYS} jours")
+        if (articles.getArticle(articleId)?.status != ArticleStatus.ONLINE) return discard(notice, "fiche $articleId pas en ligne")
+        val added = add(Favorites.buyer(notice.title, notice.text), notice.platform, notice.postedAt, articleId)
+        articles.markNoticeHandled(notice.id)
+        return added
+    }
+
+    /** Ouvre l'offre d'un favori, d'où qu'il vienne. Faux : doublon, ou fiche pas en ligne. */
+    private suspend fun add(buyer: String, platform: String, favoritedAt: Long, articleId: Long): Boolean {
+        val article = articles.getArticle(articleId)?.takeIf { it.status == ArticleStatus.ONLINE } ?: return false
+        // Une offre fermée d'office (article sorti de vente) ne compte pas : la personne n'a rien reçu.
+        val known = dao.getAll().map { it.toDomain() }.filterNot { it.status == Status.SKIPPED && it.reason == OFFLINE }
+        if (Favorites.isDuplicate(known, buyer, articleId, favoritedAt)) {
+            val details = "fiche $articleId, favori du $favoritedAt déjà traité depuis moins de ${Favorites.DEDUP_DAYS} jours"
+            if (db.diagnosticLogDao().count("DUPLICATE", details) == 0) log("DUPLICATE", details)
             return false
         }
         val draft = evaluate(
             FavoriteOfferEntity(
-                articleId = articleId, buyer = buyer, platform = notice.platform, favoritedAt = notice.postedAt, status = Status.PENDING.name,
+                articleId = articleId, buyer = buyer, platform = platform, favoritedAt = favoritedAt, status = Status.PENDING.name,
                 listedCents = 0, amountCents = 0, floorCents = null, capped = false, reason = "",
             ), article, terms.first(),
         )
         val id = dao.insert(place(draft))
-        articles.markNoticeHandled(notice.id)
         log(if (draft.status == Status.PENDING.name) "QUEUED" else "BLOCKED_MARGIN", describe(id, draft))
         return true
     }
@@ -131,7 +179,7 @@ class FavoriteOffers(
         val terms = terms.first()
         dao.getAll().filter { it.status == Status.PENDING.name || it.status == Status.BLOCKED_MARGIN.name }.sortedBy { it.plannedAt ?: it.favoritedAt }.forEach { old ->
             val a = articles.getArticle(old.articleId)
-            val next = if (a?.status != ArticleStatus.ONLINE) old.copy(status = Status.SKIPPED.name, reason = "article plus en ligne", plannedAt = null)
+            val next = if (a?.status != ArticleStatus.ONLINE) old.copy(status = Status.SKIPPED.name, reason = OFFLINE, plannedAt = null)
             else place(evaluate(old, a, terms))
             if (next != old) {
                 dao.update(next)
@@ -193,5 +241,6 @@ class FavoriteOffers(
         const val MODULE = "OFFER"
         const val RECENT_DAYS = 7
         const val KEEP_DAYS = 60
+        const val OFFLINE = "article plus en ligne"
     }
 }

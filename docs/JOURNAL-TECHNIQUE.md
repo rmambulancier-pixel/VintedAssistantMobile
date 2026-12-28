@@ -1788,6 +1788,12 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.92.0
+- Retour du Pixel : des favoris visibles dans Vinted n'arrivent pas dans Activité (cause non établie) et une annonce en ligne porte un titre différent de sa fiche.
+- `domain/VintedActivity` lit « X a ajouté ton article Y à ses favoris. Il y a N heures » dans le texte de la page, sans sélecteur DOM. Forme relevée dans l'application Vinted, pas sur vinted.fr.
+- `data/VintedTitles` : titre Vinted vers fiche, dans des préférences locales.
+- Les conditions de Vinted interdisent les outils automatisés et la collecte : lecture à la demande seulement, aucun envoi.
+
 ## 1.91.3
 
 Ligne pour Centre, à sa demande (Centre 0.7.0). Même branche et même PR que la 1.91.0.

@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.vintedassistant.mobile.domain.Article
+import fr.vintedassistant.mobile.domain.ArticleStatus
 import fr.vintedassistant.mobile.domain.FavoriteOffer
 import fr.vintedassistant.mobile.domain.FavoriteOffer.Status
 import fr.vintedassistant.mobile.domain.HumanScheduler
@@ -38,6 +39,7 @@ import fr.vintedassistant.mobile.domain.ReplyTemplates
 import fr.vintedassistant.mobile.domain.SalePlatform
 import fr.vintedassistant.mobile.notifications.NoticeLinks
 import fr.vintedassistant.mobile.reminders.OfferReminder
+import fr.vintedassistant.mobile.ui.ArticlePickerDialog
 import fr.vintedassistant.mobile.ui.Field
 import fr.vintedassistant.mobile.ui.PhotoThumb
 import fr.vintedassistant.mobile.ui.SectionTitle
@@ -55,7 +57,7 @@ private fun moment(at: Long) = SimpleDateFormat("EEE d MMM 'à' HH:mm", Locale.F
 
 /** File des offres sur favoris : montant borné par la marge, copie et ouverture en un geste, envoi confirmé à la main. */
 @Composable
-fun FavoriteOffersScreen(modifier: Modifier, onOpenArticle: (Long) -> Unit, onMessage: (String) -> Unit) {
+fun FavoriteOffersScreen(modifier: Modifier, onOpenArticle: (Long) -> Unit, onMessage: (String) -> Unit, onOpenVinted: () -> Unit = {}) {
     val context = LocalContext.current
     val c = context.container()
     val queue = c.favoriteOffers
@@ -63,6 +65,8 @@ fun FavoriteOffersScreen(modifier: Modifier, onOpenArticle: (Long) -> Unit, onMe
     val offers by queue.offers.collectAsStateWithLifecycle(emptyList())
     val articles by c.articleRepository.articles.collectAsStateWithLifecycle(emptyList())
     val journal by queue.journal.collectAsStateWithLifecycle(emptyList())
+    val unknown by queue.unknown.collectAsStateWithLifecycle()
+    var linking by rememberSaveable { mutableStateOf<String?>(null) }
     var showJournal by rememberSaveable { mutableStateOf(false) }
     val terms by queue.terms.collectAsStateWithLifecycle(null)
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -78,10 +82,31 @@ fun FavoriteOffersScreen(modifier: Modifier, onOpenArticle: (Long) -> Unit, onMe
     val open = offers.filter { it.status == Status.PENDING }.sortedBy { it.plannedAt }
     val blocked = offers.filter { it.status == Status.BLOCKED_MARGIN }
     val done = offers.filter { it.status == Status.SENT_MANUAL || it.status == Status.SKIPPED }.take(20)
+    linking?.let { title ->
+        ArticlePickerDialog(articles.filter { it.status == ArticleStatus.ONLINE }, emptyMap(), onDismiss = { linking = null }) { a ->
+            linking = null
+            scope.launch {
+                val added = queue.linkTitle(title, a.id)
+                OfferReminder.schedule(context)
+                onMessage("Titre mémorisé, $added offre(s) préparée(s).")
+            }
+        }
+    }
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { terms?.let { TermsText(it) } }
+        item { OutlinedButton(onClick = onOpenVinted, modifier = Modifier.fillMaxWidth()) { Text("Ouvrir Vinted pour lire mes favoris") } }
+        if (unknown.isNotEmpty()) item { SectionTitle("Titres à rattacher (${unknown.size})") }
+        items(unknown.entries.toList(), key = { "titre-${it.key}" }) { (title, favorites) ->
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall)
+                    Text("${favorites.size} favori(s). Quelle fiche est cette annonce ?", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { linking = title }) { Text("Choisir la fiche") }
+                }
+            }
+        }
         item { SectionTitle("À envoyer (${open.size})") }
-        if (open.isEmpty()) item { Text("Aucune offre en attente. Un favori annoncé par une notification arrive ici tout seul.", style = MaterialTheme.typography.bodyMedium) }
+        if (open.isEmpty()) item { Text("Aucune offre en attente. Un favori annoncé par une notification arrive ici tout seul ; les autres se lisent dans Vinted avec « Lire mes favoris ».", style = MaterialTheme.typography.bodyMedium) }
         wait?.let { w -> if (open.isNotEmpty()) item { Text("Pause : ${w.reason.label}, reprise ${moment(w.untilMs)}.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         items(open, key = { it.id }) { o ->
             OfferCard(
@@ -182,7 +207,7 @@ fun OfferCard(
             )
             if (o.platform == "Vinted") Text(
                 if (conversation) "Dans la conversation Vinted, touche « Faire une offre » et saisis ${Money.formatEuros(o.amountCents)}."
-                else "Conversation introuvable (Étal a redémarré) : l'annonce s'ouvre. Touche plutôt la notification du favori dans Vinted, puis « Faire une offre » à ${Money.formatEuros(o.amountCents)}.",
+                else "Conversation non liée : l'annonce s'ouvre. Pour écrire à ce membre, touche son favori dans les notifications Vinted, puis « Faire une offre » à ${Money.formatEuros(o.amountCents)}.",
                 style = MaterialTheme.typography.bodySmall,
             )
             if (copied) Button(onClick = onSent, modifier = Modifier.fillMaxWidth()) { Text("C'est envoyé") }
