@@ -142,7 +142,7 @@ class FavoriteOffersTest {
             "carla_test a ajouté ton article Bague serpent dorée à ses favoris.\nIl y a 2 semaines"
         assertEquals(FavoriteOffers.PageRead(3, 1, 1), queue.ingestPage(page))
         assertEquals(1, queue.linkTitle("Jonc argent", bracelet))
-        assertEquals(FavoriteOffers.PageRead(3, 0, 0), queue.ingestPage(page))
+        assertEquals(FavoriteOffers.PageRead(3, 0, 0, 2), queue.ingestPage(page))
         assertEquals(2, all().size)
         assertTrue(queue.journal.first().none { it.details.contains("_test") })
     }
@@ -157,5 +157,14 @@ class FavoriteOffersTest {
         assertEquals(1, queue.ingestPage(page).added)
         queue.skip(all().first { it.status == Status.PENDING }.id)
         assertEquals("écartée à la main : reste écartée", 0, queue.ingestPage(page).added)
+    }
+    @Test fun `le favori le plus recent passe en premier, meme lu apres les autres`() = runBlocking {
+        article("Bague serpent dorée"); article("Collier trèfle vert")
+        queue.ingestPage("alice_test a ajouté ton article Bague serpent dorée à ses favoris. Il y a 3 jours")
+        val slot = all().single().plannedAt
+        queue.ingestPage("bruno_test a ajouté ton article Collier trèfle vert à ses favoris. Il y a 1 heure")
+        val byTurn = all().sortedBy { it.plannedAt }
+        assertEquals(listOf("bruno_test", "alice_test"), byTurn.map { it.buyer })
+        assertEquals("le premier créneau reste le même", slot, byTurn.first().plannedAt)
     }
 }

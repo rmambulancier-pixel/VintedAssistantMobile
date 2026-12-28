@@ -51,7 +51,7 @@ class FavoriteOffers(
     val unknown: StateFlow<Map<String, List<VintedActivity.Favorite>>> = unknownTitles
 
     /** Bilan d'une lecture de la page : favoris lus, offres préparées, titres à rattacher. */
-    data class PageRead(val read: Int, val added: Int, val unknownTitles: Int)
+    data class PageRead(val read: Int, val added: Int, val unknownTitles: Int, val already: Int = 0)
 
     val offers: Flow<List<FavoriteOffer>> = dao.observeAll().map { l -> l.map { it.toDomain() } }
 
@@ -99,16 +99,17 @@ class FavoriteOffers(
         val recent = found.filter { it.at >= now - RECENT_DAYS * DAY_MS }.sortedBy { it.at }
         val missing = linkedMapOf<String, MutableList<VintedActivity.Favorite>>()
         var added = 0
+        var already = 0
         recent.forEach { f ->
             val linked = titles.articleId(VintedActivity.titleKey(f.title))?.let { id -> all.firstOrNull { it.id == id && it.status == ArticleStatus.ONLINE } }
             val article = linked ?: Favorites.onlineArticle(f.title, null, all)
             if (article == null) missing.getOrPut(f.title) { mutableListOf() }.add(f)
-            else if (add(f.buyer, SalePlatform.VINTED.label, f.at, article.id)) added++
+            else if (add(f.buyer, SalePlatform.VINTED.label, f.at, article.id)) added++ else already++
         }
         unknownTitles.value = missing
-        log("READ_PAGE", "${found.size} favoris lus, ${recent.size} récents, $added offres, ${missing.size} titres à rattacher")
+        log("READ_PAGE", "${found.size} favoris lus, ${recent.size} récents, $added offres, $already déjà connus, ${missing.size} titres à rattacher")
         refreshLocked()
-        PageRead(found.size, added, missing.size)
+        PageRead(found.size, added, missing.size, already)
     }
 
     /** L'utilisateur dit quelle fiche porte ce titre sur Vinted : mémorisé, et les favoris en attente sont préparés. */
@@ -116,11 +117,12 @@ class FavoriteOffers(
         titles.link(VintedActivity.titleKey(title), articleId)
         val added = unknownTitles.value[title].orEmpty().count { add(it.buyer, SalePlatform.VINTED.label, it.at, articleId) }
         unknownTitles.value = unknownTitles.value - title
+        newestFirst()
         added
     }
 
     /** Favori dont l'utilisateur a choisi l'article lui-même. Faux : doublon, ou article qui n'est plus en ligne. */
-    suspend fun enqueue(notice: VintedNotice, articleId: Long): Boolean = lock.withLock { add(notice, articleId) }
+    suspend fun enqueue(notice: VintedNotice, articleId: Long): Boolean = lock.withLock { add(notice, articleId).also { newestFirst() } }
 
     private suspend fun add(notice: VintedNotice, articleId: Long): Boolean {
         if (SalePlatform.of(notice.platform) == SalePlatform.EBAY) return discard(notice, "favori eBay, géré par son API")
@@ -186,6 +188,14 @@ class FavoriteOffers(
                 if (next.status != old.status || next.amountCents != old.amountCents) log("REVISED", next.status + ", " + describe(old.id, next))
             }
         }
+        newestFirst()
+    }
+
+    /** Les favoris les plus récents prennent les premiers créneaux ; les créneaux eux-mêmes ne bougent pas. */
+    private suspend fun newestFirst() {
+        val queued = dao.getAll().filter { it.status == Status.PENDING.name && it.plannedAt != null && it.plannedAt != Long.MAX_VALUE }
+        val slots = queued.mapNotNull { it.plannedAt }.sorted()
+        queued.sortedByDescending { it.favoritedAt }.forEachIndexed { i, o -> if (o.plannedAt != slots[i]) dao.update(o.copy(plannedAt = slots[i])) }
     }
 
     /** Montant choisi à la main ; sous le plancher, il y est ramené. */

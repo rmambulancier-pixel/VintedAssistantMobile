@@ -792,7 +792,7 @@ fun VintedWebScreen(
                         if (r.read == 0) status = "Aucun favori lu sur cette page. Ouvre tes notifications Vinted, fais défiler la liste, puis réessaie."
                         else {
                             fr.vintedassistant.mobile.reminders.OfferReminder.schedule(context)
-                            onFavoritesRead("${r.read} favori(s) lu(s), ${r.added} offre(s) préparée(s)" +
+                            onFavoritesRead("${r.read} favori(s) lu(s), ${r.added} nouvelle(s) offre(s), ${r.already} déjà dans Offres sur favoris" +
                                 (if (r.unknownTitles > 0) ", ${r.unknownTitles} titre(s) à rattacher" else "") + ".")
                         }
                     }
