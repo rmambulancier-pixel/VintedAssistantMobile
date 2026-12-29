@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import fr.vintedassistant.mobile.data.PurchaseRepository
 import fr.vintedassistant.mobile.data.importer.SupplierOrderParser
+import fr.vintedassistant.mobile.domain.JewelryPurchase
 import fr.vintedassistant.mobile.domain.Money
 import fr.vintedassistant.mobile.ui.container
 import fr.vintedassistant.mobile.ui.copyToClipboard
@@ -223,6 +224,16 @@ object SupplierPageScripts {
         })();
     """.trimIndent()
 
+    private const val VIEW_ORDER = """Array.from(document.querySelectorAll('button,a,[role="button"]')).filter(b=>/^(view order|voir (la|ma) commande)$/i.test((b.innerText||'').trim()))"""
+
+    /** Nombre de boutons « View Order » affichés ; fait défiler pour charger la suite de la liste. */
+    val orderButtons: String = "(function(){const n=$VIEW_ORDER.length;window.scrollTo(0,document.body.scrollHeight);return String(n);})();"
+
+    /** Ouvre la commande n° [index] de la liste : une simple navigation, rien n'est commandé. */
+    fun openOrder(index: Int): String = "(function(){const b=$VIEW_ORDER[$index];if(!b)return '';b.click();return '1';})();"
+
+    val orderShown: String = "(function(){return document.querySelector('.product-item,.order-data')?'1':'';})();"
+
     /** Liste des commandes : liens vers le détail de chaque commande. */
     val orderLinks: String = """
         (function(){
@@ -256,7 +267,10 @@ private suspend fun open(session: Session, url: String): Boolean {
     return ok
 }
 
-private suspend fun importCurrent(session: Session, repo: PurchaseRepository): PurchaseRepository.SaveResult? {
+/** Commande lue : [result] est null quand elle ne contient aucun bijou. */
+private data class Imported(val result: PurchaseRepository.SaveResult?, val excluded: List<String>)
+
+private suspend fun importCurrent(session: Session, repo: PurchaseRepository): Imported? {
     val web = session.web ?: return null
     // Défilement progressif : la page ne charge les photos des produits qu'à l'écran.
     repeat(12) { i ->
@@ -267,8 +281,36 @@ private suspend fun importCurrent(session: Session, repo: PurchaseRepository): P
     delay(400)
     val json = web.js(SupplierPageScripts.order) ?: return null
     val order = runCatching { SupplierOrderParser.parse(json) }.getOrNull() ?: return null
-    return repo.saveOrder(SUPPLIER_NIHAO, order)
+    val filtered = JewelryPurchase.filter(order)
+    return Imported(filtered.order?.let { repo.saveOrder(SUPPLIER_NIHAO, it) }, filtered.excluded)
 }
+
+/** Attend que [script] réponde autre chose que vide ou « 0 ». */
+private suspend fun await(session: Session, script: String): String? {
+    repeat(40) {
+        val r = session.web?.js(script)
+        if (!r.isNullOrBlank() && r != "0") return r
+        delay(500)
+    }
+    return null
+}
+
+/** Nombre de commandes de la liste, après chargement complet par défilement. */
+private suspend fun countOrders(session: Session, atLeast: Int = 0): Int {
+    var n = await(session, SupplierPageScripts.orderButtons)?.toIntOrNull() ?: return 0
+    repeat(20) {
+        if (atLeast > 0 && n >= atLeast) return n
+        delay(900)
+        val more = session.web?.js(SupplierPageScripts.orderButtons)?.toIntOrNull() ?: n
+        if (more <= n && atLeast == 0) return n
+        n = maxOf(n, more)
+    }
+    return n
+}
+
+private fun excludedText(names: List<String>): String =
+    if (names.isEmpty()) "" else " ${names.size} achat(s) non bijou écarté(s) : " + names.take(4).joinToString(" ; ") { it.take(40) } +
+        (if (names.size > 4) "…" else "") + "."
 
 /** Bijou repéré chez le fournisseur avec une estimation au-dessus du seuil choisi. */
 private data class Nugget(val name: String, val href: String, val priceCents: Long, val estimate: Pepites.Estimate, val image: String = "")
@@ -409,35 +451,51 @@ fun SupplierWebScreen(modifier: Modifier, onClose: () -> Unit, initialUrl: Strin
                 Button(enabled = job == null, onClick = {
                     runTask {
                         progress = "Lecture de la commande…"
-                        val r = importCurrent(session, repo)
+                        val imported = importCurrent(session, repo)
                             ?: return@runTask "Aucune commande reconnue sur cette page. Ouvre le détail d'une commande, ou lance le diagnostic et transmets-le."
+                        val r = imported.result
+                            ?: return@runTask "Aucun bijou dans cette commande : rien n'est importé." + excludedText(imported.excluded)
                         (if (r.created) "Commande importée : ${r.pieces} pièce(s). Retrouve-la dans Achats."
                         else "Commande mise à jour : ${r.pieces} pièce(s), rattachements conservés.") +
-                            (r.expectedPieces?.takeIf { it != r.pieces }?.let { " Attention : le site en annonce $it. Fais défiler toute la commande puis réimporte-la." } ?: "")
+                            (r.expectedPieces?.takeIf { it != r.pieces }?.let { " Attention : le site en annonce $it. Fais défiler toute la commande puis réimporte-la." } ?: "") +
+                            excludedText(imported.excluded)
                     }
                 }) { Text("Importer cette commande") }
                 OutlinedButton(enabled = job == null, onClick = {
                     runTask {
                         val listUrl = url
                         progress = "Recherche des commandes…"
-                        val raw = session.web?.js(SupplierPageScripts.orderLinks)
-                        delay(1_500)
-                        val links = runCatching {
-                            val arr: JSONArray = JSONObject(raw ?: "{}").optJSONArray("links") ?: JSONArray()
-                            (0 until arr.length()).map { arr.getString(it) }
-                        }.getOrDefault(emptyList())
-                        if (links.isEmpty()) return@runTask "Aucun lien de commande trouvé. Ouvre la liste « Mes commandes », ou lance le diagnostic."
+                        val buttons = countOrders(session).coerceAtMost(100)
+                        val links = if (buttons > 0) emptyList() else {
+                            val raw = session.web?.js(SupplierPageScripts.orderLinks)
+                            delay(1_500)
+                            runCatching {
+                                val arr: JSONArray = JSONObject(raw ?: "{}").optJSONArray("links") ?: JSONArray()
+                                (0 until arr.length()).map { arr.getString(it) }
+                            }.getOrDefault(emptyList())
+                        }
+                        val total = if (buttons > 0) buttons else links.size
+                        if (total == 0) return@runTask "Aucune commande trouvée. Ouvre la liste « Mes commandes », ou lance le diagnostic."
                         var created = 0
                         var known = 0
                         var failed = 0
                         var incomplete = 0
-                        links.forEachIndexed { i, link ->
-                            progress = "Commande ${i + 1} / ${links.size}"
-                            if (!open(session, link)) { failed++; return@forEachIndexed }
+                        var withoutJewelry = 0
+                        val excluded = mutableListOf<String>()
+                        for (i in 0 until total) {
+                            progress = "Commande ${i + 1} / $total"
+                            val shown = if (buttons > 0) {
+                                if (i > 0 && (!open(session, listUrl) || countOrders(session, i + 1) <= i)) false
+                                else session.web?.js(SupplierPageScripts.openOrder(i)) == "1" && await(session, SupplierPageScripts.orderShown) != null
+                            } else open(session, links[i])
+                            if (!shown) { failed++; continue }
                             delay(2_000)
-                            val r = importCurrent(session, repo)
+                            val imported = importCurrent(session, repo)
+                            val r = imported?.result
+                            excluded += imported?.excluded.orEmpty()
                             when {
-                                r == null -> failed++
+                                imported == null -> failed++
+                                r == null -> withoutJewelry++
                                 r.created -> created++
                                 else -> known++
                             }
@@ -445,8 +503,10 @@ fun SupplierWebScreen(modifier: Modifier, onClose: () -> Unit, initialUrl: Strin
                             delay(1_500)
                         }
                         open(session, listUrl)
-                        "$created commande(s) importée(s), $known mise(s) à jour" + (if (failed > 0) ", $failed non reconnue(s)." else ".") +
-                            (if (incomplete > 0) " $incomplete commande(s) lue(s) incomplètement : ouvre-les et réimporte-les une par une." else "")
+                        "$created commande(s) importée(s), $known mise(s) à jour" + (if (withoutJewelry > 0) ", $withoutJewelry sans bijou" else "") +
+                            (if (failed > 0) ", $failed non reconnue(s)." else ".") +
+                            (if (incomplete > 0) " $incomplete commande(s) lue(s) incomplètement : ouvre-les et réimporte-les une par une." else "") +
+                            excludedText(excluded)
                     }
                 }) { Text("Importer toutes mes commandes") }
                 OutlinedButton(onClick = {
