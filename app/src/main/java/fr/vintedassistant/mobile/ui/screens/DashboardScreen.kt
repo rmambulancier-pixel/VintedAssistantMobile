@@ -443,7 +443,7 @@ private fun FindingsDialog(
             }
         }, modifier = Modifier.fillMaxWidth()) { Text(if (linkBusy) "Vérification…" else "Vérifier les rattachements d'achat (IA)") }
         Text(
-            linkNote ?: "Variantes d'un même produit (même nom chez le fournisseur) : la photo de chaque fiche est comparée à celles du fournisseur, et le rattachement est corrigé quand c'est net. Fait aussi chaque jour tout seul.",
+            linkNote ?: "La photo de chaque fiche est comparée à celles du fournisseur : une fiche sans coût est rattachée, une variante mal placée corrigée, seulement quand c'est net. Fait aussi chaque jour tout seul.",
             style = MaterialTheme.typography.labelSmall,
         )
         if (issues > 0) {

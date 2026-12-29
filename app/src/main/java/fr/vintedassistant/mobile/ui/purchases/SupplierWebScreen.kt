@@ -285,6 +285,13 @@ private suspend fun importCurrent(session: Session, repo: PurchaseRepository): I
     return Imported(filtered.order?.let { repo.saveOrder(SUPPLIER_NIHAO, it) }, filtered.excluded)
 }
 
+/** Après un import : les fiches sans coût sont rapprochées des nouveaux achats. */
+private suspend fun linkNote(auditor: fr.vintedassistant.mobile.data.LinkAuditor, progress: (String) -> Unit): String {
+    progress("Rattachement des fiches sans coût…")
+    val note = runCatching { auditor.run().note }.getOrDefault("")
+    return if (note.isEmpty()) "" else " $note"
+}
+
 /** Attend que [script] réponde autre chose que vide ou « 0 ». */
 private suspend fun await(session: Session, script: String): String? {
     repeat(40) {
@@ -320,6 +327,7 @@ private data class Nugget(val name: String, val href: String, val priceCents: Lo
 fun SupplierWebScreen(modifier: Modifier, onClose: () -> Unit, initialUrl: String? = null, onOpenWishlist: () -> Unit = {}) {
     val context = LocalContext.current
     val repo = context.container().purchaseRepository
+    val auditor = context.container().linkAuditor
     val session = remember { Session() }
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf("") }
@@ -458,7 +466,7 @@ fun SupplierWebScreen(modifier: Modifier, onClose: () -> Unit, initialUrl: Strin
                         (if (r.created) "Commande importée : ${r.pieces} pièce(s). Retrouve-la dans Achats."
                         else "Commande mise à jour : ${r.pieces} pièce(s), rattachements conservés.") +
                             (r.expectedPieces?.takeIf { it != r.pieces }?.let { " Attention : le site en annonce $it. Fais défiler toute la commande puis réimporte-la." } ?: "") +
-                            excludedText(imported.excluded)
+                            excludedText(imported.excluded) + linkNote(auditor) { progress = it }
                     }
                 }) { Text("Importer cette commande") }
                 OutlinedButton(enabled = job == null, onClick = {
@@ -506,7 +514,7 @@ fun SupplierWebScreen(modifier: Modifier, onClose: () -> Unit, initialUrl: Strin
                         "$created commande(s) importée(s), $known mise(s) à jour" + (if (withoutJewelry > 0) ", $withoutJewelry sans bijou" else "") +
                             (if (failed > 0) ", $failed non reconnue(s)." else ".") +
                             (if (incomplete > 0) " $incomplete commande(s) lue(s) incomplètement : ouvre-les et réimporte-les une par une." else "") +
-                            excludedText(excluded)
+                            excludedText(excluded) + linkNote(auditor) { progress = it }
                     }
                 }) { Text("Importer toutes mes commandes") }
                 OutlinedButton(onClick = {

@@ -1,12 +1,13 @@
 # STATE
 
 ## État actuel
-- Version 1.93.0 (versionCode 203) sur la branche `feat/1.91-offres-favoris` (PR 46, non fusionnée), au-dessus de `dev/reprise`, qui est en 1.90.0 (PR 42 à 45 fusionnées).
-- Vérifié en local : 633 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Version 1.94.0 (versionCode 204) sur la branche `feat/1.91-offres-favoris` (PR 46, non fusionnée), au-dessus de `dev/reprise`, qui est en 1.90.0 (PR 42 à 45 fusionnées).
+- Vérifié en local : 635 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
 - Retour du Pixel sur la 1.91.1 : réglages, compteurs, stock et ventes lus à l'écran. Restent à confirmer : texte réel des favoris Vinted et ouverture de la conversation.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.94.0 : les fiches sans coût sont rattachées à leur achat par la photo (identique, ou IA du téléphone quand un produit se détache nettement), au lancement une fois par jour et après un import ; annulable. Fiabilité de l'IA à vérifier sur le Pixel. Base inchangée (v25).
 - 1.93.0 : import fournisseur limité aux bijoux (le reste est nommé et écarté, avec sa part de port) ; « Importer toutes mes commandes » ouvre les boutons « View Order ». À vérifier sur le Pixel. Base inchangée (v25).
 - 1.92.2 : les favoris les plus récents prennent les premiers créneaux de la file ; la lecture dit combien sont déjà préparés. Retour du Pixel : 18 favoris lus, 0 nouveau, les récents étant en fin de file.
 - 1.92.1 : tous les textes destinés aux clients vouvoient (offre sur favori, réponses, contre-offres, annonces générées), avec un test. Les descriptions déjà enregistrées ne sont pas réécrites. Retour du Pixel sur la 1.92.0 : la lecture des favoris fonctionne (19 offres préparées).

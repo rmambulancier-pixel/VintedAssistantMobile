@@ -62,4 +62,23 @@ class LinkAuditTest {
         assertEquals(0, LinkAudit.parseScore("0 - different"))
         assertNull(LinkAudit.parseScore("je ne sais pas"))
     }
+
+    @Test fun `premier rattachement seulement si un produit se detache nettement`() {
+        assertEquals(2L, LinkAudit.newLink(listOf(1, 2), mapOf(1L to 40, 2L to 90)))
+        assertEquals(null, LinkAudit.newLink(listOf(1, 2), mapOf(1L to 80, 2L to 92)))
+        assertEquals(null, LinkAudit.newLink(listOf(1, 2), mapOf(2L to 95)))
+        assertEquals(null, LinkAudit.newLink(listOf(1), mapOf(1L to 80)))
+    }
+
+    @Test fun `candidats du meme type avec une piece libre, un lot par produit`() {
+        fun item(id: Long, name: String, linked: Int = 0, sku: String = "") =
+            PurchaseItem(id, 1, name, "p$id", 100, 1, 120, linked, sku = sku)
+        val fiche = fr.vintedassistant.mobile.domain.Article(id = 1, title = "Bracelet rouge", createdAt = 0, photos = listOf("a"), costCents = 0, priceCents = 500, status = fr.vintedassistant.mobile.domain.ArticleStatus.ONLINE)
+        val found = LinkAudit.candidates(
+            fiche,
+            listOf(item(1, "Red Bracelet", sku = "X"), item(2, "Red Bracelet", sku = "X"), item(3, "Pendant Necklace"), item(4, "Bangle", linked = 1)),
+        )
+        assertEquals(listOf(1L), found.map { it.id })
+        assertEquals(true, LinkAudit.needsCost(fiche))
+    }
 }

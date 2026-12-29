@@ -1675,7 +1675,7 @@ private fun LinkFixesCard() {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                if (fresh.size == 1) "Rattachement d'achat corrigé" else "${fresh.size} rattachements d'achat corrigés",
+                if (fresh.size == 1) "Rattachement d'achat automatique" else "${fresh.size} rattachements d'achat automatiques",
                 style = MaterialTheme.typography.titleSmall,
             )
             fresh.forEach { c ->

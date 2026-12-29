@@ -489,6 +489,14 @@ class PurchaseRepository(
         }
     }
 
+    /** Annule un premier rattachement automatique : la fiche (et sa vente) redevient sans coût d'achat. */
+    suspend fun cancelFirstLink(articleId: Long) = db.withTransaction {
+        unlink(articleId)
+        val article = articleDao.getById(articleId) ?: return@withTransaction
+        articleDao.update(article.copy(costCents = 0, updatedAt = clock()))
+        saleDao.syncCost(articleId, 0)
+    }
+
     suspend fun linkedArticles(itemId: Long): List<Article> = articleDao.linkedToPurchase(itemId).map { it.toDomain() }
 
     /** Crée une fiche brouillon depuis un produit acheté : nom, photo du fournisseur, coût de revient. Prix à fixer. */
