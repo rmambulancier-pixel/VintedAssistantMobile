@@ -1788,6 +1788,9 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.94.1
+- `StockProduct.cover` : photo d'une fiche (vendue ou en ligne d'abord), sinon fournisseur. `createFromKnown` copie aussi une fiche qui n'a que des photos.
+
 ## 1.94.0
 - `LinkAudit.newLink` : note d'au moins 85 et 20 points d'avance, tous les candidats notés (sinon rien). 6 fiches et 30 produits au plus par passage.
 - Annulation : coût remis à zéro, fiche exclue des rattachements automatiques suivants.

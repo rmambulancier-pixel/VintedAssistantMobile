@@ -755,7 +755,7 @@ private fun ProductCard(
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PhotoThumb(template?.photos?.firstOrNull() ?: product.imageFile)
+                PhotoThumb(product.cover)
                 Column(Modifier.weight(1f)) {
                     Text(template?.title ?: product.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                     if (template != null) {
@@ -906,7 +906,7 @@ private fun ArticlePickerDialog(product: StockProduct, candidates: List<Article>
     PickerDialog(
         title = "Quelle fiche vient de cet achat ?",
         header = "${product.name}\nRevient ${product.nextLot?.let { Money.formatEuros(it.landedUnitCents) } ?: "?"} pièce",
-        headerImage = product.imageFile,
+        headerImage = product.cover,
         empty = "Aucune fiche sans achat. Toutes tes fiches sont déjà rattachées.",
         entries = sorted.map { a -> Triple(a.photos.firstOrNull(), a.title, "${a.status.display} • coût ${if (a.costCents == 0L) "non saisi" else Money.formatEuros(a.costCents)}") },
         onDismiss = onDismiss,
@@ -972,8 +972,7 @@ private fun LotPickerDialog(
         empty = "Aucune ligne d'achat ne correspond. Importe la commande correspondante dans « Achats fournisseur ».",
         entries = entries.map { e ->
             val variant = fr.vintedassistant.mobile.domain.ExpressListing.variant(e.product.name)
-            val image = e.product.imageFile ?: e.holder?.photos?.firstOrNull()
-                ?: e.product.articles.firstNotNullOfOrNull { it.photos.firstOrNull() }
+            val image = e.holder?.photos?.firstOrNull() ?: e.product.cover
             Triple(
                 image,
                 if (model != null && variant.isNotBlank()) variant + (e.lot.sku.takeIf { it.isNotBlank() }?.let { " • $it" } ?: "")
@@ -1188,7 +1187,7 @@ private fun TemplatePickerDialog(
     PickerDialog(
         title = "Partir de quelle fiche ?",
         header = "${product.name}\nLa copie reprend texte, prix et photos ; change ensuite la couleur si besoin.",
-        headerImage = product.imageFile,
+        headerImage = product.cover,
         empty = "Aucune fiche à copier.",
         entries = sorted.map { a ->
             Triple(a.photos.firstOrNull(), a.title, listOf(a.status.display, a.color.ifBlank { null }, Money.formatEuros(a.priceCents)).filterNotNull().joinToString(" • "))

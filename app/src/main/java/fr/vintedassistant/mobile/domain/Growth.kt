@@ -134,7 +134,7 @@ object Growth {
             RestockLine(
                 productKey = p.key,
                 title = p.template?.title?.takeIf { it.isNotBlank() } ?: p.name,
-                imageFile = p.imageFile,
+                imageFile = p.cover,
                 sold = own.size,
                 perMonth = perDay * 30,
                 available = available,

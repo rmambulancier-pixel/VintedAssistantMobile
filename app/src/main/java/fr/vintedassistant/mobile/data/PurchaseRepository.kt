@@ -538,7 +538,7 @@ class PurchaseRepository(
      */
     /**
      * « Créer la fiche » d'une pièce (1.76.4) : si ce bijou (même code et même variante, toutes commandes) a déjà une
-     * fiche avec un texte, la nouvelle fiche en est une copie (titre, description, prix, détails, photos), rattachée à
+     * fiche avec tes photos ou un texte, la nouvelle fiche en est une copie (titre, description, prix, détails, photos), rattachée à
      * [itemId]. Sinon, brouillon tiré de la fiche fournisseur, comme avant.
      */
     suspend fun createFromKnown(itemId: Long): Long {
@@ -548,9 +548,11 @@ class PurchaseRepository(
         // 1.77.0, règle 1 : une fiche par bijou ; s'il a déjà un brouillon, c'est lui qu'on ouvre.
         articleDao.getAll().filter { it.purchaseItemId in same && it.status == ArticleStatus.DRAFT.label }
             .minWithOrNull(compareBy({ it.createdAt }, { it.id }))?.let { return it.id }
-        val template = articleDao.getAll()
-            .filter { it.purchaseItemId in same && it.description.isNotBlank() && it.priceCents > 0 }
-            .maxWithOrNull(compareBy({ it.createdAt }, { it.id }))
+        // Tes photos d'abord : une fiche vendue ou en ligne qui en a l'emporte sur la photo du fournisseur.
+        val template = articleDao.getAll().filter { it.purchaseItemId in same }
+            .map { it to photoDao.forArticle(it.id).isNotEmpty() }
+            .filter { (a, photos) -> photos || (a.description.isNotBlank() && a.priceCents > 0) }
+            .maxWithOrNull(compareBy({ it.second }, { it.first.description.isNotBlank() }, { it.first.createdAt }, { it.first.id }))?.first
         return if (template != null) duplicateForSale(template.id, itemId) else createDraft(itemId)
     }
 

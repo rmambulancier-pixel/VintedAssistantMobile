@@ -92,7 +92,11 @@ data class StockProduct(
     }
 
     /** Fiche à reprendre pour une remise en vente : la plus récente qui a un texte ou des photos. */
-    val template: Article? get() = articles.firstOrNull { it.description.isNotBlank() || it.photos.isNotEmpty() } ?: articles.firstOrNull()
+    val template: Article? get() = articles.firstOrNull { it.status != ArticleStatus.DRAFT && it.photos.isNotEmpty() }
+        ?: articles.firstOrNull { it.description.isNotBlank() || it.photos.isNotEmpty() } ?: articles.firstOrNull()
+
+    /** Photo à montrer : la tienne (fiche vendue ou en ligne d'abord), celle du fournisseur seulement à défaut. */
+    val cover: String? get() = articles.sortedBy { it.status == ArticleStatus.DRAFT }.firstNotNullOfOrNull { it.photos.firstOrNull() } ?: imageFile
 }
 
 /** Vue d'ensemble du stock, pièce par pièce. */
