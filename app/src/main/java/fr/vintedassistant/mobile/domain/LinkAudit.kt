@@ -118,6 +118,31 @@ object LinkAudit {
         }.distinctBy { if (it.sku.isNotBlank()) "${it.sku}|${variant(it.name)}" else it.imageUrl.ifBlank { "${it.id}" } }
     }
 
+    private fun words(name: String): Set<String> =
+        StockLedger.normalize(name).split(Regex("[^a-z0-9]+")).filter { it.length >= 4 }.toSet()
+
+    /**
+     * Fiches avec un coût mais sans achat rattaché : rattachées quand un seul produit a exactement ce coût rendu, une
+     * pièce libre et tous les mots du titre dans son nom. Fiche → ligne d'achat.
+     */
+    fun costLinks(articles: List<Article>, items: List<PurchaseItem>): Map<Long, Long> {
+        val free = items.associate { it.id to it.remaining }.toMutableMap()
+        val out = linkedMapOf<Long, Long>()
+        // Les ventes d'abord : leur pièce est partie, c'est son coût qui compte.
+        articles.filter { it.purchaseItemId == null && it.costCents > 0 && it.status != ArticleStatus.WITHDRAWN }
+            .sortedWith(compareBy({ it.status != ArticleStatus.SOLD }, { it.id }))
+            .forEach { a ->
+                val title = words(a.title)
+                if (title.size < 2) return@forEach
+                val match = items.filter { it.landedUnitCents == a.costCents && words(it.name).containsAll(title) }.singleOrNull()
+                    ?: return@forEach
+                if ((free[match.id] ?: 0) <= 0) return@forEach
+                free[match.id] = free.getValue(match.id) - 1
+                out[a.id] = match.id
+            }
+        return out
+    }
+
     /** Produit à rattacher, seulement s'il est nettement le meilleur et que tous les candidats ont été notés. */
     fun newLink(candidates: List<Long>, scores: Map<Long, Int>): Long? {
         if (candidates.isEmpty() || candidates.any { it !in scores }) return null

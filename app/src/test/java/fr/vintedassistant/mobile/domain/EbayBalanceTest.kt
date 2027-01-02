@@ -67,3 +67,14 @@ class EbayBalanceTest {
         assertEquals(350L, Ebay.parseOrders(json).single().deliveryCents)
     }
 }
+
+class EbayLabelTest {
+    @Test fun `un frais egal au tarif du port devient le cout du bordereau`() {
+        val fix = EbayNet.fix(1000, 350, "n", 1000, 0, 280, 350, 350)!!
+        assertEquals(280L, fix.feesCents)
+        assertEquals(1000L, fix.priceCents)
+        assertNull(EbayNet.fix(1000, fix.feesCents, fix.notes, 1000, 0, 280, 350, 350))
+        // Frais saisi à la main, différent du tarif : conservé.
+        assertNull(EbayNet.fix(1000, 410, "n", 1000, 0, 280, 350, 350))
+    }
+}

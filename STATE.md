@@ -1,12 +1,13 @@
 # STATE
 
 ## État actuel
-- Version 1.95.0 (versionCode 207) sur la branche `feat/1.91-offres-favoris` (PR 46, non fusionnée), au-dessus de `dev/reprise`, qui est en 1.90.0 (PR 42 à 45 fusionnées).
-- Vérifié en local : 642 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Version 1.95.1 (versionCode 208) sur la branche `feat/1.91-offres-favoris` (PR 46, non fusionnée), au-dessus de `dev/reprise`, qui est en 1.90.0 (PR 42 à 45 fusionnées).
+- Vérifié en local : 644 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
 - Retour du Pixel sur la 1.91.1 : réglages, compteurs, stock et ventes lus à l'écran. Restent à confirmer : texte réel des favoris Vinted et ouverture de la conversation.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.95.1 : un bordereau eBay noté au tarif du port est remplacé par le coût réel, sans réseau ; les fiches avec coût mais sans achat sont rattachées au produit de même coût et de même nom, au lancement. Base inchangée (v25).
 - 1.95.0 : net eBay réel (port payé par l'acheteur ajouté, bordereau retiré, ventes des 90 derniers jours corrigées à la synchro) ; les virements eBay sont traités comme des retraits du solde et répartis automatiquement sur les ventes, de la plus ancienne à la plus récente, aussi en tâche de fond. À vérifier sur le Pixel. Base inchangée (v25).
 - 1.94.2 : carte « Bénéfice net » des Ventes : période vide annoncée comme telle, mois dernier et année précédente affichés.
 - 1.94.1 : les photos des fiches de l'utilisateur priment sur celles du fournisseur (stock, réassort, choix d'achat, « Créer la fiche » d'un bijou déjà vendu).

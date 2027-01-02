@@ -226,13 +226,30 @@ class ArticleRepository(
     }
 
     /** Net réel d'une vente eBay retrouvée par son repère de commande (voir EbayNet). Vrai si la vente a changé. */
-    suspend fun fixEbaySale(marker: String, itemCents: Long, deliveryCents: Long, labelCents: Long, offeredCents: Long): Boolean = db.withTransaction {
+    suspend fun fixEbaySale(marker: String, itemCents: Long, deliveryCents: Long, labelCents: Long, offeredCents: Long,
+                            chargedCents: Long = 0): Boolean = db.withTransaction {
         val exact = Regex(Regex.escape(marker) + "(?![0-9])")
         val sale = saleDao.getAll().firstOrNull { exact.containsMatchIn(it.notes) } ?: return@withTransaction false
         val fix = fr.vintedassistant.mobile.domain.EbayNet.fix(sale.salePriceCents, sale.feesCents, sale.notes,
-            itemCents, deliveryCents, labelCents, offeredCents) ?: return@withTransaction false
+            itemCents, deliveryCents, labelCents, offeredCents, chargedCents) ?: return@withTransaction false
         saleDao.update(sale.copy(salePriceCents = fix.priceCents, feesCents = fix.feesCents, notes = fix.notes))
         fix.priceCents != sale.salePriceCents || fix.feesCents != sale.feesCents
+    }
+
+    /**
+     * Bordereau des ventes eBay lues dans les commandes, corrigé sans réseau : un frais égal au tarif du port est
+     * remplacé par le coût moyen d'une étiquette. Renvoie le nombre de ventes corrigées.
+     */
+    suspend fun fixEbayLabels(labelCents: Long, offeredCents: Long, chargedCents: Long): Int = db.withTransaction {
+        var n = 0
+        saleDao.getAll().filter { it.platform == "eBay" && fr.vintedassistant.mobile.domain.EbayCheck.ORDER_MARK in it.notes && it.feesCents > 0 }
+            .forEach { sale ->
+                val fix = fr.vintedassistant.mobile.domain.EbayNet.fix(sale.salePriceCents, sale.feesCents, sale.notes,
+                    sale.salePriceCents, 0, labelCents, offeredCents, chargedCents) ?: return@forEach
+                saleDao.update(sale.copy(feesCents = fix.feesCents, notes = fix.notes))
+                n++
+            }
+        n
     }
 
     /** Nouveau prix affiché sur une plateforme (noté par l'utilisateur, ou appliqué sur eBay). */

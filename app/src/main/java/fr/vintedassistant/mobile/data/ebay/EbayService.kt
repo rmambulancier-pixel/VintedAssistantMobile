@@ -32,6 +32,8 @@ class EbayService(
     private val marginProblem: suspend (Long, Long) -> String? = { _, _ -> "marge non vérifiée" },
     /** Coût moyen d'une étiquette eBay (Réglages), 0 si non renseigné. */
     private val labelCents: suspend () -> Long = { 0 },
+    /** Tarif du port demandé à l'acheteur (Réglages). */
+    private val chargedCents: suspend () -> Long = { 0 },
 ) {
     /** Dates de suivi (offres, baisses, remises en ligne) et remises en ligne en attente, gardées sur le téléphone. */
     interface Marks {
@@ -701,8 +703,9 @@ class EbayService(
         }
         val label = labelCents()
         var corrected = 0
+        val charged = chargedCents()
         for (line in all) for (unit in 1..line.quantity) {
-            if (repository.fixEbaySale(line.marker(unit), line.priceCents, line.deliveryCents, label, vault.freeShippingCents)) corrected++
+            if (repository.fixEbaySale(line.marker(unit), line.priceCents, line.deliveryCents, label, vault.freeShippingCents, charged)) corrected++
         }
         // Vendues ailleurs : l'annonce eBay ne doit plus proposer ces pièces.
         var adjusted = 0

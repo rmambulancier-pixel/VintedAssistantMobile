@@ -1788,6 +1788,11 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.95.1 : bordereau eBay et fiches sans achat
+
+- La 1.95.0 ne remplaçait un frais que s'il était nul : les ventes notées au tarif du port gardaient ce montant. Corrigé (`EbayNet`, appliqué aussi avant chaque rapprochement, sans réseau).
+- `LinkAudit.costLinks` : fiche avec coût, sans achat, rattachée quand un seul produit a ce coût, une pièce libre et tous les mots du titre. Annulable, le coût est conservé.
+
 ## 1.95.0 : net eBay et solde eBay
 
 - Constat : un virement eBay est un retrait du solde, pas le paiement d'une vente ; l'appariement par montant se trompait.

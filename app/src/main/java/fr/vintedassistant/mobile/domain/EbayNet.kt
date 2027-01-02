@@ -12,9 +12,10 @@ object EbayNet {
 
     /**
      * [itemCents] et [deliveryCents] viennent de la commande eBay ; [labelCents] : coût moyen d'une étiquette (Réglages),
-     * à défaut [offeredCents], le port inclus dans le prix en livraison offerte. Null si rien à changer.
+     * à défaut [offeredCents], le port inclus dans le prix en livraison offerte. [chargedCents] : tarif du port demandé à
+     * l'acheteur (Réglages), parfois noté à tort comme coût du bordereau. Null si rien à changer.
      */
-    fun fix(price: Long, fees: Long, notes: String, itemCents: Long, deliveryCents: Long, labelCents: Long, offeredCents: Long): Fix? {
+    fun fix(price: Long, fees: Long, notes: String, itemCents: Long, deliveryCents: Long, labelCents: Long, offeredCents: Long, chargedCents: Long = 0): Fix? {
         var p = price
         var f = fees
         val tags = mutableListOf<String>()
@@ -24,12 +25,14 @@ object EbayNet {
                 tags += "$DELIVERY_MARK (+${Money.formatEuros(deliveryCents)})"
             } else if (p == itemCents + deliveryCents) tags += DELIVERY_MARK
         }
+        // Bordereau : un frais égal au tarif du port n'est qu'une estimation, remplacée par le coût réel connu.
+        val estimate = fees > 0 && labelCents > 0 && fees != labelCents &&
+            (fees == offeredCents || fees == chargedCents || fees == deliveryCents)
+        val missing = fees == 0L && (deliveryCents > 0 || offeredCents > 0)
         val label = labelCents.takeIf { it > 0 } ?: offeredCents
-        if ((deliveryCents > 0 || offeredCents > 0) && label > 0 && LABEL_MARK !in notes) {
-            if (f == 0L) {
-                f = label
-                tags += "$LABEL_MARK (-${Money.formatEuros(label)})"
-            }
+        if (LABEL_MARK !in notes && label > 0 && (estimate || missing)) {
+            f = label
+            tags += "$LABEL_MARK (-${Money.formatEuros(label)})"
         }
         if (p == price && f == fees && tags.isEmpty()) return null
         return Fix(p, f, (listOf(notes) + tags).filter { it.isNotBlank() }.joinToString(" • "))
