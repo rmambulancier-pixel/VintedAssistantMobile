@@ -14,7 +14,7 @@ object NetMarginAlerts {
     const val GROUP_ABOVE = 3
 
     /** Vente ou fiche surveillée. [articleId] : fiche à ouvrir au tap, null pour une vente sans fiche. */
-    data class Subject(val key: String, val label: String, val breakdown: NetMargin.Breakdown, val articleId: Long?, val isSale: Boolean)
+    data class Subject(val key: String, val label: String, val breakdown: NetMargin.Breakdown, val articleId: Long?, val isSale: Boolean, val estimated: Boolean = !isSale)
 
     data class Planned(val subject: Subject, val alert: NetMargin.Alert)
 
@@ -34,19 +34,21 @@ object NetMarginAlerts {
 
     /**
      * Estimation d'une fiche à son prix affiché : coût d'achat, sans frais vendeur (Vinted, eBay particulier et
-     * Leboncoin n'en prennent pas au vendeur) ni emballage connus d'avance. Le détail le dit.
+     * Leboncoin n'en prennent pas au vendeur), avec l'emballage prévu. Toujours présentée comme une estimation.
      */
-    fun ofArticle(a: Article, params: NetMargin.Params, costCents: Long = a.costCents): NetMargin.Breakdown =
-        NetMargin.compute(a.priceCents, costCents, 0, params = params)
+    fun ofArticle(a: Article, params: NetMargin.Params, costCents: Long = a.costCents, packagingCents: Long = 0): NetMargin.Breakdown =
+        NetMargin.compute(a.priceCents, costCents, 0, packagingCents, params = params)
 
     /** Ventes comptées et fiches en stock avec un prix : ce qu'on surveille. */
     /** [weighted] : coût moyen pondéré du stock restant par fiche (1.77.0), à la place du coût de son lot. */
-    fun subjects(sales: List<Sale>, articles: List<Article>, params: NetMargin.Params, weighted: Map<Long, Long> = emptyMap()): List<Subject> =
-        sales.filter { it.counted && it.salePriceCents > 0 }.map {
-            Subject(saleKey(it.id), it.title, NetMargin.ofSale(it, params), it.articleId, isSale = true)
+    fun subjects(sales: List<Sale>, articles: List<Article>, params: NetMargin.Params, weighted: Map<Long, Long> = emptyMap(), packagingCents: Long = 0): List<Subject> {
+        val paidFrom = MarginFacts.paidPackagingFrom(sales)
+        return sales.filter { it.counted && it.salePriceCents > 0 }.map {
+            Subject(saleKey(it.id), it.title, NetMargin.ofSale(it, params), it.articleId, isSale = true, estimated = MarginFacts.ofSale(it, paidFrom).isNotEmpty())
         } + articles.filter { it.status.inStock && it.priceCents > 0 }.map {
-            Subject(articleKey(it.id), it.title, ofArticle(it, params, weighted[it.id] ?: it.costCents), it.id, isSale = false)
+            Subject(articleKey(it.id), it.title, ofArticle(it, params, weighted[it.id] ?: it.costCents, packagingCents), it.id, isSale = false)
         }
+    }
 
     /**
      * Compare [subjects] à [memory] (dernier niveau notifié par clé). Les clés disparues (fiche vendue ou retirée,
@@ -57,7 +59,7 @@ object NetMarginAlerts {
         val alerts = mutableListOf<Planned>()
         for (s in subjects) {
             val prefix = if (s.isSale) "Vente" else "Fiche"
-            val (alert, keep) = NetMargin.decide(s.key, "$prefix « ${s.label.take(50)} »", s.breakdown, memory[s.key])
+            val (alert, keep) = NetMargin.decide(s.key, "$prefix « ${s.label.take(50)} »", s.breakdown, memory[s.key], s.estimated)
             keep?.let { next[s.key] = it }
             alert?.let { alerts += Planned(s, it) }
         }
@@ -73,7 +75,7 @@ object NetMarginAlerts {
             listOfNotNull(red.takeIf { it > 0 }?.let { "$it sous le plancher" }, orange.takeIf { it > 0 }?.let { "$it sous la cible" })
                 .joinToString(", ", " (", ")")
         val names = grouped.take(5).joinToString(" ; ") { p ->
-            "${p.subject.label.take(40)} ${p.subject.breakdown.percentText ?: "?"}"
+            "${p.subject.label.take(40)} ${p.subject.breakdown.percentText ?: "?"}" + if (p.subject.estimated) " estimé" else ""
         }
         val more = if (grouped.size > 5) " ; et ${grouped.size - 5} autre(s)" else ""
         return title to "$names$more. Détail dans Ventes et sur chaque fiche."

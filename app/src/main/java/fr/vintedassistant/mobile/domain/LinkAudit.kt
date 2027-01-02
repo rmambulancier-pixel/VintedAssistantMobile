@@ -86,6 +86,72 @@ object LinkAudit {
         return out
     }
 
+    /** Premier rattachement : plus exigeant qu'une correction, un mauvais coût ne se voit pas ensuite. */
+    const val NEW_SURE = 85
+    const val NEW_GAP = 20
+
+    private val ENGLISH_TYPES = listOf(
+        "Colliers" to Regex("\\b(necklaces?|chokers?|pendants?)\\b"),
+        "Bracelets" to Regex("\\b(bracelets?|bangles?)\\b"),
+        "Bagues" to Regex("\\brings?\\b"),
+        "Boucles d'oreilles" to Regex("\\b(earrings?|ear ?(studs?|clips?|cuffs?))\\b"),
+        "Bijoux de cheville" to Regex("\\banklets?\\b"),
+    )
+
+    /** Type de bijou d'un titre français ou d'un nom anglais du fournisseur ; pendentifs et colliers confondus. */
+    private fun family(name: String): String? = (JewelryCategory.guess(name)
+        ?: StockLedger.normalize(name).let { n -> ENGLISH_TYPES.firstOrNull { it.second.containsMatchIn(n) }?.first })
+        ?.let { if (it == "Pendentifs") "Colliers" else it }
+
+    fun needsCost(a: Article): Boolean =
+        a.purchaseItemId == null && a.costCents == 0L && a.status != ArticleStatus.WITHDRAWN && a.photos.isNotEmpty()
+
+    /**
+     * Produits achetés possibles pour une fiche sans coût : une pièce libre et un type compatible. Un seul lot par
+     * produit (même code et même variante), le premier de [items] : deux achats du même bijou ne se départagent pas.
+     */
+    fun candidates(article: Article, items: List<PurchaseItem>): List<PurchaseItem> {
+        val type = family(article.title)
+        return items.filter { i ->
+            val other = family(i.name)
+            i.remaining > 0 && i.imageFile != null && (type == null || other == null || type == other)
+        }.distinctBy { if (it.sku.isNotBlank()) "${it.sku}|${variant(it.name)}" else it.imageUrl.ifBlank { "${it.id}" } }
+    }
+
+    private fun words(name: String): Set<String> =
+        StockLedger.normalize(name).split(Regex("[^a-z0-9]+")).filter { it.length >= 4 }.toSet()
+
+    /**
+     * Fiches avec un coût mais sans achat rattaché : rattachées quand un seul produit a exactement ce coût rendu, une
+     * pièce libre et tous les mots du titre dans son nom. Fiche → ligne d'achat.
+     */
+    fun costLinks(articles: List<Article>, items: List<PurchaseItem>): Map<Long, Long> {
+        val free = items.associate { it.id to it.remaining }.toMutableMap()
+        val out = linkedMapOf<Long, Long>()
+        // Les ventes d'abord : leur pièce est partie, c'est son coût qui compte.
+        articles.filter { it.purchaseItemId == null && it.costCents > 0 && it.status != ArticleStatus.WITHDRAWN }
+            .sortedWith(compareBy({ it.status != ArticleStatus.SOLD }, { it.id }))
+            .forEach { a ->
+                val title = words(a.title)
+                if (title.size < 2) return@forEach
+                val match = items.filter { it.landedUnitCents == a.costCents && words(it.name).containsAll(title) }.singleOrNull()
+                    ?: return@forEach
+                if ((free[match.id] ?: 0) <= 0) return@forEach
+                free[match.id] = free.getValue(match.id) - 1
+                out[a.id] = match.id
+            }
+        return out
+    }
+
+    /** Produit à rattacher, seulement s'il est nettement le meilleur et que tous les candidats ont été notés. */
+    fun newLink(candidates: List<Long>, scores: Map<Long, Int>): Long? {
+        if (candidates.isEmpty() || candidates.any { it !in scores }) return null
+        val ranked = candidates.sortedByDescending { scores.getValue(it) }
+        val first = scores.getValue(ranked[0])
+        val second = ranked.getOrNull(1)?.let { scores.getValue(it) } ?: 0
+        return ranked[0].takeIf { first >= NEW_SURE && first - second >= NEW_GAP }
+    }
+
     /** Premier nombre de 0 à 100 dans la réponse de l'IA. */
     fun parseScore(text: String): Int? = Regex("\\b(100|[1-9]?\\d)\\b").find(text)?.value?.toIntOrNull()
 }

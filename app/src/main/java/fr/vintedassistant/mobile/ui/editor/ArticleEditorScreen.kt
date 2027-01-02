@@ -201,18 +201,32 @@ fun ArticleEditorScreen(
             // Bénéfice net toutes charges (Coffre#25), au prix affiché et au prix plancher (offre la plus basse acceptée).
             val netSettings by androidx.compose.runtime.remember { context.container().settingsStore.settings }.collectAsStateWithLifecycle()
             if (cost != null && price != null && price > 0) {
-                val estimate = "Estimation : sans frais vendeur (Vinted, eBay particulier, Leboncoin) ni emballage ; " +
+                val offerContainer = context.container()
+                val offerTerms by androidx.compose.runtime.remember { offerContainer.favoriteOffers.terms }.collectAsStateWithLifecycle(initialValue = null)
+                val packaging = offerTerms?.packagingCents ?: netSettings.packagingDefaultCents
+                val missing = fr.vintedassistant.mobile.domain.MarginFacts.forecast(cost, netSettings.packedWeightGrams)
+                val estimate = "Estimation hors eBay, port payé par l'acheteur, emballage ${Money.formatEuros(packaging)} compris ; " +
                     "la vente enregistrée reprend les frais et l'emballage réels."
                 fr.vintedassistant.mobile.ui.screens.NetMarginLine(
-                    fr.vintedassistant.mobile.domain.NetMargin.compute(price, cost, 0, params = netSettings.netMargin), estimate,
+                    fr.vintedassistant.mobile.domain.NetMargin.compute(price, cost, 0, packaging, params = netSettings.netMargin), estimate, missing = missing,
                 )
                 val floor = Money.parseEuros(form.floorPrice)
                 if (floor != null && floor in 1 until price) {
                     Text("Au prix plancher (${Money.formatEuros(floor)}) :", style = MaterialTheme.typography.labelMedium)
                     fr.vintedassistant.mobile.ui.screens.NetMarginLine(
-                        fr.vintedassistant.mobile.domain.NetMargin.compute(floor, cost, 0, params = netSettings.netMargin), estimate,
+                        fr.vintedassistant.mobile.domain.NetMargin.compute(floor, cost, 0, packaging, params = netSettings.netMargin), estimate, missing = missing,
                     )
                 }
+                val vault = androidx.compose.runtime.remember { fr.vintedassistant.mobile.data.ebay.EbayVault(context) }
+                val shipping = fr.vintedassistant.mobile.domain.EbayShipping(vault.freeShippingCents, netSettings.ebayChargedCents, netSettings.ebayLabelCents)
+                val sold = if (shipping.offeredCents > 0) fr.vintedassistant.mobile.domain.EbayPricing.withShipping(price, shipping.offeredCents) else price
+                Text("Sur eBay, à ${Money.formatEuros(sold)}" + (if (shipping.incomeCents > 0) " + ${Money.formatEuros(shipping.incomeCents)} de port" else ", livraison offerte") + " :", style = MaterialTheme.typography.labelMedium)
+                val net = shipping.net(sold, cost, packaging, netSettings.netMargin)
+                if (net == null) Text("Coût moyen de l'étiquette à renseigner dans Réglages › Argent.", style = MaterialTheme.typography.bodySmall)
+                else fr.vintedassistant.mobile.ui.screens.NetMarginLine(
+                    net, "Étiquette ${Money.formatEuros(net.shippingCents)}, distincte du port facturé à l'acheteur, qui compte dans le montant encaissé.",
+                    missing = missing,
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Marque", form.brand, { v -> vm.edit { it.copy(brand = v) } }, Modifier.weight(1f))
@@ -222,6 +236,7 @@ fun ArticleEditorScreen(
                 Field("Catégorie", form.category, { v -> vm.edit { it.copy(category = v) } }, Modifier.weight(1f))
                 Field("Couleur", form.color, { v -> vm.edit { it.copy(color = v) } }, Modifier.weight(1f))
             }
+            Field("Bénéfice net minimum d'une offre (%), vide : réglage général", form.minNet, { v -> vm.edit { it.copy(minNet = v) } }, decimal = true)
             Field("Matière", form.material, { v -> vm.edit { it.copy(material = v) } })
             Text("État", style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

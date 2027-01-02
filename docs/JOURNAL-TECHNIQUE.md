@@ -1788,6 +1788,89 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.95.1 : bordereau eBay et fiches sans achat
+
+- La 1.95.0 ne remplaçait un frais que s'il était nul : les ventes notées au tarif du port gardaient ce montant. Corrigé (`EbayNet`, appliqué aussi avant chaque rapprochement, sans réseau).
+- `LinkAudit.costLinks` : fiche avec coût, sans achat, rattachée quand un seul produit a ce coût, une pièce libre et tous les mots du titre. Annulable, le coût est conservé.
+
+## 1.95.0 : net eBay et solde eBay
+
+- Constat : un virement eBay est un retrait du solde, pas le paiement d'une vente ; l'appariement par montant se trompait.
+- `EbayNet` : prix = pièce + port payé par l'acheteur (`lineItems.deliveryCost.shippingCost`), frais = bordereau (réglage « coût moyen d'une étiquette », à défaut le port offert). Une seule fois par vente (repères dans la note) ; un prix retouché à la main est conservé.
+- `FundsTracking.allocateBalance` : les retraits soldent les ventes eBay de la plus ancienne à la plus récente ; jamais une vente future ni de plus de 60 jours ; le reste non expliqué est signalé. Décision `BALANCE` au journal, annulable ; copie de la base avant application.
+- Limite : c'est une convention comptable, eBay ne dit pas quelle vente un retrait contient. Sans coût d'étiquette, les dernières ventes restent en attente.
+
+## 1.94.2
+- Au 1er janvier, la carte affichait « sans objet (prix nul) » pour des périodes sans vente et masquait l'année écoulée.
+
+## 1.94.1
+- `StockProduct.cover` : photo d'une fiche (vendue ou en ligne d'abord), sinon fournisseur. `createFromKnown` copie aussi une fiche qui n'a que des photos.
+
+## 1.94.0
+- `LinkAudit.newLink` : note d'au moins 85 et 20 points d'avance, tous les candidats notés (sinon rien). 6 fiches et 30 produits au plus par passage.
+- Annulation : coût remis à zéro, fiche exclue des rattachements automatiques suivants.
+
+## 1.93.0
+- Diagnostic du 29 décembre : sur `/customer/order/list`, les commandes s'ouvrent par des boutons « View Order », pas par des liens ; la recherche de liens n'en trouvait qu'un, non reconnu.
+- `domain/JewelryPurchase` : liste positive de bijoux (français et anglais), mots écartants en priorité.
+
+## 1.92.2
+- La file suivait l'ordre d'arrivée : les favoris du jour passaient après ceux de la semaine. Les créneaux sont maintenant redistribués du plus récent au plus ancien.
+
+## 1.92.1
+- Règle : un texte destiné à un client vouvoie ; l'interface d'Étal continue de tutoyer son utilisateur.
+
+## 1.92.0
+- Retour du Pixel : des favoris visibles dans Vinted n'arrivent pas dans Activité (cause non établie) et une annonce en ligne porte un titre différent de sa fiche.
+- `domain/VintedActivity` lit « X a ajouté ton article Y à ses favoris. Il y a N heures » dans le texte de la page, sans sélecteur DOM. Forme relevée dans l'application Vinted, pas sur vinted.fr.
+- `data/VintedTitles` : titre Vinted vers fiche, dans des préférences locales.
+- Les conditions de Vinted interdisent les outils automatisés et la collecte : lecture à la demande seulement, aucun envoi.
+
+## 1.91.3
+
+Ligne pour Centre, à sa demande (Centre 0.7.0). Même branche et même PR que la 1.91.0.
+
+- `benefice.estime`, booléen facultatif : `true` si une charge du mois manque ou reste à confirmer, `false` si toutes sont notées, omis si inconnu. Contrat en version 1, texte inchangé (docs/publication-centre.md).
+- Vérifié en local : 625 tests, 0 échec. Non vérifié : lecture par Centre sur le Pixel.
+
+## 1.91.2
+
+Audit des écrans après essai sur le Pixel. Même branche et même PR que la 1.91.0.
+
+- Pilote eBay : `EbayAutopilot.paused` dit quel réglage met en pause les baisses et les offres automatiques. Carte avec le champ à remplir dans Republier › eBay et Réglages › eBay, rappel dans Réglages › Argent. La règle ne change pas : sans coût d'étiquette ni livraison offerte, la marge n'est pas vérifiable. Remises en ligne et publications n'en dépendent pas.
+- Republier : les cases ne comptaient que les annonces Vinted déjà en ligne, pas la section « À publier ». Case ajoutée, « Trop récents » devient « En attente » (elle comptait aussi les annonces mises à jour sur place). Les annonces repoussées par le plafond du jour n'étaient comptées nulle part : `beyondCap`. `emptyReason` explique une liste vide et donne la date de la prochaine.
+- Charges à confirmer : `MarginFacts` signalait toute vente sans emballage noté. Avant le premier emballage payé, les pochettes étaient offertes et 0 € est leur coût réel, règle déjà suivie par `Supplies` et `MarginAudit`. Le nombre est maintenant détaillé par motif.
+- Ventes : le chiffre d'affaires compte les ventes conclues dans le mois, au prix de vente ; « Reçu ce mois » compte l'argent arrivé, frais retirés, ventes antérieures comprises. Les deux écrans le disent.
+- Accueil : marge « est. » quand une charge manque ; pièces présentes sur plusieurs plateformes et pièces jamais reçues expliquées. Aucun calcul de stock changé, l'accueil et Stock lisent le même `StockBoard`.
+- Vérifié en local : 624 tests, 0 échec. Non vérifié : ces écrans avec les données du Pixel.
+
+## 1.91.1
+
+Corrections des offres sur favoris et des charges comptées. Même branche et même PR que la 1.91.0.
+
+- Conversation : `notifications/NoticeLinks.kt` garde en mémoire le `contentIntent` des favoris Vinted (100 au plus) et le rouvre au moment de l'offre, avec le montant à saisir dans « Faire une offre ». Les favoris encore affichés sont relus au démarrage du service. Lien perdu ou périmé : annonce. Deux favoris au même instant : aucun lien gardé.
+- Rattachement : `Favorites.onlineArticle` cherche une fiche en ligne reconnue au moins aussi bien que celle notée à la réception. Avant, une fiche plus récente au même titre (brouillon, réservée, vendue) faisait perdre le favori sans trace.
+- Journal : tout favori sans offre est noté une fois (`DISCARDED`), sans pseudo. Journal visible en bas de l'écran Offres.
+- Emballage prévu : fourniture en stock, sinon 0,09 € par défaut (5,22 € pour 60 pochettes, arrondi au centime). Les ventes enregistrées ne changent pas.
+- Port : Vinted toujours 0 € pour le vendeur ; montant réglable pour les autres ; eBay sépare le port facturé (encaissé, soumis aux cotisations) et l'étiquette payée (`EbayShipping`). Étiquette inconnue et port facturé : le pilote eBay ne baisse et n'offre rien seul, et le dit.
+- `MarginFacts` : pourcentage « estimé » avant la vente ou s'il manque une charge, absent sans coût d'achat. Appliqué aux offres, aux fiches, aux ventes, au bilan du mois et aux alertes.
+- Plancher général vide et aucun minimum sur la fiche : offre bloquée.
+- Vérifié en local : 614 tests, 0 échec. Non vérifié : Pixel, destination réelle de la notification Vinted.
+
+## 1.91.0
+
+Offres sur favoris avec garde-fou de marge nette. Branche `feat/1.91-offres-favoris`.
+
+- Base v25, migration automatique 24 vers 25 : tables `favorite_offers` et `diagnostic_logs`, colonne facultative `articles.min_net_bp`.
+- Plancher (`OfferGuard.floor`) : plus petit prix, au centime, dont le bénéfice net atteint le minimum voulu. Coût d'achat, emballage, envoi à la charge du vendeur, frais estimés, cotisations et impôt comptés avec `NetMargin`. Minimum de la fiche, sinon plancher général, sinon zéro perte. Le prix plancher saisi sur la fiche reste respecté.
+- Sous le plancher : montant ramené au plancher (arrondi à 0,50 € supérieur). Bloqué si le coût est inconnu, si aucun prix ne tient la marge ou si aucune remise n'est possible. Montant recalculé au moment de copier.
+- Favoris : lus dans les notifications, un couple acheteur et article ne donne qu'une offre en 14 jours. Pseudo illisible : une seule offre par article sur la même durée. eBay exclu, ses offres passent par l'API.
+- File : `HumanScheduler.nextSlot` place chaque offre (plages, gigue, pauses, plafond du jour). Un envoi confirmé compte dans le plafond et repousse les offres en retard. Une notification prévient quand un tour est venu.
+- États : PENDING, BLOCKED_MARGIN, SENT_MANUAL, SKIPPED. Aucun envoi par Étal : copie, ouverture de l'annonce ou de l'application, puis confirmation.
+- Les anciens messages de favori sans contrôle de marge (notification, Activité, Croissance) passent par le même calcul.
+- Journal `diagnostic_logs` : 500 lignes, sans pseudo ni texte de message.
+- Vérifié en local : 597 tests, 0 échec, migrations depuis les schémas 21 à 24 réels comprises. Non vérifié : Pixel, texte réel des notifications de favori de Vinted.
+
 ## 1.90.0
 
 Hygiène des annonces, au-dessus de la 1.89.0. Branche `feat/1.90-hygiene-catalogue`.

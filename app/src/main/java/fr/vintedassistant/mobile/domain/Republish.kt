@@ -20,7 +20,31 @@ data class RepublishPlan(
     val updates: List<ListingHygiene.Advice> = emptyList(),
     /** Fiches du plan dont le même bijou a été mis en ligne récemment. */
     val close: Map<Long, ListingHygiene.Close> = emptyMap(),
-)
+    /** Parmi [waiting] : annonces mises à jour sur place, qui attendent avant d'être reproposées. */
+    val afterUpdate: Int = 0,
+    /** Annonces à republier que le plafond du jour repousse. */
+    val beyondCap: Int = 0,
+    /** Moment où la prochaine annonce en attente sera reproposée. */
+    val nextAt: Long? = null,
+) {
+    /** Pourquoi « À republier aujourd'hui » est vide, avec ce que comptent les cases du haut. */
+    fun emptyReason(minAgeDays: Int, zone: ZoneId = ZoneId.systemDefault()): String {
+        fun ads(n: Int) = if (n == 1) "1 annonce Vinted" else "$n annonces Vinted"
+        val recent = waiting - afterUpdate
+        val facts = listOfNotNull(
+            "Plafond du jour atteint.".takeIf { remainingQuota == 0 },
+            beyondCap.takeIf { it > 0 }?.let { "${ads(it)} à republier un autre jour." },
+            updates.size.takeIf { it > 0 }?.let { "${ads(it)} à mettre à jour sur place d'abord." },
+            recent.takeIf { it > 0 }?.let { "${ads(it)} en ligne depuis moins de $minAgeDays jours." },
+            afterUpdate.takeIf { it > 0 }?.let { "${ads(it)} en attente après une mise à jour sur place." },
+        )
+        val next = nextAt?.let {
+            "La prochaine sera reproposée le " + Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
+                .format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.FRANCE)).replace(" 1 ", " 1er ") + "."
+        }
+        return (listOf("Rien à republier aujourd'hui.") + facts.ifEmpty { listOf("Aucune annonce Vinted en ligne.") } + listOfNotNull(next)).joinToString(" ")
+    }
+}
 
 object RepublishPlanner {
     /** Ancienneté minimale, non réglable en dessous. */
@@ -51,14 +75,20 @@ object RepublishPlanner {
         val online = articles.filter { it.status == ArticleStatus.ONLINE && (onVinted == null || it.id in onVinted) }
         val eligible = online.filter { (it.lastVisibleAt ?: 0L) <= threshold }.sortedBy { it.lastVisibleAt ?: 0L }
         val advice = eligible.map { advise?.invoke(it) ?: ListingHygiene.Advice(it, ListingHygiene.Route.REPUBLISH) }.groupBy { it.route }
-        val today = advice[ListingHygiene.Route.REPUBLISH].orEmpty().take(quota)
+        val ready = advice[ListingHygiene.Route.REPUBLISH].orEmpty()
+        val today = ready.take(quota)
+        val held = advice[ListingHygiene.Route.WAIT].orEmpty()
+        val recent = online.mapNotNull { a -> a.lastVisibleAt?.takeIf { it > threshold } }
         return RepublishPlan(
             today = today.map { it.article },
             doneToday = doneToday,
             remainingQuota = quota,
-            waiting = online.size - eligible.size + advice[ListingHygiene.Route.WAIT].orEmpty().size,
+            waiting = online.size - eligible.size + held.size,
             updates = advice[ListingHygiene.Route.UPDATE].orEmpty(),
             close = today.mapNotNull { a -> a.close?.let { a.article.id to it } }.toMap(),
+            afterUpdate = held.size,
+            beyondCap = ready.size - today.size,
+            nextAt = (recent.map { it + settings.minAgeDays * DAY_MS } + held.mapNotNull { it.until }).minOrNull(),
         )
     }
 }

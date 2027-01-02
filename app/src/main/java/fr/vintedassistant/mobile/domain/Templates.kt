@@ -31,7 +31,7 @@ object ListingTemplates {
             if (article.color.isNotBlank()) add("Couleur : ${article.color}")
             add("")
             add("Envoi rapide et soigné.")
-            add("Une question, une envie de lot ? Écris-moi !")
+            add("Une question, une envie de lot ? Écrivez-moi !")
         }
         val keywords = hashtags(article)
         val description = (lines + if (keywords.isNotBlank()) listOf("", keywords) else emptyList())
@@ -112,9 +112,9 @@ object ReplyTemplates {
         }
         if (BuyerTopic.SIZE in found) {
             parts += if (article.size.isNotBlank()) {
-                "Il s'agit d'une taille ${article.size}. Je peux te donner des mesures précises si besoin."
+                "Il s'agit d'une taille ${article.size}. Je peux vous donner des mesures précises si besoin."
             } else {
-                "Je te prends les mesures et je reviens vers toi."
+                "Je prends les mesures et je reviens vers vous."
             }
         }
         if (BuyerTopic.CONDITION in found) {
@@ -124,10 +124,10 @@ object ReplyTemplates {
                 "Tous les détails de l'état sont visibles sur les photos."
             }
         }
-        if (BuyerTopic.PHOTOS in found) parts += "Je peux t'envoyer d'autres photos si tu veux."
+        if (BuyerTopic.PHOTOS in found) parts += "Je peux vous envoyer d'autres photos si vous le souhaitez."
         if (BuyerTopic.SHIPPING in found) parts += "J'envoie sous 1 à 2 jours après l'achat, bien emballé."
         if (BuyerTopic.PRICE in found) {
-            parts += "Tu peux me faire une offre directement sur l'annonce, et je fais un prix sur les lots."
+            parts += "Vous pouvez me faire une offre directement sur l'annonce, et je fais un prix sur les lots."
         }
         parts += "Bonne journée !"
         return parts.joinToString(" ")
@@ -137,11 +137,11 @@ object ReplyTemplates {
     fun favoriteMessage(article: Article, offerCents: Long?): String {
         val offer = offerCents?.takeIf { it in 1 until article.priceCents }
         return buildString {
-            append("Bonjour ! J'ai vu que « ${article.title} » te plaît.")
+            append("Bonjour ! J'ai vu que « ${article.title} » vous plaît.")
             if (offer != null) {
-                append(" Si ça t'intéresse toujours, je peux te le faire à ${Money.formatEuros(offer)}.")
+                append(" Si cela vous intéresse toujours, je peux vous le proposer à ${Money.formatEuros(offer)}.")
             } else {
-                append(" Si tu as une question, n'hésite pas.")
+                append(" Si vous avez une question, n'hésitez pas.")
             }
             append(" Bonne journée !")
         }
@@ -149,13 +149,14 @@ object ReplyTemplates {
 }
 
 /**
- * Réponse préparée dès qu'une notification Vinted arrive (message, offre, favori) pour un article reconnu.
+ * Réponse préparée dès qu'une notification Vinted arrive (message, offre) pour un article reconnu.
+ * Un favori passe par [FavoriteOffer] : son montant doit tenir la marge nette.
  * Rien n'est envoyé : le texte est proposé dans une notification, à copier et coller dans Vinted.
  */
 object QuickReply {
     data class Prepared(val articleId: Long, val kind: VintedEventKind, val heading: String, val message: String)
 
-    fun prepare(kind: VintedEventKind, title: String, text: String, article: Article, priceDropPercent: Int): Prepared? {
+    fun prepare(kind: VintedEventKind, title: String, text: String, article: Article): Prepared? {
         val body = text.trim().let { t -> val p = title.trim(); if (p.isNotEmpty() && t.startsWith("$p:")) t.removePrefix("$p:").trim() else t }
         return when (kind) {
             VintedEventKind.MESSAGE -> Prepared(article.id, kind, "Réponse prête : ${article.title.take(40)}", ReplyTemplates.reply(body, article))
@@ -165,11 +166,6 @@ object QuickReply {
                 val head = if (advice.decision == OfferDecision.ACCEPT) "Offre ${Money.formatEuros(offer)} : à accepter"
                     else "Offre ${Money.formatEuros(offer)} : contre-proposer ${Money.formatEuros(advice.amountCents)}"
                 Prepared(article.id, kind, head, advice.messageToBuyer)
-            }
-            VintedEventKind.FAVORITE -> {
-                val price = PriceAdvisor.suggestDrop(article.priceCents, article.floorPriceCents, priceDropPercent)
-                val head = "Favori : ${article.title.take(40)}" + (price?.let { " (offre conseillée ${Money.formatEuros(it)})" } ?: "")
-                Prepared(article.id, kind, head, ReplyTemplates.favoriteMessage(article, price))
             }
             else -> null
         }

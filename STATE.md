@@ -1,11 +1,25 @@
 # STATE
 
 ## État actuel
-- Version 1.90.0 (versionCode 195) sur la branche `feat/1.90-hygiene-catalogue`, au-dessus de la 1.89.0 (PR 44), de la 1.88.0 (PR 43) et de la 1.87.0 (PR 42). `dev/reprise` est en 1.86.0.
-- Vérifié en local : 581 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Version 1.95.1 (versionCode 208) sur la branche `feat/1.91-offres-favoris` (PR 46, non fusionnée), au-dessus de `dev/reprise`, qui est en 1.90.0 (PR 42 à 45 fusionnées).
+- Vérifié en local : 644 tests unitaires, 0 échec ; tests instrumentés compilés, non lancés. CI en lancement manuel.
+- Retour du Pixel sur la 1.91.1 : réglages, compteurs, stock et ventes lus à l'écran. Restent à confirmer : texte réel des favoris Vinted et ouverture de la conversation.
 - En service : catalogue, stock, marges, ventes multi-plateformes (Vinted, Leboncoin, eBay, Opla, Depop), eBay par API officielle, Vinted intégré (bêta assistée), Opla intégré (sans remplissage), suivi des erreurs, cadencement (`HumanScheduler`), préparation en lot (CSV, paquets), optimiseur (titres, prix, descriptions, formats par plateforme, photos), planification (créneaux, rappels, couvertures), macros photo, sauvegarde chiffrée, accès de Muse (Drive, import de modifications, serveur Tailscale ; `docs/MUSE-ACCES.md`).
 
 ## Dernières modifications
+- 1.95.1 : un bordereau eBay noté au tarif du port est remplacé par le coût réel, sans réseau ; les fiches avec coût mais sans achat sont rattachées au produit de même coût et de même nom, au lancement. Base inchangée (v25).
+- 1.95.0 : net eBay réel (port payé par l'acheteur ajouté, bordereau retiré, ventes des 90 derniers jours corrigées à la synchro) ; les virements eBay sont traités comme des retraits du solde et répartis automatiquement sur les ventes, de la plus ancienne à la plus récente, aussi en tâche de fond. À vérifier sur le Pixel. Base inchangée (v25).
+- 1.94.2 : carte « Bénéfice net » des Ventes : période vide annoncée comme telle, mois dernier et année précédente affichés.
+- 1.94.1 : les photos des fiches de l'utilisateur priment sur celles du fournisseur (stock, réassort, choix d'achat, « Créer la fiche » d'un bijou déjà vendu).
+- 1.94.0 : les fiches sans coût sont rattachées à leur achat par la photo (identique, ou IA du téléphone quand un produit se détache nettement), au lancement une fois par jour et après un import ; annulable. Fiabilité de l'IA à vérifier sur le Pixel. Base inchangée (v25).
+- 1.93.0 : import fournisseur limité aux bijoux (le reste est nommé et écarté, avec sa part de port) ; « Importer toutes mes commandes » ouvre les boutons « View Order ». À vérifier sur le Pixel. Base inchangée (v25).
+- 1.92.2 : les favoris les plus récents prennent les premiers créneaux de la file ; la lecture dit combien sont déjà préparés. Retour du Pixel : 18 favoris lus, 0 nouveau, les récents étant en fin de file.
+- 1.92.1 : tous les textes destinés aux clients vouvoient (offre sur favori, réponses, contre-offres, annonces générées), avec un test. Les descriptions déjà enregistrées ne sont pas réécrites. Retour du Pixel sur la 1.92.0 : la lecture des favoris fonctionne (19 offres préparées).
+- 1.92.0 : « Lire mes favoris » sur la page de notifications du Vinted intégré (texte affiché, à la demande, aucun envoi), titres Vinted différents rattachés à la main puis mémorisés (sur le téléphone, hors sauvegarde), offre fermée d'office réouvrable. À vérifier sur le Pixel : forme de la page de notifications de vinted.fr. Base inchangée (v25).
+- 1.91.3 : ligne pour Centre, champ facultatif `benefice.estime` (contrat toujours en version 1).
+- 1.91.2 : retours du Pixel. Raison de la pause des baisses et offres eBay affichée avec le champ à remplir ; compteurs de Republier complétés (« À publier », « En attente ») et liste vide expliquée ; pochettes offertes avant le premier emballage payé plus comptées comme charge manquante, détail des charges à confirmer ; chiffre d'affaires et argent reçu distingués ; marge de l'accueil « estimée ». Base inchangée (v25).
+- 1.91.1 : offre ouverte dans la conversation Vinted par la notification d'origine (repli sur l'annonce), favori rattaché à la fiche en ligne, favoris écartés au journal ; emballage, poids, port et étiquette eBay séparés, pourcentages annoncés « estimé » tant qu'une charge manque, plancher vide bloquant. Base inchangée (v25).
+- 1.91.0 : offres sur favoris (`domain/FavoriteOffer.kt`, `data/FavoriteOffers.kt`, `ui/offers`) : plancher de marge nette par fiche ou général, doublons écartés sur 14 jours, file cadencée, copie et ouverture en un geste, envoi confirmé à la main. Base v25. Journal des décisions dans `diagnostic_logs`.
 - 1.85.1 : listes de Ventes mises en cache ; Planification, Macros et Optimiseur lisent et écrivent hors du fil d'affichage (`SmallFiles`).
 - 1.85.0 : APK non débogable (`scripts/livrer.sh`), Stock avec la liste en tête, détails de l'accueil en feuille basse, typographie à chiffres fixes, rail latéral dès 600 dp, collecte liée au cycle de vie.
 - 1.84.0 : passage eBay quotidien automatique, retenu sous la marge plancher ou si une mention est à vérifier.
@@ -69,7 +83,8 @@
 - Mesures batterie, mémoire et stabilité sur le Pixel (écran allumé et verrouillé) : à faire par l'utilisateur, avec le rapport du suivi des erreurs.
 
 ## Prochaine étape immédiate
-- Essai de la 1.80.0 sur le Pixel (accueil, export des livres).
+- Essai de la 1.91.3 sur le Pixel : premier favori réel (pseudo, article, conversation ouverte), réglages Emballage et port, coût moyen d'une étiquette eBay à saisir.
+- PR 46 : à fusionner seulement avec l'accord de Mickaël.
 - Depop : corriger Catégorie, Marque, État, Occasion à partir du diagnostic pris après « Remplir ».
 - Restauration prouvée par test local (base, photos, réglages) ; 2.0 après une semaine sans anomalie.
 ## 1.90.0

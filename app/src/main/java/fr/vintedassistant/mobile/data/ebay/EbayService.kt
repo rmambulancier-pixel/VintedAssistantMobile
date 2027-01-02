@@ -28,8 +28,12 @@ class EbayService(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Mentions d'annonce déjà validées à la main (contrôle des annonces). */
     private val wordingChecked: () -> Set<String> = { emptySet() },
-    /** Prix (centimes) et coût envoi compris : la marge plancher tient-elle ? Par défaut non : rien ne baisse seul. */
-    private val keepsMargin: suspend (Long, Long) -> Boolean = { _, _ -> false },
+    /** Prix (centimes) et coût envoi compris : ce qui empêche de baisser seul, ou null. Par défaut : rien ne baisse seul. */
+    private val marginProblem: suspend (Long, Long) -> String? = { _, _ -> "marge non vérifiée" },
+    /** Coût moyen d'une étiquette eBay (Réglages), 0 si non renseigné. */
+    private val labelCents: suspend () -> Long = { 0 },
+    /** Tarif du port demandé à l'acheteur (Réglages). */
+    private val chargedCents: suspend () -> Long = { 0 },
 ) {
     /** Dates de suivi (offres, baisses, remises en ligne) et remises en ligne en attente, gardées sur le téléphone. */
     interface Marks {
@@ -240,7 +244,7 @@ class EbayService(
             val budget = budget(ins.limits, marks, now)
             val plan = EbayBoost.plan(advice, relistOn = relist && ins.interested != null, dropOn = drops, budget = budget)
             val (go, wait) = if (!auto) plan to emptyList() else plan.partition { a -> mayRunAlone(a) }
-            held += wait.map { a -> "« ${a.group.lead.title.take(30)} » " + if (a.action == EbayBoost.Action.DROP) "baisse sous ta marge plancher" else "mention à vérifier" }
+            held += wait.map { a -> "« ${a.group.lead.title.take(30)} » " + if (a.action == EbayBoost.Action.DROP) "baisse retenue : ${dropProblem(a)}" else "mention à vérifier" }
             boost = runBoost(go, marks)
             errors += boost.errors
             if (boost.limit) limit = true
@@ -272,8 +276,11 @@ class EbayService(
         )
     }
 
+    private suspend fun dropProblem(a: EbayBoost.Advice): String? =
+        a.dropTo?.let { to -> marginProblem(to, a.group.pieces.maxOf { it.costCents }) ?: return null } ?: "prix à fixer"
+
     private suspend fun mayRunAlone(a: EbayBoost.Advice): Boolean = when (a.action) {
-        EbayBoost.Action.DROP -> a.dropTo?.let { to -> keepsMargin(to, a.group.pieces.maxOf { it.costCents }) } ?: false
+        EbayBoost.Action.DROP -> dropProblem(a) == null
         EbayBoost.Action.RELIST -> wordingHits(a.group.pieces).isEmpty()
         EbayBoost.Action.WAIT -> true
     }
@@ -555,7 +562,7 @@ class EbayService(
         val errors = mutableListOf<String>()
         val held = mutableListOf<String>()
         for (p in plans) {
-            if (auto && !keepsMargin(p.offerCents, p.costCents)) { held += "« ${p.title.take(30)} » offre sous ta marge plancher"; continue }
+            if (auto) marginProblem(p.offerCents, p.costCents)?.let { held += "« ${p.title.take(30)} » offre retenue : $it" }?.let { continue }
             try {
                 buyers += client.sendOffer(p.listingId, p.offerCents, fr.vintedassistant.mobile.domain.EbayAutopilot.message(p.offerCents))
                 offers++
@@ -673,7 +680,9 @@ class EbayService(
         val now = clock()
         val since = maxOf(vault.lastOrderSync - DAY_MS, now - 30 * DAY_MS)
         var newSales = 0
-        val lines = client.orders(since).filter { !it.cancelled }
+        // Lecture plus large que les nouvelles ventes : les ventes déjà notées sont aussi corrigées (port, bordereau).
+        val all = client.orders(minOf(since, now - REPAIR_DAYS * DAY_MS)).filter { !it.cancelled }
+        val lines = all.filter { it.createdAt == 0L || it.createdAt >= since }
         val articles = repository.articles.first()
         val used = mutableSetOf<Long>()
         for (line in lines) {
@@ -692,6 +701,12 @@ class EbayService(
                 }
             }
         }
+        val label = labelCents()
+        var corrected = 0
+        val charged = chargedCents()
+        for (line in all) for (unit in 1..line.quantity) {
+            if (repository.fixEbaySale(line.marker(unit), line.priceCents, line.deliveryCents, label, vault.freeShippingCents, charged)) corrected++
+        }
         // Vendues ailleurs : l'annonce eBay ne doit plus proposer ces pièces.
         var adjusted = 0
         val fresh = repository.articles.first().associateBy { it.id }
@@ -708,7 +723,9 @@ class EbayService(
             adjusted++
         }
         vault.lastOrderSync = now
-        var report = "eBay : $newSales vente(s) enregistrée(s)" + (if (adjusted > 0) ", $adjusted annonce(s) ajustée(s)" else "") + "."
+        var report = "eBay : $newSales vente(s) enregistrée(s)" +
+            (if (corrected > 0) ", $corrected corrigée(s) (port et bordereau)" else "") +
+            (if (label <= 0 && vault.freeShippingCents <= 0 && all.any { it.deliveryCents > 0 }) ", coût du bordereau à renseigner dans Réglages" else "") + (if (adjusted > 0) ", $adjusted annonce(s) ajustée(s)" else "") + "."
         if (check && now - vault.lastListingCheck >= CHECK_EVERY_MS) {
             val check = runCatching { checkListings() }.getOrNull()
             if (check != null && lastReview.any { it.verdict != EbayCheck.Verdict.OK }) report += " " + check
@@ -789,6 +806,8 @@ class EbayService(
     }
 
     companion object {
+        /** Commandes relues pour corriger le net des ventes déjà notées. */
+        const val REPAIR_DAYS = 90L
         /** Contrôle des annonces pendant la synchronisation : au plus toutes les deux heures. */
         const val CHECK_EVERY_MS = 2 * 60 * 60 * 1000L
     }

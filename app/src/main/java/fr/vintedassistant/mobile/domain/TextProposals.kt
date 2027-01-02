@@ -103,7 +103,7 @@ object TextProposals {
             TextStructure.SPECS to blocks(list, body),
             TextStructure.SHORT to "$name. $others".trim(),
             if (body.isEmpty()) null else TextStructure.STORY to blocks(body, sentences(attributes)),
-            kind?.let { TextStructure.QUESTION to blocks("Tu cherches ${it.question} ?\n$list", "Une question ? Écris-moi.") },
+            kind?.let { TextStructure.QUESTION to blocks("Vous cherchez ${it.question} ?\n$list", "Une question ? Écrivez-moi.") },
             TextStructure.SECTIONS to blocks("Le bijou\n" + body.ifEmpty { "$name." }, "En détail\n$list", "Envoi\nEmballage soigné."),
         )
     }

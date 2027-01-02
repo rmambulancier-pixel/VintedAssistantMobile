@@ -99,6 +99,11 @@ object FundsSync {
     }
 
     private suspend fun reconcileLocked(ctx: Context): State {
+        // Net eBay d'abord : la répartition du solde se calcule sur le coût réel du bordereau.
+        val container = (ctx.applicationContext as VintedBoostApp).container
+        val settings = container.settingsStore.current()
+        val offered = runCatching { container.ebay.vault.freeShippingCents }.getOrDefault(0L)
+        container.articleRepository.fixEbayLabels(settings.ebayLabelCents, offered, settings.ebayChargedCents)
         val lecture = MoneyPilotExchange.read(ctx)
         val banque = lecture.banque ?: return State(lecture)
         val repo = (ctx.applicationContext as VintedBoostApp).container.articleRepository
@@ -106,6 +111,8 @@ object FundsSync {
         val sales = repo.sales.first().map { FundsTracking.fromSale(it) }
         val journal = repo.fundsJournal()
         val result = FundsTracking.reconcile(sales, transfers, journal, System.currentTimeMillis(), historyBefore = historyBefore(ctx))
+        // Répartition automatique du solde : copie de la base avant, comme pour une validation à la main.
+        if (result.newDecisions.any { it.kind == FundsTracking.Kind.BALANCE }) backupBeforeValidation(ctx)
         repo.addFundsDecisions(result.newDecisions)
         val proven = FundsTracking.withBankProof(sales, transfers, result.links)
         val updated = repo.applyBankProof(sales, proven)

@@ -117,16 +117,17 @@ object EtalLine {
     }
 
     /**
-     * Document publié pour Centre (contrat version 1) : {version, genere, principal, statut, ton, benefice?: {texte, ton},
+     * Document publié pour Centre (contrat version 1) : {version, genere, principal, statut, ton, benefice?: {texte, ton, estime?},
      * donneesDu?, details?: [{libelle, valeur, ton}]}. [dataAt] : dernier traitement réussi des ventes et des commandes,
-     * jamais l'heure de la réponse ([generatedAt]) ; inconnu, il est omis.
+     * jamais l'heure de la réponse ([generatedAt]) ; inconnu, il est omis. [estimated] : une charge du mois manque ou reste à
+     * confirmer ([MarginFacts.gaps]) ; null, on ne le sait pas et le champ est omis. Centre ajoute « est. » lui-même.
      */
-    fun document(line: Reading, profit: Pair<String, Tone>?, generatedAt: String, dataAt: String? = null, details: List<Detail> = emptyList()): JSONObject =
+    fun document(line: Reading, profit: Pair<String, Tone>?, generatedAt: String, dataAt: String? = null, details: List<Detail> = emptyList(), estimated: Boolean? = null): JSONObject =
         JSONObject().put("version", 1).put("genere", generatedAt)
             .put("principal", line.main).put("statut", line.status).put("ton", line.tone.word)
             .put("barres", JSONArray())
             .apply {
-                profit?.let { put("benefice", JSONObject().put("texte", it.first).put("ton", it.second.word)) }
+                profit?.let { put("benefice", JSONObject().put("texte", it.first).put("ton", it.second.word).apply { estimated?.let { e -> put("estime", e) } }) }
                 dataAt?.let { put("donneesDu", it) }
                 if (details.isNotEmpty()) put("details", JSONArray().apply {
                     details.take(DETAILS_MAX).forEach { put(JSONObject().put("libelle", it.label).put("valeur", it.value).put("ton", it.tone.word)) }

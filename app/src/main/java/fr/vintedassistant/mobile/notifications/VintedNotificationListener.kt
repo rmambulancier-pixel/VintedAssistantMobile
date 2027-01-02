@@ -36,13 +36,14 @@ class VintedNotificationListener : NotificationListenerService() {
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
             ?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return
+        remember(sbn, platform, title, text)
         val key = "${sbn.key}|${sbn.postTime}"
         val container = (applicationContext as VintedBoostApp).container
         val repository = container.articleRepository
         scope.launch {
             try {
                 if (!fr.vintedassistant.mobile.domain.SellerApps.keep(sbn.packageName, title, text, repository.articles.first())) return@launch
-                val handled = repository.processNotification(key, sbn.postTime, title, text, container.settingsStore.current().priceDropPercent, platform)
+                val handled = repository.processNotification(key, sbn.postTime, title, text, platform)
                 // eBay : une vente annoncée déclenche la lecture des commandes (prix exact, fiche sortie du stock).
                 if (platform == "eBay") fr.vintedassistant.mobile.data.ebay.EbaySyncWorker.now(applicationContext)
                 handled.sale?.let { sale ->
@@ -66,11 +67,33 @@ class VintedNotificationListener : NotificationListenerService() {
                     }.getOrNull()
                     SaleNotifier.notify(applicationContext, sale, listOfNotNull(insight, reminder, relist).joinToString(" ").ifBlank { null })
                 }
+                if (fr.vintedassistant.mobile.domain.VintedNotificationClassifier.classify(title, text) == fr.vintedassistant.mobile.domain.VintedEventKind.FAVORITE &&
+                    container.favoriteOffers.ingest() > 0
+                ) fr.vintedassistant.mobile.reminders.OfferReminder.schedule(applicationContext)
                 handled.reply?.let { ReplyNotifier.notify(applicationContext, it, platform) }
             } catch (e: Exception) {
                 // Une notification perdue n'est pas grave ; on ne fait jamais planter le service.
             }
         }
+    }
+
+    /** Étal vient de redémarrer : les favoris encore affichés gardent leur destination. */
+    override fun onListenerConnected() {
+        runCatching {
+            activeNotifications.orEmpty().forEach { sbn ->
+                val platform = fr.vintedassistant.mobile.domain.SellerApps.platformOf(sbn.packageName) ?: return@forEach
+                val extras = sbn.notification?.takeIf { it.flags and Notification.FLAG_GROUP_SUMMARY == 0 }?.extras ?: return@forEach
+                remember(
+                    sbn, platform, extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                    (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty(),
+                )
+            }
+        }
+    }
+
+    private fun remember(sbn: StatusBarNotification, platform: String, title: String, text: String) {
+        if (platform == "Vinted" && fr.vintedassistant.mobile.domain.VintedNotificationClassifier.classify(title, text) == fr.vintedassistant.mobile.domain.VintedEventKind.FAVORITE)
+            NoticeLinks.remember(sbn.key, platform, sbn.postTime, sbn.notification?.contentIntent)
     }
 
     override fun onDestroy() {

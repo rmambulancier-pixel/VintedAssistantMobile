@@ -94,18 +94,28 @@ private fun VintedRepublish(
 ) {
     val context = LocalContext.current
     val livePlatforms = LocalLivePlatforms.current
+    val toPublish = fr.vintedassistant.mobile.ui.renewal.rememberToPublish()
     LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (plan == null) {
             item { CircularProgressIndicator(Modifier.padding(16.dp)) }
             return@LazyColumn
         }
         item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StatRow(
+                "À publier" to toPublish.size.toString(),
                 "À mettre à jour" to plan.updates.size.toString(),
                 "À republier" to plan.today.size.toString(),
-                "Fait aujourd'hui" to "${plan.doneToday} / ${settings.republishMaxPerDay}",
-                "Trop récents" to plan.waiting.toString(),
             )
+            StatRow(
+                "Republiées aujourd'hui" to "${plan.doneToday} / ${settings.republishMaxPerDay}",
+                "En attente" to plan.waiting.toString(),
+            )
+            Text(
+                "À publier : bijoux à mettre sur Vinted, sans annonce à remplacer. Les autres cases comptent tes annonces déjà en ligne.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -121,7 +131,7 @@ private fun VintedRepublish(
             }
         }
         item { RhythmCard(settings, onUpdateSettings) }
-        item { fr.vintedassistant.mobile.ui.renewal.ToPublishSection(onPrepare) }
+        if (toPublish.isNotEmpty()) item { fr.vintedassistant.mobile.ui.renewal.ToPublishList(toPublish, onPrepare) }
         if (plan.updates.isNotEmpty()) {
             item {
                 SectionTitle("À mettre à jour sur place (${plan.updates.size})")
@@ -170,7 +180,7 @@ private fun VintedRepublish(
         if (plan.today.isEmpty()) {
             item {
                 Text(
-                    if (plan.remainingQuota == 0) "Quota du jour atteint. Bravo !" else "Rien à republier aujourd'hui.",
+                    plan.emptyReason(settings.republishMinAgeDays),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

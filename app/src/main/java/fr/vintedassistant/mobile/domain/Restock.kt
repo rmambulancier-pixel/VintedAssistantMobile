@@ -42,7 +42,7 @@ object Restock {
             Advice(
                 key = p.key,
                 title = p.template?.title?.takeIf { it.isNotBlank() } ?: p.name,
-                imageFile = p.template?.photos?.firstOrNull() ?: p.imageFile,
+                imageFile = p.cover,
                 sold = own.size,
                 remaining = remaining,
                 inTransit = p.inTransit,

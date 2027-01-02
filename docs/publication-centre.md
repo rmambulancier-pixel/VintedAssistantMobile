@@ -13,7 +13,7 @@ pour parler avec Centre : publier sa propre ligne et prévenir Centre quand elle
 { "version": 1, "genere": "2026-12-18T19:00:00+01:00", "donneesDu": "2026-12-18T18:42:10+01:00",
   "principal": "Ventes du mois : 105,00 €", "statut": "Aucun colis à déposer · 3 ventes", "ton": "vert",
   "barres": [],
-  "benefice": { "texte": "Bénéfice après charges 42,00 € · 40,0 %", "ton": "orange" },
+  "benefice": { "texte": "Bénéfice après charges 42,00 € · 40,0 %", "ton": "orange", "estime": true },
   "details": [ { "libelle": "Ventes du mois", "valeur": "3", "ton": "normal" } ] }
 ```
 
@@ -25,6 +25,9 @@ pour parler avec Centre : publier sa propre ligne et prévenir Centre quand elle
 - `benefice` : bénéfice du mois, 40 caractères au plus. Déduit : coût d'achat, frais de plateforme et d'envoi, emballage,
   cotisations, impôt. Même calcul que l'accueil, Ventes et l'audit. `ton` suit les seuils du téléphone, `normal` s'ils ne
   sont pas réglés. Absent sans vente datée ce mois-ci, ou si le contrôle des chiffres trouve une incohérence.
+- `benefice.estime` (facultatif, booléen, 1.91.3) : `true` dès qu'une charge d'une vente du mois manque ou reste à confirmer
+  (coût d'achat, emballage, étiquette eBay, commission Depop), `false` quand toutes sont notées, absent si Étal n'a pas pu le
+  vérifier. Même règle que Ventes et l'accueil (`MarginFacts`). `texte` ne change pas : Centre ajoute « est. » lui-même.
 - `genere` : heure de la réponse. `donneesDu` (facultatif, 1.82.0) : dernier traitement réussi des ventes et des
   commandes, c'est-à-dire la dernière écriture validée en base ou la dernière lecture complète des commandes eBay.
   Absent s'il est inconnu (première ouverture, sauvegarde restaurée).

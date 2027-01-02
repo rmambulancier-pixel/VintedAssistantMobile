@@ -12,6 +12,7 @@ import android.os.Build
 import fr.vintedassistant.mobile.VintedBoostApp
 import fr.vintedassistant.mobile.data.Freshness
 import fr.vintedassistant.mobile.domain.EtalLine
+import fr.vintedassistant.mobile.domain.MarginFacts
 import fr.vintedassistant.mobile.domain.ModelStock
 import fr.vintedassistant.mobile.domain.NetMargin
 import fr.vintedassistant.mobile.domain.PlatformTally
@@ -69,6 +70,8 @@ object CentreExchange {
         val profit = if (sound) EtalLine.netProfit(NetMargin.ofPeriod(sales, params)) else null
         val now = System.currentTimeMillis()
         val all = c.articleRepository.sales.first()
+        // Même règle que Ventes et l'accueil ; contrôle impossible : null, le champ n'est pas publié.
+        val estimated = runCatching { MarginFacts.gaps(sales, all).isNotEmpty() }.getOrNull()
         val articles = c.articleRepository.articles.first()
         val listings = c.articleRepository.platformListings.first()
         val stock = StockLedger.build(c.purchaseRepository.orders.first(), articles)
@@ -81,7 +84,7 @@ object CentreExchange {
         )
         val dataAt = Freshness.last(ctx, runCatching { c.ebay.vault.lastOrderSync }.getOrDefault(0L))
             ?.let { Instant.ofEpochMilli(it).atZone(zone).toOffsetDateTime().withNano(0).toString() }
-        return EtalLine.document(line, profit, OffsetDateTime.now().withNano(0).toString(), dataAt, details).toString()
+        return EtalLine.document(line, profit, OffsetDateTime.now().withNano(0).toString(), dataAt, details, estimated).toString()
     }
 
     /** Prévient Centre que la ligne d'Étal a changé ; sans Centre installé, la diffusion se perd sans erreur. */

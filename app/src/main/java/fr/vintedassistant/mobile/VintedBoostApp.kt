@@ -109,7 +109,7 @@ class VintedBoostApp : Application() {
                     // 1.77.0 : plancher des fiches au coût moyen pondéré du stock restant de leur bijou.
                     val stock = fr.vintedassistant.mobile.domain.StockLedger.build(o, a)
                     val weighted = a.mapNotNull { art -> stock.productOf(art)?.weightedCostCents?.let { art.id to it } }.toMap()
-                    runCatching { fr.vintedassistant.mobile.notifications.NetMarginNotifier.check(this@VintedBoostApp, s, a, p, weighted) }
+                    runCatching { fr.vintedassistant.mobile.notifications.NetMarginNotifier.check(this@VintedBoostApp, s, a, p, weighted, container.favoriteOffers.terms.first().packagingCents) }
                 }
         }
     }
@@ -193,10 +193,15 @@ class AppContainer(context: Context) {
         fr.vintedassistant.mobile.data.ebay.EbayService(vault, fr.vintedassistant.mobile.data.ebay.EbayClient(vault), articleRepository, photoStore,
             // Même liste que l'écran Stock : une mention validée là-bas ne retient plus la remise en ligne.
             wordingChecked = { context.getSharedPreferences("coherence", Context.MODE_PRIVATE).getStringSet("ignored", emptySet()).orEmpty() },
-            keepsMargin = { price, cost ->
-                val packaging = fr.vintedassistant.mobile.domain.Supplies.packagingCents(supplies.items.first(), articleRepository.sales.first(), "eBay")
-                fr.vintedassistant.mobile.domain.EbayAutopilot.keepsMargin(price, cost, packaging, settingsStore.current().netMargin)
-            })
+            marginProblem = { price, cost ->
+                val s = settingsStore.current()
+                val packaging = fr.vintedassistant.mobile.domain.Supplies.forecastCents(supplies.items.first(), articleRepository.sales.first(), "eBay", s.packagingDefaultCents)
+                fr.vintedassistant.mobile.domain.EbayAutopilot.marginProblem(
+                    price, cost, packaging, fr.vintedassistant.mobile.domain.EbayShipping(vault.freeShippingCents, s.ebayChargedCents, s.ebayLabelCents), s.netMargin,
+                )
+            },
+            labelCents = { settingsStore.current().ebayLabelCents },
+            chargedCents = { settingsStore.current().ebayChargedCents })
     }
 
     fun watchFreshness(context: Context) = fr.vintedassistant.mobile.data.Freshness.watch(context, database)
@@ -204,6 +209,9 @@ class AppContainer(context: Context) {
     val incidents = fr.vintedassistant.mobile.data.IncidentStore(context)
     /** Cadencement des tâches automatiques (HumanScheduler). */
     val pacer = fr.vintedassistant.mobile.scheduler.Pacer(context, database.schedulerStateDao())
+
+    /** Offres sur favoris : marge vérifiée, file cadencée, envoi à la main. */
+    val favoriteOffers = fr.vintedassistant.mobile.data.FavoriteOffers(database, articleRepository, supplies, settingsStore, pacer, fr.vintedassistant.mobile.data.VintedTitles(context))
 
     val dataExport = fr.vintedassistant.mobile.data.DataExport(context, database, articleRepository, purchaseRepository, incidents, supplies)
 

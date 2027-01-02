@@ -56,6 +56,12 @@ fun FundsBanner(state: FundsSync.State?, sales: List<Sale>, onReview: () -> Unit
             Text("Fonds des ventes", style = MaterialTheme.typography.titleSmall)
             Text("Reçu ce mois : ${Money.formatEuros(all.receivedThisMonth.cents)} (${all.receivedThisMonth.saleIds.size})",
                 style = MaterialTheme.typography.bodyMedium)
+            val before = remember(fs) { FundsTracking.soldBefore(fs, all.receivedThisMonth.saleIds, YearMonth.now()) }
+            Text(
+                "Argent arrivé ce mois, frais retirés" + (if (before > 0) ", dont $before vente(s) conclue(s) plus tôt" else "") +
+                    ". Ce n'est pas le chiffre d'affaires du mois, qui compte les ventes conclues ce mois au prix de vente.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(
                 "Fonds libérés ${Money.formatEuros(all.releasedNotReceived.cents)} • transfert demandé " +
                     "${Money.formatEuros(all.transferRequested.cents)} • avant libération ${Money.formatEuros(all.beforeRelease.cents)}",
@@ -170,7 +176,8 @@ fun FundsReviewSection(state: FundsSync.State?, sales: List<Sale>, onState: (Fun
                 androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(
                         "${kindLabel(d.kind)} : " + (transfers[d.transferId]?.let { "${it.platform} ${Money.formatEuros(it.amountCents)} du ${it.date.format(fmt)}" } ?: d.transferId) +
-                            (if (d.saleIds.isNotEmpty()) " → ${names(d.saleIds)}" else ""),
+                            (if (d.saleIds.isNotEmpty()) " → ${names(d.saleIds)}"
+                            else if (d.kind == FundsTracking.Kind.BALANCE) " : aucune vente entièrement soldée" else ""),
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { act { FundsSync.undo(context, d.seq) } }) { Text("Annuler", maxLines = 1, softWrap = false) }
@@ -189,6 +196,7 @@ fun kindLabel(k: FundsTracking.Kind) = when (k) {
     FundsTracking.Kind.HISTORY -> "Ancien virement validé en lot"
     FundsTracking.Kind.CHRONO -> "Apparié par ordre chronologique"
     FundsTracking.Kind.NOT_SALE -> "Hors vente (moins de 1 €)"
+    FundsTracking.Kind.BALANCE -> "Retrait du solde eBay"
 }
 
 /** Ligne de suivi des virements sur la fiche vente, avec marquage et édition des dates. */

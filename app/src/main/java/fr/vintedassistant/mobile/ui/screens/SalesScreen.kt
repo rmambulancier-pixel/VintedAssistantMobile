@@ -256,6 +256,7 @@ fun SalesScreen(
                 sale = sale,
                 netCents = Finance.netCents(sale, contributionRateBp),
                 netMargin = if (sale.counted) fr.vintedassistant.mobile.domain.NetMargin.ofSale(sale, netParams) else null,
+                missing = fr.vintedassistant.mobile.domain.MarginFacts.ofSale(sale, fr.vintedassistant.mobile.domain.MarginFacts.paidPackagingFrom(sales)),
                 date = if (sale.dateKnown) dateFormat.format(Date(sale.soldAt)) else "Date inconnue (import Vinted)",
                 due = if (sale.onVinted) ShippingDeadline.due(sale, now) else null,
                 onStatus = { actions.status(sale.id, it) },
@@ -332,6 +333,7 @@ private fun SaleCard(
     sale: Sale,
     netCents: Long,
     netMargin: fr.vintedassistant.mobile.domain.NetMargin.Breakdown? = null,
+    missing: List<String> = emptyList(),
     date: String,
     due: ShippingDeadline.Due?,
     onStatus: (ShippingStatus) -> Unit,
@@ -363,7 +365,7 @@ private fun SaleCard(
                 color = if (!sale.counted) MaterialTheme.colorScheme.outline
                 else if (netCents >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
-            netMargin?.let { NetMarginLine(it) }
+            netMargin?.let { NetMarginLine(it, missing = missing) }
             if (sale.counted) SalePayoutLine(sale)
             state?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall,

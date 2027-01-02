@@ -94,7 +94,7 @@ object ModelStock {
         val linked = stock.products.map { p ->
             val pieces = p.articles + extra[p.key].orEmpty()
             val t = p.template?.title?.takeIf { it.isNotBlank() } ?: p.name
-            model(p.key, t, p.template?.photos?.firstOrNull() ?: p.imageFile, pieces, p.notListed, p.inTransit)
+            model(p.key, t, p.cover, pieces, p.notListed, p.inTransit)
         }
         val loose = extra.filterKeys { k -> stock.products.none { it.key == k } }.map { (k, pieces) ->
             val first = pieces.minBy { it.id }

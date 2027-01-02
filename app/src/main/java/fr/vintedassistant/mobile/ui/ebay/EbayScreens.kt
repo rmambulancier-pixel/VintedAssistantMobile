@@ -193,7 +193,35 @@ fun EbaySettingsSection(onMessage: (String) -> Unit) {
         OutlinedButton(onClick = { run("Synchronisation…") { onMessage(service.sync()) } }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) {
             Text("Synchroniser maintenant")
         }
+        EbayPausedCard(service)
         if (vault.ready) EbayAutopilotSection(busy == null) { label, block -> run(label, block) }
+    }
+}
+
+/** Rappel, avec le champ à remplir, quand un réglage manquant met en pause les baisses et les offres automatiques. */
+@Composable
+internal fun EbayPausedCard(service: EbayService) {
+    val store = LocalContext.current.container().settingsStore
+    val s by store.settings.collectAsStateWithLifecycle()
+    val shipping = fr.vintedassistant.mobile.domain.EbayShipping(service.vault.freeShippingCents, s.ebayChargedCents, s.ebayLabelCents)
+    val why = fr.vintedassistant.mobile.domain.EbayAutopilot.paused(shipping, s.netMargin) ?: return
+    EbayPausedContent(why, askLabel = shipping.paidCents == null) { cents -> store.update { it.copy(ebayLabelCents = cents) } }
+}
+
+@Composable
+internal fun EbayPausedContent(why: String, askLabel: Boolean, onSave: (Long) -> Unit) {
+    var label by remember { mutableStateOf("") }
+    val cents = Money.parseEuros(label)?.takeIf { it in 1..10_000 }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Baisses et offres automatiques en pause", style = MaterialTheme.typography.titleSmall)
+            Text("Raison : $why", style = MaterialTheme.typography.bodySmall)
+            Text("Le reste continue : remises en ligne, publications, et tout ce que tu valides toi-même.", style = MaterialTheme.typography.bodySmall)
+            if (askLabel) {
+                Field("Coût moyen d'une étiquette (€)", label, { label = it }, decimal = true)
+                Button(onClick = { cents?.let(onSave) }, enabled = cents != null, modifier = Modifier.fillMaxWidth()) { Text("Enregistrer") }
+            }
+        }
     }
 }
 
