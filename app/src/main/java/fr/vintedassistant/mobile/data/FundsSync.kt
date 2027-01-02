@@ -106,6 +106,8 @@ object FundsSync {
         val sales = repo.sales.first().map { FundsTracking.fromSale(it) }
         val journal = repo.fundsJournal()
         val result = FundsTracking.reconcile(sales, transfers, journal, System.currentTimeMillis(), historyBefore = historyBefore(ctx))
+        // Répartition automatique du solde : copie de la base avant, comme pour une validation à la main.
+        if (result.newDecisions.any { it.kind == FundsTracking.Kind.BALANCE }) backupBeforeValidation(ctx)
         repo.addFundsDecisions(result.newDecisions)
         val proven = FundsTracking.withBankProof(sales, transfers, result.links)
         val updated = repo.applyBankProof(sales, proven)

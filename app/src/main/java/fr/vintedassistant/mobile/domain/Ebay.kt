@@ -264,6 +264,8 @@ object Ebay {
     data class OrderLine(
         val orderId: String, val lineItemId: String, val listingId: String, val sku: String, val quantity: Int,
         val priceCents: Long, val buyer: String, val createdAt: Long, val cancelled: Boolean,
+        /** Port payé par l'acheteur, par pièce ; 0 si eBay n'en indique pas. */
+        val deliveryCents: Long = 0,
     ) {
         /** Repère noté dans la vente, pour ne jamais l'enregistrer deux fois. */
         fun marker(unit: Int) = "${EbayCheck.ORDER_MARK}$orderId/$lineItemId#$unit"
@@ -281,11 +283,14 @@ object Ebay {
                 val l = lines.getJSONObject(j)
                 val qty = l.optInt("quantity", 1).coerceAtLeast(1)
                 val total = l.optJSONObject("lineItemCost")?.optString("value")?.let { Money.parseEuros(it) } ?: 0L
+                val delivery = (l.optJSONObject("deliveryCost")?.optJSONObject("shippingCost")
+                    ?: o.optJSONObject("pricingSummary")?.optJSONObject("deliveryCost")?.takeIf { lines.length() == 1 })
+                    ?.optString("value")?.let { Money.parseEuros(it) } ?: 0L
                 out += OrderLine(
                     orderId = o.optString("orderId"), lineItemId = l.optString("lineItemId"),
                     listingId = l.optString("legacyItemId"), sku = l.optString("sku"), quantity = qty,
                     priceCents = total / qty, buyer = o.optJSONObject("buyer")?.optString("username").orEmpty(),
-                    createdAt = created, cancelled = cancelled,
+                    createdAt = created, cancelled = cancelled, deliveryCents = delivery / qty,
                 )
             }
         }

@@ -176,7 +176,8 @@ fun FundsReviewSection(state: FundsSync.State?, sales: List<Sale>, onState: (Fun
                 androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(
                         "${kindLabel(d.kind)} : " + (transfers[d.transferId]?.let { "${it.platform} ${Money.formatEuros(it.amountCents)} du ${it.date.format(fmt)}" } ?: d.transferId) +
-                            (if (d.saleIds.isNotEmpty()) " → ${names(d.saleIds)}" else ""),
+                            (if (d.saleIds.isNotEmpty()) " → ${names(d.saleIds)}"
+                            else if (d.kind == FundsTracking.Kind.BALANCE) " : aucune vente entièrement soldée" else ""),
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { act { FundsSync.undo(context, d.seq) } }) { Text("Annuler", maxLines = 1, softWrap = false) }
@@ -195,6 +196,7 @@ fun kindLabel(k: FundsTracking.Kind) = when (k) {
     FundsTracking.Kind.HISTORY -> "Ancien virement validé en lot"
     FundsTracking.Kind.CHRONO -> "Apparié par ordre chronologique"
     FundsTracking.Kind.NOT_SALE -> "Hors vente (moins de 1 €)"
+    FundsTracking.Kind.BALANCE -> "Retrait du solde eBay"
 }
 
 /** Ligne de suivi des virements sur la fiche vente, avec marquage et édition des dates. */

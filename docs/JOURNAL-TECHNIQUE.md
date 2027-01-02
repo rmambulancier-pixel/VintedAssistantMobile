@@ -1788,6 +1788,13 @@ Demandes de Mickaël : un seul calcul du bénéfice, compteurs réconciliés, au
 - Android 17 (vérifié sur developer.android.com) : permission réseau local déjà demandée, orientation libre à partir de 600 dp (rail), icônes de widget petites. Android 18 (bêta, API 38 non ciblée) : partages avec `FLAG_GRANT_READ_URI_PERMISSION` explicite à revérifier écran par écran avant de cibler 38, WebView avec `allowContentAccess = true` déjà posé.
 - Aucune migration. Non vérifié : installation et rendu sur le Pixel, feuille basse, rail en grand écran.
 
+## 1.95.0 : net eBay et solde eBay
+
+- Constat : un virement eBay est un retrait du solde, pas le paiement d'une vente ; l'appariement par montant se trompait.
+- `EbayNet` : prix = pièce + port payé par l'acheteur (`lineItems.deliveryCost.shippingCost`), frais = bordereau (réglage « coût moyen d'une étiquette », à défaut le port offert). Une seule fois par vente (repères dans la note) ; un prix retouché à la main est conservé.
+- `FundsTracking.allocateBalance` : les retraits soldent les ventes eBay de la plus ancienne à la plus récente ; jamais une vente future ni de plus de 60 jours ; le reste non expliqué est signalé. Décision `BALANCE` au journal, annulable ; copie de la base avant application.
+- Limite : c'est une convention comptable, eBay ne dit pas quelle vente un retrait contient. Sans coût d'étiquette, les dernières ventes restent en attente.
+
 ## 1.94.2
 - Au 1er janvier, la carte affichait « sans objet (prix nul) » pour des périodes sans vente et masquait l'année écoulée.
 

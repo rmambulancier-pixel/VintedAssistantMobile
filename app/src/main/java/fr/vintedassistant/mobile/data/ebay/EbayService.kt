@@ -30,6 +30,8 @@ class EbayService(
     private val wordingChecked: () -> Set<String> = { emptySet() },
     /** Prix (centimes) et coût envoi compris : ce qui empêche de baisser seul, ou null. Par défaut : rien ne baisse seul. */
     private val marginProblem: suspend (Long, Long) -> String? = { _, _ -> "marge non vérifiée" },
+    /** Coût moyen d'une étiquette eBay (Réglages), 0 si non renseigné. */
+    private val labelCents: suspend () -> Long = { 0 },
 ) {
     /** Dates de suivi (offres, baisses, remises en ligne) et remises en ligne en attente, gardées sur le téléphone. */
     interface Marks {
@@ -676,7 +678,9 @@ class EbayService(
         val now = clock()
         val since = maxOf(vault.lastOrderSync - DAY_MS, now - 30 * DAY_MS)
         var newSales = 0
-        val lines = client.orders(since).filter { !it.cancelled }
+        // Lecture plus large que les nouvelles ventes : les ventes déjà notées sont aussi corrigées (port, bordereau).
+        val all = client.orders(minOf(since, now - REPAIR_DAYS * DAY_MS)).filter { !it.cancelled }
+        val lines = all.filter { it.createdAt == 0L || it.createdAt >= since }
         val articles = repository.articles.first()
         val used = mutableSetOf<Long>()
         for (line in lines) {
@@ -695,6 +699,11 @@ class EbayService(
                 }
             }
         }
+        val label = labelCents()
+        var corrected = 0
+        for (line in all) for (unit in 1..line.quantity) {
+            if (repository.fixEbaySale(line.marker(unit), line.priceCents, line.deliveryCents, label, vault.freeShippingCents)) corrected++
+        }
         // Vendues ailleurs : l'annonce eBay ne doit plus proposer ces pièces.
         var adjusted = 0
         val fresh = repository.articles.first().associateBy { it.id }
@@ -711,7 +720,9 @@ class EbayService(
             adjusted++
         }
         vault.lastOrderSync = now
-        var report = "eBay : $newSales vente(s) enregistrée(s)" + (if (adjusted > 0) ", $adjusted annonce(s) ajustée(s)" else "") + "."
+        var report = "eBay : $newSales vente(s) enregistrée(s)" +
+            (if (corrected > 0) ", $corrected corrigée(s) (port et bordereau)" else "") +
+            (if (label <= 0 && vault.freeShippingCents <= 0 && all.any { it.deliveryCents > 0 }) ", coût du bordereau à renseigner dans Réglages" else "") + (if (adjusted > 0) ", $adjusted annonce(s) ajustée(s)" else "") + "."
         if (check && now - vault.lastListingCheck >= CHECK_EVERY_MS) {
             val check = runCatching { checkListings() }.getOrNull()
             if (check != null && lastReview.any { it.verdict != EbayCheck.Verdict.OK }) report += " " + check
@@ -792,6 +803,8 @@ class EbayService(
     }
 
     companion object {
+        /** Commandes relues pour corriger le net des ventes déjà notées. */
+        const val REPAIR_DAYS = 90L
         /** Contrôle des annonces pendant la synchronisation : au plus toutes les deux heures. */
         const val CHECK_EVERY_MS = 2 * 60 * 60 * 1000L
     }

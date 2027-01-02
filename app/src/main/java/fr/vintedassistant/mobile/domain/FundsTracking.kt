@@ -86,7 +86,7 @@ object FundsTracking {
 
     /** HISTORY : ancien virement validé en lot par Mickael, reçu avant le suivi, sans vente rattachée. */
     /** CHRONO : même montant, attribué dans l'ordre chronologique ; NOT_SALE : virement de moins de 1 € (vérification bancaire). */
-    enum class Kind { AUTO, CONFIRMED, MANUAL, LEFT_PENDING, UNDONE, HISTORY, CHRONO, NOT_SALE }
+    enum class Kind { AUTO, CONFIRMED, MANUAL, LEFT_PENDING, UNDONE, HISTORY, CHRONO, NOT_SALE, BALANCE }
 
     data class Decision(val seq: Long, val kind: Kind, val transferId: String, val saleIds: List<Long> = emptyList(), val at: Long, val undoes: Long? = null)
 
@@ -98,11 +98,16 @@ object FundsTracking {
         return journal + Decision((journal.maxOf { it.seq }) + 1, Kind.UNDONE, target.transferId, target.saleIds, at, undoes = seq)
     }
 
-    /** Décisions à montrer : une remise en attente répétée du même virement ne compte qu'une fois, la dernière. */
+    /** Décisions à montrer : la dernière remise en attente seulement, et la dernière répartition du solde eBay. */
     fun shown(journal: List<Decision>): List<Decision> {
         val list = live(journal)
         val lastPark = list.filter { it.kind == Kind.LEFT_PENDING }.associate { it.transferId to it.seq }
-        return list.filter { it.kind != Kind.LEFT_PENDING || lastPark[it.transferId] == it.seq }
+        val balanced = list.filter { it.kind == Kind.BALANCE }.map { it.transferId }.toSet()
+        val last = list.filter { it.kind != Kind.LEFT_PENDING }.associate { it.transferId to it.seq }
+        return list.filter {
+            if (it.kind == Kind.LEFT_PENDING) lastPark[it.transferId] == it.seq
+            else it.transferId !in balanced || last[it.transferId] == it.seq
+        }
     }
 
     fun isParked(journal: List<Decision>, transferId: String): Boolean = live(journal).any { it.kind == Kind.LEFT_PENDING && it.transferId == transferId }
@@ -173,11 +178,31 @@ object FundsTracking {
         val parked = live.filter { it.kind == Kind.LEFT_PENDING }.map { it.transferId }.toSet()
         val blocked = journal.filter { it.kind == Kind.UNDONE }.map { it.transferId to it.saleIds.toSet() }.toSet()
         val byId = sales.associateBy { it.id }
-        val used = links.values.flatten().toMutableSet()
         val reviews = mutableListOf<Review>()
         val decisions = mutableListOf<Decision>()
         var seq = journal.maxOfOrNull { it.seq } ?: 0
         val all = transfers.distinctBy { it.id }.sortedWith(compareBy({ it.date }, { it.id }))
+
+        // eBay ne paie pas vente par vente : ses virements sont des retraits du solde, répartis sur les ventes.
+        val undone = journal.mapNotNull { it.undoes }.toSet()
+        val kept = live.filter { it.kind == Kind.MANUAL || it.kind == Kind.HISTORY }.map { it.transferId }.toSet() +
+            journal.filter { it.kind == Kind.BALANCE && it.seq in undone }.map { it.transferId }
+        val withdrawals = all.filter { isBalancePlatform(it.platform) && it.amountCents >= NOT_SALE_BELOW_CENTS && it.id !in kept }
+        val handled = withdrawals.map { it.id }.toSet()
+        val taken = kept.flatMap { links[it].orEmpty() }.toSet()
+        allocateBalance(sales.filter { it.id !in taken }, withdrawals, tolerance).forEach { share ->
+            val t = share.transfer
+            if (links[t.id]?.toSet() != share.settled.toSet()) {
+                decisions += Decision(++seq, Kind.BALANCE, t.id, share.settled, at)
+                links[t.id] = share.settled
+            }
+            if (share.surplusCents > tolerance && t.id !in parked) {
+                val old = historyBefore != null && t.date.isBefore(historyBefore)
+                reviews += Review(t.id, if (old) Issue.HISTORY else Issue.NO_MATCH, emptyList(), emptyList(), listOf(
+                    "${Money.formatEuros(share.surplusCents)} de ce retrait ${t.platform} ne correspondent à aucune vente notée dans Étal."))
+            }
+        }
+        val used = links.values.flatten().toMutableSet()
 
         links.forEach { (t, ids) ->
             if (ids.any { byId[it]?.active == false }) reviews += Review(t, Issue.CANCELLED_AFTER_MATCH, ids, emptyList(),
@@ -198,7 +223,7 @@ object FundsTracking {
         }.sortedWith(compareBy({ it.soldOn }, { it.id }))
 
         for (t in all) {
-            if (t.id in links) continue
+            if (t.id in links || t.id in handled) continue
             val historic = historyBefore != null && t.date.isBefore(historyBefore) && t.id !in parked
             fun link(ids: List<Long>, kind: Kind = Kind.AUTO) {
                 decisions += Decision(++seq, kind, t.id, ids, at)
@@ -296,6 +321,41 @@ object FundsTracking {
             }
         }
         return Result(decisions, links, reviews)
+    }
+
+    /** Plateformes dont les virements sont des retraits d'un solde, et non le paiement d'une vente. */
+    fun isBalancePlatform(platform: String): Boolean = SalePlatform.of(platform) == SalePlatform.EBAY
+
+    data class Share(val transfer: Transfer, val settled: List<Long>, val surplusCents: Long)
+
+    /**
+     * Répartit les retraits sur les ventes, la plus ancienne d'abord. Un retrait ne paie que des ventes déjà conclues
+     * (de 60 jours au plus) ; une vente est soldée par le retrait qui complète son net. Ce qui reste d'un retrait
+     * n'est jamais reporté sur une vente future. Une vente marquée reçue avant le premier retrait lu n'entre pas.
+     */
+    fun allocateBalance(sales: List<FundsSale>, withdrawals: List<Transfer>, tolerance: Long = TOLERANCE_CENTS): List<Share> {
+        val ordered = withdrawals.sortedWith(compareBy({ it.date }, { it.id }))
+        val first = ordered.firstOrNull()?.date ?: return emptyList()
+        val pool = sales.filter { s ->
+            val received = s.chain.dates[Step.RECEIVED]
+            s.active && s.soldOn != null && s.netCents > 0 && isBalancePlatform(s.platform) &&
+                !(received?.source == Source.MANUAL && received.date != null && received.date.isBefore(first))
+        }.sortedWith(compareBy({ it.soldOn }, { it.id }))
+        val due = pool.associate { it.id to it.netCents }.toMutableMap()
+        return ordered.map { t ->
+            var credit = t.amountCents
+            val settled = mutableListOf<Long>()
+            for (s in pool) {
+                if (credit <= 0) break
+                val sold = s.soldOn ?: continue
+                val left = due.getValue(s.id)
+                if (left <= 0 || sold.isAfter(t.date.plusDays(1)) || t.date.isAfter(sold.plusDays(MARKED_WINDOW_DAYS))) continue
+                val part = minOf(left, credit)
+                credit -= part
+                if (left - part <= tolerance) { due[s.id] = 0; settled += s.id } else due[s.id] = left - part
+            }
+            Share(t, settled, credit)
+        }
     }
 
     /** Ensembles de 2 à 5 ventes dont la somme vaut le montant, plus anciennes d'abord ; au plus 10. */

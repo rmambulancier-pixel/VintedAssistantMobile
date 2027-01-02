@@ -29,6 +29,8 @@ class EbaySyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
         if (pacer.backoffOnly(fr.vintedassistant.mobile.domain.HumanScheduler.Action.REFRESH) != null) return Result.success()
         return try {
             service.sync()
+            // Rapprochement des virements sans ouvrir l'appli ; un échec est déjà noté par FundsSync.
+            runCatching { fr.vintedassistant.mobile.data.FundsSync.readAndReconcile(applicationContext) }
             fr.vintedassistant.mobile.exchange.CentreExchange.notifyCentre(applicationContext)
             pacer.succeeded(fr.vintedassistant.mobile.domain.HumanScheduler.Action.REFRESH)
             // Vendu sur eBay : où la pièce est-elle encore en ligne ? Une notification le dit.

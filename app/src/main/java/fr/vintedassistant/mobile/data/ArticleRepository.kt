@@ -225,6 +225,16 @@ class ArticleRepository(
         true
     }
 
+    /** Net réel d'une vente eBay retrouvée par son repère de commande (voir EbayNet). Vrai si la vente a changé. */
+    suspend fun fixEbaySale(marker: String, itemCents: Long, deliveryCents: Long, labelCents: Long, offeredCents: Long): Boolean = db.withTransaction {
+        val exact = Regex(Regex.escape(marker) + "(?![0-9])")
+        val sale = saleDao.getAll().firstOrNull { exact.containsMatchIn(it.notes) } ?: return@withTransaction false
+        val fix = fr.vintedassistant.mobile.domain.EbayNet.fix(sale.salePriceCents, sale.feesCents, sale.notes,
+            itemCents, deliveryCents, labelCents, offeredCents) ?: return@withTransaction false
+        saleDao.update(sale.copy(salePriceCents = fix.priceCents, feesCents = fix.feesCents, notes = fix.notes))
+        fix.priceCents != sale.salePriceCents || fix.feesCents != sale.feesCents
+    }
+
     /** Nouveau prix affiché sur une plateforme (noté par l'utilisateur, ou appliqué sur eBay). */
     suspend fun setListingPrice(id: Long, platform: String, priceCents: Long) {
         val old = listingDao.get(id, platform) ?: return

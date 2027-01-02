@@ -126,9 +126,9 @@ class FundsTrackingTest {
     }
 
     @Test
-    fun fraisEbayDifferentsProposesSansAppariement() {
-        // Net estimé 18,00 € (20,00 € moins 2,00 €) ; eBay a retenu 2,60 € : 17,40 € reçus.
-        val r = run(listOf(sale(1, 1800, platform = "eBay", gross = 2000)), listOf(transfer(6, 1740, platform = "eBay")))
+    fun fraisDifferentsProposesSansAppariement() {
+        // Net estimé 18,00 € (20,00 € moins 2,00 €) ; la plateforme a retenu 2,60 € : 17,40 € reçus.
+        val r = run(listOf(sale(1, 1800, platform = "Leboncoin", gross = 2000)), listOf(transfer(6, 1740, platform = "Leboncoin")))
         assertTrue(r.links.isEmpty())
         assertEquals(Issue.FEES_GAP, r.reviews.single().issue)
         assertEquals(listOf(1L), r.reviews.single().proposal)

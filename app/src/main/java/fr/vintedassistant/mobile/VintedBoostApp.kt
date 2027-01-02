@@ -199,7 +199,8 @@ class AppContainer(context: Context) {
                 fr.vintedassistant.mobile.domain.EbayAutopilot.marginProblem(
                     price, cost, packaging, fr.vintedassistant.mobile.domain.EbayShipping(vault.freeShippingCents, s.ebayChargedCents, s.ebayLabelCents), s.netMargin,
                 )
-            })
+            },
+            labelCents = { settingsStore.current().ebayLabelCents })
     }
 
     fun watchFreshness(context: Context) = fr.vintedassistant.mobile.data.Freshness.watch(context, database)
