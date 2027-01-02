@@ -94,21 +94,27 @@ fun NetMarginLine(b: NetMargin.Breakdown, note: String? = null, startOpen: Boole
 fun NetMarginPeriodCard(sales: List<Sale>, params: NetMargin.Params, now: Long = System.currentTimeMillis()) {
     val zone = ZoneId.systemDefault()
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val (monthSales, yearSales) = remember(sales, today) {
+    // En début de mois ou d'année la période en cours est vide : la précédente reste affichée.
+    val lastMonth = today.minusMonths(1)
+    val periods = remember(sales, today) {
         fun day(s: Sale) = Instant.ofEpochMilli(s.soldAt).atZone(zone).toLocalDate()
         val dated = sales.filter { it.dateKnown }
-        dated.filter { day(it).year == today.year && day(it).month == today.month } to dated.filter { day(it).year == today.year }
+        fun inMonth(d: java.time.LocalDate) = dated.filter { day(it).year == d.year && day(it).month == d.month }
+        fun inYear(y: Int) = dated.filter { day(it).year == y }
+        listOf(
+            "Ce mois-ci" to inMonth(today), "Le mois dernier" to inMonth(lastMonth),
+            "Depuis le 1er janvier" to inYear(today.year), "Année ${today.year - 1}" to inYear(today.year - 1),
+        ).filter { (label, list) -> list.isNotEmpty() || label == "Ce mois-ci" || label == "Depuis le 1er janvier" }
     }
-    val month = remember(monthSales, params) { NetMargin.ofPeriod(monthSales, params) }
-    val year = remember(yearSales, params) { NetMargin.ofPeriod(yearSales, params) }
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Bénéfice net, toutes charges comprises", style = MaterialTheme.typography.titleSmall)
             Text("Ventes conclues sur la période, au prix de vente. L'argent reçu est dans « Fonds des ventes ».", style = MaterialTheme.typography.bodySmall)
-            Text("Ce mois-ci", style = MaterialTheme.typography.labelLarge)
-            NetMarginLine(month, missing = MarginFacts.gaps(monthSales, sales))
-            Text("Depuis le 1er janvier", style = MaterialTheme.typography.labelLarge)
-            NetMarginLine(year, missing = MarginFacts.gaps(yearSales, sales))
+            periods.forEach { (label, list) ->
+                Text(label, style = MaterialTheme.typography.labelLarge)
+                if (list.isEmpty()) Text("Aucune vente sur la période.", style = MaterialTheme.typography.bodyMedium)
+                else NetMarginLine(remember(list, params) { NetMargin.ofPeriod(list, params) }, missing = MarginFacts.gaps(list, sales))
+            }
             Text(
                 "Vert au-dessus de ${NetMargin.formatPercent(params.targetBp)}, orange de ${NetMargin.formatPercent(params.floorBp)} " +
                     "à ${NetMargin.formatPercent(params.targetBp)}, rouge sous ${NetMargin.formatPercent(params.floorBp)}. " +
